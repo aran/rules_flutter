@@ -6,138 +6,14 @@ Bazel rules for building Flutter apps.
 
 rules_flutter compiles Dart to kernel or AOT native code, bundles assets, and packages the result for macOS, iOS, Android, Linux, Windows, and the web. It builds on [rules_dart](https://github.com/aran/rules_dart) for Dart compilation and hands platform packaging to the rulesets that already do it well: `rules_apple`, `rules_android`, and friends. It also ships a dev tool, `flutter_bazel`, that gives you hot reload, hot restart, and an HTTP channel for driving a running app from an AI agent or script. It also supports [frustrate](https://github.com/aran/frustrate), which allows Rust code to be used in apps built with rules_flutter.
 
-## Migrating from 0.1.0
+## Migrating from 0.2.0
 
-1. Bazel 9.3 or newer.
-2. Flutter 3.50.0 or later. rules_flutter asks for 3.50.0, and 3.47 is no
-   longer supported: `flutter.toolchain(flutter_version = "3.47.9")` fails.
-   Raise the pin and regenerate `pubspec.lock` with the new Flutter (see
-   [Regenerating pubspec.lock](#regenerating-pubspeclock)). A framework of
-   your own must be 3.50 or later too. `package:flutter/material.dart` and
-   `cupertino.dart` still work; to move to the `material_ui` and
-   `cupertino_ui` packages, as `flutter create` now writes an app, add the
-   package to `pubspec.yaml` and its `@deps` target to `deps` (see
-   [Your first app](#your-first-app)).
-3. Custom SDKs: `flutter.toolchain` takes only a release, and its
-   `framework`, `engine` and `material_fonts_sha256` are removed. Each form
-   of custom SDK has a tag of its own, which requires the attributes that
-   form needs:
-   - `framework` and `engine` → `flutter.custom_sdk(name, framework, engine, hosts)`,
-     where `hosts` names the machines the engine serves (`["host"]` for
-     `flutter_local_engine`).
-     For a flutter/flutter checkout and the engine built in it,
-     `flutter.checkout(name)` replaces both repositories and reads the
-     engine from `$FLUTTER_CHECKOUT/engine/src/out`, never from
-     `FLUTTER_ENGINE`.
-   - `engine` with `flutter_version` →
-     `flutter.custom_engine(name, engine, hosts, flutter_version)`.
-   - `framework` with `flutter_version` →
-     `flutter.custom_framework(name, framework, flutter_version)`.
-   - `material_fonts_sha256` → the same attribute on `flutter.custom_sdk`,
-     `flutter.custom_framework` or `flutter.checkout`.
-
-   A custom SDK can't be named `flutter`, the release every module may ask
-   a version of. To build with one by default, give it another name and
-   choose it with `flutter.use_sdk(name = "<name>")` in `MODULE.bazel`,
-   which replaces setting `--@rules_flutter//flutter:sdk=<name>` in
-   `.bazelrc`; the flag still overrides it. The flag's default is now empty,
-   meaning that choice, so a `config_setting` matching the flag to `flutter`
-   no longer matches a build that does not set it. See
-   [Custom engines and frameworks](#custom-engines-and-frameworks).
-4. Every file in the `srcs` of a `flutter_application`,
-   `flutter_application_variant` or `flutter_test` must be loaded from its
-   `main`, through imports, exports and parts. A file it never loads fails
-   the build, naming it: remove it from `srcs` or import it, and put a file
-   read at run time in `data`. `bazel run @rules_dart//dart/unused_deps -- //...`
-   lists them. `features = ["-dart_unused_deps"]` turns this check off,
-   with the unused-deps check. See [Pub packages](#pub-packages).
-5. Apple plugins that use remote Swift packages (the FlutterFire plugins'
-   `firebase-ios-sdk`, say): your root module now declares those packages,
-   and rules_flutter declares none. Run `bazel run @<hub>//swift:packages`
-   and add what it prints: a `Package.swift` at the workspace root listing
-   the packages, rules_swift_package_manager's `swift_deps.from_package` and
-   `use_repo` in `MODULE.bazel`, and `inject_repo(flutter_pub, ...)` naming
-   the packages' repositories. Keep `swift_package_resolved` on
-   `flutter_pub.from_lock`, naming the same `Package.resolved`, and re-pin it
-   with `bazel run @swift_package//:update`. A pin that a plugin's
-   `Package.swift` doesn't accept fails the build. `bazel run @<hub>//swift:resolve`
-   is removed. Firebase with explicit Clang modules also needs the target
-   modifications in [Explicit Clang modules on macOS and iOS](#explicit-clang-modules-on-macos-and-ios).
-   See [Swift packages a plugin depends on](#swift-packages-a-plugin-depends-on).
-6. Signed iOS apps get the entitlements Xcode gives them (see `entitlements`
-   under [iOS](#ios)), no longer all their provisioning profile grants:
-   - An app with no entitlements file was signed with everything its profile
-     grants. A grant it used only that way, such as push
-     (`aps-environment`), associated domains or an App Group, now has to be
-     in its entitlements file.
-   - Without `keychain-access-groups` of its own, an app with no entitlements
-     file, or one signed with a wildcard profile, saved keychain items to the
-     group `<TEAM>.*` by default; it now saves them to
-     `<TEAM>.<bundle id>`. To keep reading the old items, list
-     `$(AppIdentifierPrefix)*` under `keychain-access-groups` in its
-     entitlements.
-
-   A macOS app with a `provisioning_profile` is also signed as Xcode signs
-   it, which adds `com.apple.application-identifier`, the team identifier
-   and, with a development profile, `com.apple.security.get-task-allow` to
-   its own entitlements (see `entitlements` under [macOS](#macos)).
-7. Split debug info is named as `flutter build --split-debug-info` names it:
-   `<application>.symbols` → `<application>_symbols/app.<platform>-<arch>.symbols`,
-   such as `app.ios-arm64.symbols`. Update a script that uploads it.
-8. Rule authors:
-   - `const_finder` is removed from `flutter_host_tools`,
-     `FlutterHostToolsInfo` and `FlutterSdkInfo`. Icon tree shaking reads the
-     icons the compiler records instead.
-   - Each native library is described in one record. `FlutterInfo`'s
-     `transitive_native_libs`, `native_lib_sources` and `binding_contracts`
-     are replaced by `FlutterInfo.native_libraries`, and
-     `FlutterApplicationInfo.native_libs` by
-     `FlutterApplicationInfo.native_libraries`. Where you read a File from
-     the old fields, read a record's `library`. Its `sources` and `contract`
-     are what `native_lib_sources` and `binding_contracts` held for it. New
-     fields: `package`, the Dart package whose `native_deps` brought it;
-     `link_inputs`, what it was linked from; `dsym`, the dSYM its link made;
-     and `link_inputs_unset_reason`, why the build can't see either. See
-     [Providers](#providers).
-9. With `--apple_generate_dsym`, an Apple app makes a dSYM of each native
-   library it bundles, read from what the library was linked from, and fails
-   when the build can't see that: a library a genrule writes, or a code asset
-   whose `file` is a rule other than a `filegroup` that passes on a library
-   another target links. Name the target that links the library instead, or
-   have the rule that provides it return rules_dart's `DartLinkInputsInfo`
-   (empty `inputs` for a library linked outside the build). A
-   `rust_shared_library` gets the dSYM rustc makes on macOS, and on iOS one
-   that holds its symbol table. See [dSYMs on iOS and macOS](#build-modes).
-10. Engine sources: the `sky_engine` package is the selected SDK's engine's,
-    for analysis and `NOTICES` alike. An engine source of your own must give
-    `//sky_engine:sky_engine`, a `dart_library` of the package with
-    `package_name = "sky_engine"`, and `//sky_engine:LICENSE`, beside its
-    `//sky_engine:pubspec.yaml` (see
-    [Writing an engine source](#writing-an-engine-source)). `flutter_local_engine`
-    and `flutter.checkout` give them.
-11. Android apps wired by hand: `flutter_android_plugin_libs` takes its
-    application as a one-element list, `deps = [":app"]`, in place of the
-    single label `deps = ":app"`. `flutter_android_app` and `flutter_android_aar`
-    pass it for you.
-12. Federated plugins: an application registers and links one
-    implementation of each plugin on each platform, chosen as `flutter build`
-    chooses it, where it used to register every implementation that reached
-    it. An app that reaches two implementations of one plugin on a platform,
-    neither of them in its `deps` and neither the plugin's `default_package`,
-    now fails analysis with `Plugin <name>:<platform> has multiple possible
-    implementations`: add the one you want to the application's `deps`. Two
-    in its `deps` fail with `conflicting direct dependency implementations`:
-    keep one. The native code of an implementation it does not choose is no
-    longer bundled. See [flutter_plugin](#flutter_plugin).
-13. A macOS app ships each code asset in a framework of its own, as
-    `flutter build macos` does: `libfoo.dylib` is
-    `Contents/Frameworks/foo.framework/foo`, under the install name
-    `@rpath/foo.framework/foo`, with its dSYM `foo.framework.dSYM`, and so is
-    a code asset's xcframework in macOS add-to-app (`foo.xcframework`, a
-    framework now). `@Native` bindings find it as before. Code that opens a
-    code asset's library by its file name, `DynamicLibrary.open('libfoo.dylib')`,
-    opens `@rpath/foo.framework/foo` instead. A `native_deps` library still
-    ships as itself.
+1. A `flutter_web_integration_test` with a `bootstrap_js` of its own fails
+   analysis, because the test now has the web engine fetch its fonts from the
+   test's own server (`use_local_fonts`, on by default) and a loader it
+   starts itself can't be told where. Set `use_local_fonts = False` to keep
+   fetching them from Google's font CDN. See
+   [Web integration tests](#web-integration-tests).
 
 ## Road to 1.0
 
@@ -1663,7 +1539,7 @@ The simulator runs an unsigned app, but APIs behind some entitlements, App Group
 | `info_plist` | Used in place of `ios/Runner/Info.plist`. Keep `UISceneDelegateClassName` as `$(PRODUCT_MODULE_NAME).SceneDelegate`, as `flutter create` writes it: the runner's module is named after the target, so `Runner.SceneDelegate` isn't found. |
 | `build_name`, `build_number`, `version` | See [App version](#app-version). |
 | `launch_storyboard` | Used in place of `ios/Runner/Base.lproj/LaunchScreen.storyboard`. |
-| `entitlements` | Used in place of `ios/Runner/Runner.entitlements`, which the macro uses if it exists. `flutter create` writes none, and an app without one is fine. `False` ships none of the app's own even if the file exists (see [Running on an iOS device](#running-on-an-ios-device)). A signed app is signed with the entitlements Xcode gives it: its own, its `application-identifier` (the profile's prefix and the bundle id), and the profile's `com.apple.developer.team-identifier`, `beta-reports-active` and `get-task-allow` where the profile grants them. Nothing else the profile grants is added, so a capability the app uses, such as push or associated domains, has to be in its entitlements. See [Migrating from 0.1.0](#migrating-from-010) for keychain items saved before this. |
+| `entitlements` | Used in place of `ios/Runner/Runner.entitlements`, which the macro uses if it exists. `flutter create` writes none, and an app without one is fine. `False` ships none of the app's own even if the file exists (see [Running on an iOS device](#running-on-an-ios-device)). A signed app is signed with the entitlements Xcode gives it: its own, its `application-identifier` (the profile's prefix and the bundle id), and the profile's `com.apple.developer.team-identifier`, `beta-reports-active` and `get-task-allow` where the profile grants them. Nothing else the profile grants is added, so a capability the app uses, such as push or associated domains, has to be in its entitlements. |
 | `additional_entitlements` | Entitlement files merged into the app's, in every mode. With no `Runner.entitlements`, they are the app's entitlements. See [Release builds and permissions](#release-builds-and-permissions). |
 | `provisioning_profile` | The profile a device build is signed with, usually a `local_provisioning_profile` target. Required for a device build, unused by a simulator build, so a `select()` may give `None` for the simulator. |
 | `app_icons` | Defaults to the `AppIcon.appiconset` in `ios/Runner/Assets.xcassets`. See [App icons](#app-icons). |
@@ -3972,12 +3848,21 @@ flutter_web_integration_test(
 
 The `flutter_web_app` arguments (`web_dir`, `base_href`, ...) pass through. The test's program is built as a web app in debug mode whatever `-c` says, served from a directory of its own on the loopback interface, and opened in the browser. By default it loads the renderer from its own bundle (`use_local_canvaskit = True`), as `flutter test` does, so the test does not need `www.gstatic.com`; `use_local_canvaskit = False` loads it from the CDN, as `flutter drive` does. `env` reaches the host runner only.
 
+By default it also serves its fonts itself (`use_local_fonts = True`), so the test does not need `fonts.gstatic.com`. Flutter's web engine fetches Roboto, the Material text font, from that CDN whenever the app's FontManifest has no `Roboto` family, and a Noto fallback font whenever text needs a glyph no loaded font covers (an emoji, a CJK character). Flutter's own engine tests serve both locally, and so does the test:
+
+- **Roboto** is a font of the test's program: the `Roboto-Regular.ttf` of the Flutter release's Material fonts. The engine finds it in the FontManifest and never asks for it. If the application declares a `Roboto` family of its own (see [Fonts](#fonts)), that one is the program's and the test adds none.
+- **The fallback fonts** are served from the test's runfiles by the test's server at `fallback_fonts/` under the page, and the generated `flutter_bootstrap.js` tells the engine to fetch them from there (`fontFallbackBaseUrl`). They are not copied into the bundle: they are a 36 MB download, 36 MB unpacked, and every test would hold its own copy. They are the CIPD package `flutter/flutter_font_fallbacks` at the version the release's `DEPS` names (`bazel run //tools/update_flutter_version` fills it in, and refuses a package that lacks a font the release's engine requests).
+
+Both sets are the Flutter release's, whichever SDK is selected, except that a `flutter.checkout` serves the fallback fonts of its own checkout (`engine/src/flutter/third_party/google_fonts_for_unit_tests`, which `gclient sync` fetches); a checkout without them fails the test's analysis, saying so. They are downloaded only when a test that serves them is built. If the engine asks for a font the set lacks (a custom engine whose font list differs from the release's), the test fails and names the path it asked for: the engine would otherwise log the 404 and draw boxes in place of the glyphs. Set `use_local_fonts = False` to have the engine fetch its fonts from the CDN, as a web app does. A `bootstrap_js` of your own can't take the setting, so with one the build fails unless `use_local_fonts = False`.
+
 - **The browser is pinned:** Chrome for Testing's headless shell, downloaded by version and `sha256` for macOS (arm64, x64), Linux (x64, arm64) and Windows (x64). Only the host's own is downloaded, and only when a web integration test is analysed. A host with no pinned build skips the test, rather than run it in another browser. To use another, pass a `flutter_chrome_runner` of your own as `runner`. `bazel run @rules_flutter//tools/update_chrome_for_testing` prints a newer pin.
 - **The suite is driven over the browser's DevTools protocol**, which a web app has in place of a VM service, so the page opens no port. The browser's profile is deleted and the browser killed when the test ends.
 - **A lost page fails the target, saying why:** the browser exiting (`Chrome exited with code 139`), the page crashing, or the connection closing. A page that never starts the suite fails at the test's timeout, naming the step it didn't reach.
 - **On Linux, the browser uses the pinned Linux runtime's libraries**, never the host's, and the build checks that it needs none the runtime lacks. It runs without Chrome's sandbox, as upstream's headless Chrome does: the sandbox needs unprivileged user namespaces, which Ubuntu has denied by default since 23.10, or Chrome's set-user-ID helper installed by root. Windows is not verified yet.
 
 Tier 2: `flutter_web_app` or `flutter_web_bundle`, `flutter_web_app_integration_test` and `flutter_chrome_runner`. The bootstrap takes `src_import = "relative"`, because a web compile has no file-system root to name the test under.
+
+A test composed of these serves its fonts locally (see above) when the program, the `flutter_application_variant` the bundle is built from, lists `@rules_flutter//flutter/integration_test:web_fonts` in its `deps`; that is all `use_local_fonts = True` adds. Without it the engine fetches its fonts from Google's font CDN, as in any web app. With it, a font the test's server lacks fails the run, and a `bootstrap_js` of your own fails the build, so leave `web_fonts` out of the program's deps to use one. The target is `testonly`, so the program must be too.
 
 #### Android integration tests
 
