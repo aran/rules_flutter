@@ -428,6 +428,15 @@ build_test(
     targets = ["//flutter/integration_test:chrome"],
 )
 
+# The pinned Noto fallback fonts of the selected SDK's release download, verify
+# and unpack, and the target a web integration test lists in its program analyses
+# with them and the toolchain's Roboto. Fetched only here and by a web
+# integration test that serves them.
+build_test(
+    name = "web_test_fonts_build_test",
+    targets = ["//flutter/integration_test:web_fonts"],
+)
+
 # The pinned Android emulator and system image of this host download, verify
 # and unpack, and a runner of them analyses; on Linux, the check that the
 # emulator needs no library the pinned runtime lacks runs. Builds nothing on a

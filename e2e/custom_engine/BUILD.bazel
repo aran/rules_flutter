@@ -233,6 +233,8 @@ flutter_web_app(
     tags = ["manual"],
 )
 
+# The fonts a web integration test serves are a release's whichever SDK is
+# selected: this analyses on `engine_only` and on the checkout alike.
 flutter_web_integration_test(
     name = "web_render_test",
     src = "integration_test/render_test.dart",

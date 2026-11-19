@@ -226,6 +226,11 @@ def _fake_checkout_impl(rctx):
     rctx.file("checkout/bin/internal/material_fonts.version", meta.material_fonts_url + "\n")
     rctx.file("checkout/CHECKOUT", "A stand-in for a flutter/flutter checkout.\n")
     rctx.file("checkout/engine/src/ENGINE_SRC", "A stand-in for a checkout's engine source directory.\n")
+
+    # The fallback fonts the engine's own web tests read, which `gclient sync`
+    # fetches: here one font, in the layout of the real package, which a web
+    # integration test serves in place of Google's font CDN.
+    rctx.file("checkout/engine/src/flutter/third_party/google_fonts_for_unit_tests/notosans/v42/stand_in.woff2", "A stand-in for a Noto font.\n")
     _dart_source(path, link)
 
     # The release gen_snapshot, or one of another VM.

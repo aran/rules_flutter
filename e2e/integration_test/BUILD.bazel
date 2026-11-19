@@ -3,6 +3,7 @@ load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata", "flutter_appli
 load("@rules_flutter//flutter:integration_test.bzl", "flutter_android_integration_test", "flutter_ios_simulator_integration_test", "flutter_linux_integration_test", "flutter_macos_integration_test", "flutter_web_integration_test", "flutter_windows_integration_test")
 load(":android_analysis_test.bzl", "android_test_analyzed_test")
 load(":test_outcome.bzl", "outcome_test")
+load(":web_tier2.bzl", "web_tier2_test")
 
 exports_files(["pubspec.lock"])
 
@@ -42,7 +43,9 @@ dart_analysis_test(
         ":web_red",
         ":web_skip",
         ":web_tags",
+        ":web_tier2_unserved_font",
         ":web_test_on",
+        ":web_unserved_font",
     ] + select({
         "@platforms//os:linux": [":linux_crash"],
         "@platforms//os:macos": [":macos_crash"],
@@ -765,6 +768,78 @@ flutter_web_integration_test(
     application = ":app_flutter",
     target_compatible_with = _WEB_HOSTS,
     deps = _TEST_DEPS,
+)
+
+# The fonts a web test serves itself: Roboto and an emoji font, the one a glyph
+# no loaded font covers makes the engine fetch, come from the test's own
+# server, and none from Google's font CDN.
+flutter_web_integration_test(
+    name = "web_fonts_test",
+    src = "integration_test/web_fonts_test.dart",
+    application = ":app_flutter",
+    target_compatible_with = _WEB_HOSTS,
+    deps = _TEST_DEPS,
+)
+
+# A page that asks for a font the test does not serve: its case passes, and the
+# run fails, saying which font and how to fetch fonts from the network instead.
+# `manual`, since it is meant to fail: the twin below runs it.
+flutter_web_integration_test(
+    name = "web_unserved_font",
+    src = "integration_test/web_unserved_font_test.dart",
+    application = ":app_flutter",
+    tags = ["manual"],
+    target_compatible_with = _WEB_HOSTS,
+    deps = _TEST_DEPS,
+)
+
+outcome_test(
+    name = "web_unserved_font_twin_test",
+    cases = ["the engine asks for a font the test does not serve"],
+    expect = "fail",
+    failing_cases = [],
+    failing_cases_given = True,
+    output_contains = [
+        "fallback_fonts/notosans/v1/not_in_the_set.woff2",
+        "`use_local_fonts = False`",
+    ],
+    target_compatible_with = _WEB_HOSTS,
+    test = ":web_unserved_font",
+)
+
+# The same checks of a test composed by hand from the tier-2 rules, with the
+# program listing `@rules_flutter//flutter/integration_test:web_fonts`: its
+# fonts come from its own server, and a font it asks for that the server lacks
+# fails it.
+web_tier2_test(
+    name = "web_tier2_fonts_test",
+    src = "integration_test/web_fonts_test.dart",
+    application = ":app_flutter",
+    target_compatible_with = _WEB_HOSTS,
+    deps = _TEST_DEPS,
+)
+
+web_tier2_test(
+    name = "web_tier2_unserved_font",
+    src = "integration_test/web_unserved_font_test.dart",
+    application = ":app_flutter",
+    tags = ["manual"],
+    target_compatible_with = _WEB_HOSTS,
+    deps = _TEST_DEPS,
+)
+
+outcome_test(
+    name = "web_tier2_unserved_font_twin_test",
+    cases = ["the engine asks for a font the test does not serve"],
+    expect = "fail",
+    failing_cases = [],
+    failing_cases_given = True,
+    output_contains = [
+        "fallback_fonts/notosans/v1/not_in_the_set.woff2",
+        "`use_local_fonts = False`",
+    ],
+    target_compatible_with = _WEB_HOSTS,
+    test = ":web_tier2_unserved_font",
 )
 
 # `appFlavor` in a browser: the application's `flavor`, and null without one.

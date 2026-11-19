@@ -74,6 +74,32 @@ void main() {
     }
   });
 
+  testWidgets("no font came from Google's font CDN", (tester) async {
+    app.main();
+    await tester.pumpAndSettle();
+
+    // The engine fetches Roboto from fonts.gstatic.com unless the app's
+    // FontManifest has it, which the test bundle's does, and a test that waits
+    // on the CDN fails whenever it is out of reach.
+    final fetched = [
+      for (final entry
+          in web.window.performance.getEntriesByType('resource').toDart)
+        Uri.parse(entry.name),
+    ];
+    expect(
+      fetched.where((uri) => uri.host.endsWith('gstatic.com')),
+      isEmpty,
+      reason: "the page fetched from Google's CDN",
+    );
+    final roboto = fetched.where(
+      (uri) => uri.path.split('/').last.startsWith('Roboto'),
+    );
+    expect(roboto, isNotEmpty, reason: 'the page did not load Roboto');
+    for (final uri in roboto) {
+      expect(uri.origin, Uri.base.origin, reason: '$uri');
+    }
+  });
+
   testWidgets('a tap reaches the app', (tester) async {
     app.main();
     await tester.pumpAndSettle();
