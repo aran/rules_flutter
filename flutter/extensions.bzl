@@ -26,6 +26,7 @@ overrides that choice for one build, or for one machine in `.bazelrc.user`.
 
 load("@rules_dart//dart:repositories.bzl", "dart_kernel_source")
 load("//flutter:local_sdk.bzl", "flutter_local_framework")
+load("//flutter/private:artifact_urls.bzl", "font_fallbacks_url")
 load("//flutter/private:constants.bzl", "ANDROID_ABI_FOR_ARCH")
 load("//flutter/private:custom_sdks.bzl", "checkout_repo_names", "custom_sdks")
 load("//flutter/private:engine_labels.bzl", "android_arches")
@@ -38,13 +39,14 @@ load("//flutter/private:flutter_linux_runtime_repo.bzl", "flutter_linux_runtime_
 load("//flutter/private:flutter_material_fonts_repo.bzl", "flutter_material_fonts_repo")
 load("//flutter/private:flutter_sdk_toolchains_repo.bzl", "flutter_sdk_toolchains_repo")
 load("//flutter/private:flutter_sdks_repo.bzl", "encode_sdks", "flutter_sdks_repo")
+load("//flutter/private:flutter_web_test_fonts_repo.bzl", "flutter_web_test_fonts_repo")
 load("//flutter/private:linux_runtime_pins.bzl", "LINUX_RUNTIME")
 load("//flutter/private:local_engine.bzl", "flutter_checkout_engine")
 load("//flutter/private:pub_extension.bzl", "DEFAULT_SDK_NAME")
 load("//flutter/private:repositories.bzl", "flutter_register_toolchains")
 load("//flutter/private:toolchain_version.bzl", "select_flutter_version")
 load("//flutter/private:toolchains_repo.bzl", "HOST_PLATFORMS", "THIS_HOST", "flutter_toolchains_repo", "sdk_repo_name")
-load("//flutter/private:versions.bzl", "ANDROID_EMULATOR", "ANDROID_SYSTEM_IMAGE", "CHROME_FOR_TESTING", "FLUTTER_VERSIONS", "IOS_USB_DEPENDENCIES", "flutter_source_sha256", "require_supported_flutter_version")
+load("//flutter/private:versions.bzl", "ANDROID_EMULATOR", "ANDROID_SYSTEM_IMAGE", "ARTIFACT_CHECKSUMS", "CHROME_FOR_TESTING", "FLUTTER_VERSIONS", "IOS_USB_DEPENDENCIES", "flutter_source_sha256", "require_supported_flutter_version")
 
 flutter_toolchain = tag_class(
     doc = """\
@@ -309,7 +311,7 @@ def _declared_sdks(module_ctx):
         fail("A flutter.toolchain() is required: the default SDK, named \"{}\".".format(DEFAULT_SDK_NAME))
     return struct(sdks = sdks, use = customs.use or DEFAULT_SDK_NAME)
 
-def _register_sdk(sdk):
+def _register_sdk(sdk, fonts_release):
     """Declares the repositories of one SDK; returns the label prefix of its engine source."""
     name = sdk.name
     if sdk.checkout:
@@ -325,6 +327,7 @@ def _register_sdk(sdk):
             path_env = sdk.checkout.path_env,
             engines_env = sdk.checkout.engines_env,
             checkout = sdk.checkout.checkout,
+            stock_web_test_fonts = "@{}//:".format(_web_test_fonts_repo(fonts_release)),
         )
     if sdk.engine == None and sdk.framework == None:
         # The release, with the artifact repositories it is made of.
@@ -368,14 +371,58 @@ def _register_sdk(sdk):
     )
     return sdk.engine
 
+def _web_test_fonts_repo(release):
+    """The name of the repository holding the fonts a web integration test serves for [release]."""
+    return "web_test_fonts_" + release.replace(".", "_")
+
+def _web_test_fonts(sdk, release, declared):
+    """Returns the prefix of the labels holding the fonts a web integration test serves on an SDK.
+
+    Every SDK serves the fonts of a release, [release]: the fallback fonts and
+    Roboto it pins, in a repository the SDKs of one release share (declared
+    once, recorded in [declared]). A `flutter.checkout` serves its own
+    fallback fonts instead (its engine repository lays out the checkout's
+    `engine/src/flutter/third_party/google_fonts_for_unit_tests`, the set its
+    engine expects; a checkout without it fails the test's analysis, saying
+    `gclient sync`). A custom engine whose fallback table differs from the
+    release's asks for a font the set lacks, which the test's server turns
+    into a failure naming the path (`use_local_fonts = False` fetches them
+    from the CDN instead).
+    """
+    repo = _web_test_fonts_repo(release)
+    if repo not in declared:
+        declared[repo] = True
+        meta = FLUTTER_VERSIONS[release]
+        flutter_web_test_fonts_repo(
+            name = repo,
+            fallback_fonts_url = font_fallbacks_url(meta.font_fallbacks_version),
+            fallback_fonts_sha256 = meta.font_fallbacks_sha256,
+            material_fonts_url = meta.material_fonts_url,
+            material_fonts_sha256 = ARTIFACT_CHECKSUMS[release]["material_fonts.zip"],
+        )
+    if sdk.checkout:
+        return sdk.engine + "//web_test_fonts:"
+    return "@{}//:".format(repo)
+
 def _toolchain_extension(module_ctx):
     declared = _declared_sdks(module_ctx)
     sdks = declared.sdks
     engine_prefixes = {}
     outline_packages = {}
+    web_test_fonts = {}
+    declared_fonts = {}
+
+    # The release whose fonts an SDK that is not one serves: the default
+    # toolchain's.
+    stock_release = sdks[DEFAULT_SDK_NAME].version
     for name in sorted(sdks.keys()):
         sdk = sdks[name]
-        engine_prefixes[name] = _register_sdk(sdk)
+        fonts_release = sdk.version or stock_release
+        engine_prefixes[name] = _register_sdk(sdk, fonts_release)
+
+        # The fonts a web integration test serves. Declared unconditionally,
+        # and fetched only when a test that serves them is built.
+        web_test_fonts[name] = _web_test_fonts(sdk, fonts_release, declared_fonts)
 
         # The SDK's dev root, for `@rules_flutter//flutter/pub`. Declared
         # unconditionally because bzlmod repositories are lazy: a workspace
@@ -446,6 +493,14 @@ def _toolchain_extension(module_ctx):
         name = "flutter_outline_tool",
         sdks = outline_packages,
         targets = {"outline_tool": "{prefix}:outline_tool"},
+    )
+    flutter_face_repo(
+        name = "flutter_web_test_fonts",
+        sdks = web_test_fonts,
+        targets = {
+            "fallback_fonts": "{prefix}fallback_fonts",
+            "roboto": "{prefix}roboto",
+        },
     )
     flutter_face_repo(
         name = "flutter_dev_root",

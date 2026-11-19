@@ -403,6 +403,7 @@ bzl_library(
     visibility = ["//visibility:public"],
     deps = [
         ":local_sdk",
+        "//flutter/private:artifact_urls",
         "//flutter/private:constants",
         "//flutter/private:custom_sdks",
         "//flutter/private:engine_labels",
@@ -415,6 +416,7 @@ bzl_library(
         "//flutter/private:flutter_material_fonts_repo",
         "//flutter/private:flutter_sdk_toolchains_repo",
         "//flutter/private:flutter_sdks_repo",
+        "//flutter/private:flutter_web_test_fonts_repo",
         "//flutter/private:linux_runtime_pins",
         "//flutter/private:local_engine",
         "//flutter/private:pub_extension",
