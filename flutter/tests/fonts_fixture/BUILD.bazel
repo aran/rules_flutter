@@ -1,4 +1,5 @@
 load("//flutter:defs.bzl", "dart_package_metadata", "flutter_font", "flutter_font_family", "flutter_library")
+load("//flutter/private:flutter_web_test_fonts.bzl", "flutter_web_test_fonts")
 load("//flutter/tests:flutter_fonts_test.bzl", "analysis_fails_test", "assets_owner_test", "fonts_bundled_test")
 
 # The package the libraries below are targets of, each a separate subject of a
@@ -236,4 +237,62 @@ analysis_fails_test(
     size = "small",
     message = "it names a font of another package as `packages/<package>/<path>`",
     target_under_test = ":bad_asset",
+)
+
+# The fonts a web integration test serves (`use_local_fonts`): Roboto, a font of
+# the test's program under a path of its own, and the fallback fonts, which the
+# test's server serves and no bundle holds. Here they are a font file and a file
+# of a `fallback_fonts/` directory.
+flutter_web_test_fonts(
+    name = "web_test_fonts",
+    testonly = True,
+    fallback_fonts = "fallback_fonts/notosans/v42/a.woff2",
+    roboto = "fonts/Bold.ttf",
+    tags = ["manual"],
+    # A program of `//flutter/tests:web_test` lists it.
+    visibility = ["//flutter/tests:__pkg__"],
+)
+
+fonts_bundled_test(
+    name = "web_test_fonts_test",
+    size = "small",
+    files = {"fonts/rules_flutter/Roboto-Regular.ttf": "fonts/Bold.ttf"},
+    manifest = '[{"family":"Roboto","fonts":[{"asset":"fonts/rules_flutter/Roboto-Regular.ttf"}]}]',
+    target_under_test = ":web_test_fonts",
+)
+
+# A `Roboto` of the program's own is the program's, whichever dep reaches it
+# first: the manifest has one `Roboto`, and it is the app's.
+flutter_font_family(
+    name = "roboto_family",
+    family = "Roboto",
+    fonts = ["fonts/Regular.ttf"],
+)
+
+flutter_library(
+    name = "own_roboto",
+    srcs = ["lib/fixture.dart"],
+    fonts = [":roboto_family"],
+    package = ":pubspec-metadata",
+    tags = ["manual"],
+)
+
+fonts_bundled_test(
+    name = "own_roboto_over_web_test_fonts_test",
+    size = "small",
+    also_through = ":web_test_fonts",
+    files = {"fonts/Regular.ttf": "fonts/Regular.ttf"},
+    manifest = '[{"family":"Roboto","fonts":[{"asset":"fonts/Regular.ttf"}]}]',
+    own_package = True,
+    target_under_test = ":own_roboto",
+)
+
+fonts_bundled_test(
+    name = "web_test_fonts_under_own_roboto_test",
+    size = "small",
+    also_through = ":own_roboto",
+    files = {"fonts/Regular.ttf": "fonts/Regular.ttf"},
+    manifest = '[{"family":"Roboto","fonts":[{"asset":"fonts/Regular.ttf"}]}]',
+    own_package = True,
+    target_under_test = ":web_test_fonts",
 )

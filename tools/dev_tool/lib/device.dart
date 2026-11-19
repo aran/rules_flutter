@@ -233,7 +233,15 @@ class AppInstance {
     this.auxiliaryProcesses = const [],
     this.scratchDirs = const [],
     this.outputPumps = const [],
+    this.unservedRequests = _noRequests,
   }) : logs = logs ?? AppLogStream();
+
+  static List<String> _noRequests() => const [];
+
+  /// The requests the app made of a directory its server answers beside its
+  /// bundle (`StaticWebServer.mounts`) that the directory could not answer,
+  /// read when the run ends. Empty for an app that has none.
+  final List<String> Function() unservedRequests;
 
   /// Cancel every [outputPumps] reader, so no pipe subscription outlives the
   /// run. Safe to call more than once.
@@ -5405,13 +5413,21 @@ class WebDevice extends Device {
   /// that runs, never another found on the host in its place.
   final String? _chromePath;
 
+  /// Directories the static server answers beside the bundle, by the URL path
+  /// under the page's base they are served at (`StaticWebServer.mounts`). A
+  /// test run's files that are not the bundle's: the fonts it serves in place
+  /// of Google's CDN.
+  final Map<String, String> _mounts;
+
   WebDevice({
     ProcessStarter? startProcess,
     ChromeProfiles? profiles,
     String? chromePath,
+    Map<String, String> mounts = const {},
   }) : _startProcess = startProcess ?? startChildProcess,
        _profiles = profiles ?? ChromeProfiles(),
-       _chromePath = chromePath;
+       _chromePath = chromePath,
+       _mounts = mounts;
 
   @override
   String get name => 'Chrome';
@@ -5644,6 +5660,7 @@ class WebDevice extends Device {
     final staticServer = StaticWebServer(
       rootPath: appPath,
       options: options.server,
+      mounts: _mounts,
     );
     final serverBase = await staticServer.start();
 
@@ -5714,6 +5731,7 @@ class WebDevice extends Device {
       server: staticServer.server,
       logs: logs,
       outputPumps: [session.outputPump],
+      unservedRequests: () => staticServer.unservedMountRequests,
     );
   }
 

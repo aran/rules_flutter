@@ -8,12 +8,13 @@ load("//flutter:defs.bzl", "dart_package_metadata", "flutter_application")
 load("//flutter:web.bzl", "flutter_web_bundle")
 load("//flutter/private:flutter_native_library.bzl", "flutter_native_library")
 load("//flutter/private:flutter_web_branch.bzl", "web_branches_target", "web_compile_branches")
+load("//flutter/private:flutter_web_test_fonts.bzl", "FlutterWebTestFontsInfo")
 load(
     "//flutter/private:validation.bzl",
     "escape_html",
     "is_valid_web_compiler_renderer",
+    "loader_config_property",
     "renderer_file_needed",
-    "wasm_allow_list_property",
     "web_renderer",
 )
 load(
@@ -145,7 +146,7 @@ def _service_worker_load_args_test_impl(ctx):
 def _wasm_allow_list_test_impl(ctx):
     """`wasm_browsers` becomes an exact `wasmAllowList`, and only when set."""
     env = unittest.begin(ctx)
-    asserts.equals(env, "", wasm_allow_list_property([]), "unset is Flutter's own default")
+    asserts.equals(env, "", loader_config_property([]), "unset is Flutter's own default")
 
     # Every engine is stated, so one left out is refused rather than left to
     # Flutter's default (which allows `blink`).
@@ -153,20 +154,40 @@ def _wasm_allow_list_test_impl(ctx):
         env,
         "config: {\n        wasmAllowList: " +
         "{\"blink\":false,\"gecko\":true,\"unknown\":false,\"webkit\":true}\n      }",
-        wasm_allow_list_property(["gecko", "webkit"]),
+        loader_config_property(["gecko", "webkit"]),
     )
 
     # The property joins the worker's in one argument, and stands alone when
     # there is no worker.
-    both = service_worker_load_args(True, extra_properties = [wasm_allow_list_property(["blink"])])
+    both = service_worker_load_args(True, extra_properties = [loader_config_property(["blink"])])
     asserts.true(env, "serviceWorkerSettings" in both and "wasmAllowList" in both, both)
     asserts.true(env, both.index("serviceWorkerSettings") < both.index("config:"), both)
-    alone = service_worker_load_args(False, extra_properties = [wasm_allow_list_property(["blink"])])
+    alone = service_worker_load_args(False, extra_properties = [loader_config_property(["blink"])])
     asserts.true(env, "wasmAllowList" in alone and "serviceWorker" not in alone, alone)
     asserts.equals(env, "", service_worker_load_args(False, extra_properties = [""]))
     return unittest.end(env)
 
 _t6_test = unittest.make(_wasm_allow_list_test_impl)
+
+def _font_fallback_base_url_test_impl(ctx):
+    """`fontFallbackBaseUrl` is a `config` setting of its own, beside the allow-list when both are set."""
+    env = unittest.begin(ctx)
+    asserts.equals(
+        env,
+        "config: {\n        fontFallbackBaseUrl: \"fallback_fonts/\"\n      }",
+        loader_config_property([], "fallback_fonts/"),
+    )
+    asserts.equals(
+        env,
+        "config: {\n        wasmAllowList: " +
+        "{\"blink\":true,\"gecko\":false,\"unknown\":false,\"webkit\":false}" +
+        ",\n        fontFallbackBaseUrl: \"fallback_fonts/\"\n      }",
+        loader_config_property(["blink"], "fallback_fonts/"),
+    )
+    asserts.equals(env, "", loader_config_property([], ""))
+    return unittest.end(env)
+
+_font_fallback_test = unittest.make(_font_fallback_base_url_test_impl)
 
 def _renderer_file_filter_test_impl(ctx):
     """Each renderer's files are kept for it, and only for it."""
@@ -1311,6 +1332,38 @@ def _wasm_browsers_bootstrap_test_impl(ctx):
 
 _wasm_browsers_bootstrap_test = analysistest.make(_wasm_browsers_bootstrap_test_impl)
 
+def _web_test_fonts_bootstrap_test_impl(ctx):
+    """A program that serves its own fonts has the loader fetch them from there."""
+    env = analysistest.begin(ctx)
+    template = written_text(env, "_bootstrap_template.js")
+    if template != None:
+        asserts.true(env, "fontFallbackBaseUrl: \"fallback_fonts/\"" in template, template)
+
+        # In the `config` the loader reads engine settings from.
+        asserts.true(env, template.index("config: {") < template.index("fontFallbackBaseUrl"), template)
+
+    # The bundle says what it told the loader, for the test rule to serve: the
+    # one place a page is pointed at fonts, so none can be unmounted.
+    target = analysistest.target_under_test(env)
+    asserts.true(env, FlutterWebTestFontsInfo in target, "the bundle passes its served fonts on")
+    if FlutterWebTestFontsInfo in target:
+        asserts.equals(env, "fallback_fonts/", target[FlutterWebTestFontsInfo].fallback_base_url)
+        asserts.true(env, target[FlutterWebTestFontsInfo].fallback_dir.endswith("/fallback_fonts"), target[FlutterWebTestFontsInfo].fallback_dir)
+    return analysistest.end(env)
+
+_web_test_fonts_bootstrap_test = analysistest.make(_web_test_fonts_bootstrap_test_impl)
+
+def _no_web_test_fonts_test_impl(ctx):
+    """A bundle whose program lists no fonts to serve tells its loader nothing of them, and has nothing to mount."""
+    env = analysistest.begin(ctx)
+    template = written_text(env, "_bootstrap_template.js")
+    if template != None:
+        asserts.false(env, "fontFallbackBaseUrl" in template, template)
+    asserts.false(env, FlutterWebTestFontsInfo in analysistest.target_under_test(env))
+    return analysistest.end(env)
+
+_no_web_test_fonts_test = analysistest.make(_no_web_test_fonts_test_impl)
+
 def _wasm_browsers_refused_test_impl(ctx):
     """An allow-list that would reach nothing, or name no engine, is refused."""
     env = analysistest.begin(ctx)
@@ -2083,6 +2136,32 @@ def _setup_web_fixtures():
         wasm_browsers = ["blink"],
     )
 
+    # A program that serves its own fonts (a web integration test's
+    # `use_local_fonts`) tells the loader where to fetch them, in the bootstrap
+    # the rule generates, and refuses a bootstrap of the target's own, which it
+    # cannot tell.
+    flutter_application(
+        name = "_web_test_fonts_fixture_app",
+        main = "lib/web_fixture_main.dart",
+        package = ":pubspec-metadata",
+        tags = ["manual"],
+        testonly = True,
+        deps = ["//flutter/tests/fonts_fixture:web_test_fonts"],
+    )
+    flutter_web_bundle(
+        name = "_web_test_fonts_fixture",
+        application = ":_web_test_fonts_fixture_app",
+        tags = ["manual"],
+        testonly = True,
+    )
+    flutter_web_bundle(
+        name = "_web_test_fonts_own_bootstrap",
+        application = ":_web_test_fonts_fixture_app",
+        bootstrap_js = "web_fixture_bootstrap.js",
+        tags = ["manual"],
+        testonly = True,
+    )
+
     # CanvasKit-rendered builds: dart2js alone, and WASM that renders with it.
     flutter_application(
         name = "_web_js_fixture_app",
@@ -2692,6 +2771,20 @@ def web_test_suite(name):
             target_under_test = ":" + fixture,
         )
 
+    _web_test_fonts_bootstrap_test(
+        name = name + "_web_test_fonts_bootstrap",
+        target_under_test = ":_web_test_fonts_fixture",
+    )
+    _no_web_test_fonts_test(
+        name = name + "_no_web_test_fonts",
+        target_under_test = ":_web_fixture",
+    )
+    _wasm_browsers_refused_test(
+        name = name + "_web_test_fonts_own_bootstrap_refused",
+        expect_message = "`use_local_fonts = False`",
+        target_under_test = ":_web_test_fonts_own_bootstrap",
+    )
+
     # Nothing reads the bundle's `canvaskit/` unless it serves its own renderer
     # (`use_local_canvaskit`) or is a debug build, and the loader never falls
     # from one renderer to the other, so a bundle ships its builds' files only
@@ -2978,4 +3071,4 @@ def web_test_suite(name):
         target_under_test = ":_web_unshaken_js_fixture",
     )
 
-    unittest.suite(name, _t0_test, _t1_test, _t2_test, _t3_test, _t4_test, _t5_test, _t6_test, _t7_test)
+    unittest.suite(name, _t0_test, _t1_test, _t2_test, _t3_test, _t4_test, _t5_test, _t6_test, _t7_test, _font_fallback_test)

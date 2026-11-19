@@ -98,6 +98,59 @@ void main() {
     expect(goldens.testSource, 'pkg/t_test.dart');
   });
 
+  test('a test with no web mounts serves nothing beside its bundle, and one '
+      'with them names each by the path it is served at', () {
+    expect(IntegrationRunnerConfig.parse(_with({})).webMounts, isEmpty);
+
+    final config = IntegrationRunnerConfig.parse(
+      _with({
+        'webMounts': {
+          'fallback_fonts': {
+            'directory': '_main/fonts/fallback_fonts',
+            'file': '_main/fonts/fallback_fonts/notosans/v42/a.woff2',
+          },
+        },
+      }),
+    );
+
+    expect(config.webMounts.keys, ['fallback_fonts']);
+    final mount = config.webMounts['fallback_fonts']!;
+    expect(mount.directory, '_main/fonts/fallback_fonts');
+    expect(mount.file, '_main/fonts/fallback_fonts/notosans/v42/a.woff2');
+  });
+
+  test('web mounts that are not directories by URL path name their key', () {
+    const ok = {'directory': 'r/d', 'file': 'r/d/f.woff2'};
+    for (final mounts in <Object>[
+      'fonts',
+      {'fonts': 1},
+      {'fonts': 'r/d'},
+      {
+        'fonts': {'directory': 'r/d'},
+      },
+      {
+        'fonts': {'directory': 'r/d', 'file': 'r/other/f.woff2'},
+      },
+      {'': ok},
+      {'/fonts': ok},
+      {'fonts/': ok},
+      {'a/../fonts': ok},
+      {'a//fonts': ok},
+    ]) {
+      expect(
+        () => IntegrationRunnerConfig.parse(_with({'webMounts': mounts})),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('"webMounts"'),
+          ),
+        ),
+        reason: json.encode(mounts),
+      );
+    }
+  });
+
   test('every family the rules write is one the runner knows', () {
     for (final family in ['web', 'desktop', 'ios_simulator', 'android']) {
       expect(

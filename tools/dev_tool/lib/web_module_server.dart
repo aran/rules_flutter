@@ -61,6 +61,8 @@ String contentTypeFor(String path) {
     'png' => 'image/png',
     'ico' => 'image/x-icon',
     'otf' => 'font/otf',
+    'ttf' => 'font/ttf',
+    'woff2' => 'font/woff2',
     'txt' => 'text/plain',
     'map' || 'metadata' => 'application/json',
     _ => 'application/octet-stream',
@@ -569,7 +571,37 @@ class StaticWebServer {
   /// The page's base path, read by [start]. See [basePathOf].
   String _basePath = '';
 
-  StaticWebServer({required this.rootPath, required this.options});
+  /// Directories served beside the bundle, each under a URL path of the page's
+  /// base: `{'fallback_fonts': '/runfiles/…/fallback_fonts'}` answers
+  /// `<base>/fallback_fonts/notosans/v42/x.woff2` with that file of the
+  /// directory. The bundle's own file of the same path is shadowed, and where
+  /// one mount's path lies inside another's the longer wins.
+  ///
+  /// For files the page needs and the bundle is not the place for, such as the
+  /// 36 MB of fonts a web integration test serves in place of Google's font
+  /// CDN: the test's runfiles hold them, and copying them into every bundle
+  /// would make a copy for each test.
+  final Map<String, String> mounts;
+
+  /// The requests for a file of a mount that the mount does not have, as the
+  /// URL paths under the page's base, in the order they came, each once.
+  ///
+  /// The page's engine takes a 404 from a mount for a font it can do without
+  /// (it logs it and draws boxes), so a run that must not go without reads
+  /// this after the page is done and fails.
+  List<String> get unservedMountRequests => List.unmodifiable(_unserved);
+  final List<String> _unserved = [];
+
+  /// [mounts], the longest path first.
+  late final List<MapEntry<String, String>> _mountsLongestFirst =
+      mounts.entries.toList()
+        ..sort((a, b) => b.key.length.compareTo(a.key.length));
+
+  StaticWebServer({
+    required this.rootPath,
+    required this.options,
+    this.mounts = const {},
+  });
 
   /// The underlying HTTP server, once started.
   ///
@@ -597,6 +629,19 @@ class StaticWebServer {
   shelf.Response _handle(shelf.Request request) {
     final path = pathUnderBase(request.url.path, _basePath);
     if (path == null) return _outsideBasePath(request.url.path, _basePath);
+    for (final MapEntry(key: mount, value: directory) in _mountsLongestFirst) {
+      if (path.startsWith('$mount/')) {
+        final response = serveFileWithin(
+          directory,
+          path.substring(mount.length + 1),
+        );
+        if (response.statusCode == HttpStatus.notFound &&
+            !_unserved.contains(path)) {
+          _unserved.add(path);
+        }
+        return response;
+      }
+    }
     return serveFileWithin(rootPath, path.isEmpty ? 'index.html' : path);
   }
 }

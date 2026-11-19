@@ -130,6 +130,7 @@ Future<DeviceChoice> chooseDevice(
       return DeviceChoice(
         WebDevice(
           chromePath: resolve(config.chromePath),
+          mounts: _webMounts(config, resolve),
           startProcess: (exe, args) =>
               startIsolatedProcess(exe, args, browserEnvironment),
         )..webOptions = _unsandboxedHeadlessWebOptions,
@@ -138,15 +139,19 @@ Future<DeviceChoice> chooseDevice(
       );
     case IntegrationFamily.web when os == 'macos':
       return DeviceChoice(
-        WebDevice(chromePath: resolve(config.chromePath))
-          ..webOptions = _unsandboxedHeadlessWebOptions,
+        WebDevice(
+          chromePath: resolve(config.chromePath),
+          mounts: _webMounts(config, resolve),
+        )..webOptions = _unsandboxedHeadlessWebOptions,
         () async => () async {},
         chromePageConnector(),
       );
     case IntegrationFamily.web:
       return DeviceChoice(
-        WebDevice(chromePath: resolve(config.chromePath))
-          ..webOptions = headlessWebOptions,
+        WebDevice(
+          chromePath: resolve(config.chromePath),
+          mounts: _webMounts(config, resolve),
+        )..webOptions = headlessWebOptions,
         () async => () async {},
         chromePageConnector(),
       );
@@ -396,6 +401,61 @@ const _unsandboxedHeadlessWebOptions = WebOptions(
   ),
   enableExpressionEvaluation: false,
 );
+
+/// The directories a web test's static server answers beside the bundle, by
+/// the URL path they are served at: [IntegrationRunnerConfig.webMounts], each
+/// found through [resolve] (the runfiles library), with or without a runfiles
+/// tree. Throws a [StateError] naming the mount whose directory is not there,
+/// since a page that asked for files from it would otherwise get 404s from a
+/// server that looked fine.
+Map<String, String> _webMounts(
+  IntegrationRunnerConfig config,
+  String Function(String runfilesPath) resolve,
+) {
+  return {
+    for (final MapEntry(key: mount, value: spec) in config.webMounts.entries)
+      mount: mountDirectory(mount, spec, resolve),
+  };
+}
+
+/// The directory of [spec] on disk, found by resolving its [WebMount.file]
+/// through [resolve] and taking off the path of the file under the directory.
+///
+/// A runfiles manifest lists files, not the directories of source files, so the
+/// directory itself can't be resolved without a runfiles tree; a file always
+/// can, and the files of the directory lie where they do in it.
+String mountDirectory(
+  String mount,
+  WebMount spec,
+  String Function(String runfilesPath) resolve,
+) {
+  final String file;
+  try {
+    file = resolve(spec.file);
+  } on Object catch (e) {
+    throw StateError(
+      'the directory the page is served "$mount/" from is not in the '
+      'test\'s runfiles: ${spec.file} does not resolve ($e).',
+    );
+  }
+  if (!File(file).existsSync()) {
+    throw StateError(
+      'the directory the page is served "$mount/" from is not in the '
+      'test\'s runfiles: ${spec.file} is not at $file.',
+    );
+  }
+  // The runfiles library may answer with the platform's separator.
+  final slashed = file.replaceAll('\\', '/');
+  final inside = spec.file.substring(spec.directory.length); // "/a/b.woff2"
+  if (!slashed.endsWith(inside)) {
+    throw StateError(
+      'the directory the page is served "$mount/" from is not the one '
+      '${spec.file} is in: it resolves to $file, which does not end in '
+      '"$inside".',
+    );
+  }
+  return file.substring(0, file.length - inside.length);
+}
 
 /// The Linux runtime the runner of [config] carries. Throws a [StateError]
 /// for a runner that carries none: a Linux test runs with nothing of the
@@ -732,11 +792,32 @@ Future<int> _drive(
           ceiling: ceiling,
         );
     out.writeln(outcome.summary());
+    final unserved = instance.unservedRequests();
+    if (unserved.isNotEmpty) {
+      err.writeln(unservedFontsMessage(unserved));
+      return outcome.exitCode == 0 ? 1 : outcome.exitCode;
+    }
     return outcome.exitCode;
   } finally {
     await teardown.run();
   }
 }
+
+/// Why a web test fails when its page asked its server for fonts the test
+/// does not serve: the [paths] (under the page's base) of those requests.
+///
+/// The fonts a web test serves are a release's, and an engine with a different
+/// font list asks for others. Left alone, the engine logs the 404 and draws
+/// boxes where the glyphs should be.
+String unservedFontsMessage(List<String> paths) =>
+    'integration_test: the page requested ${paths.length == 1 ? 'a font' : '${paths.length} fonts'} '
+    'the test does not serve: ${paths.join(', ')}.\n'
+    'The fonts a web test serves (`use_local_fonts`) are those of the Flutter '
+    'release rules_flutter pins, and this engine asks for others. Set '
+    '`use_local_fonts = False` on the test (or, for a test composed of the '
+    'rules, leave `@rules_flutter//flutter/integration_test:web_fonts` out of '
+    'its program\'s deps) to have it fetch its fonts from the network '
+    '(fonts.gstatic.com) instead.';
 
 /// The comparator for the goldens the app asks about: the service the config
 /// names, or one that says there is none.

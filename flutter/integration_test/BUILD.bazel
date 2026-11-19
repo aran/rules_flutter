@@ -1,5 +1,6 @@
 load("@bazel_skylib//rules:common_settings.bzl", "string_flag")
 load("//flutter/private:flutter_integration_test.bzl", "flutter_chrome_runner", "flutter_desktop_runner", "flutter_ios_simulator_runner")
+load("//flutter/private:flutter_web_test_fonts.bzl", "flutter_web_test_fonts")
 load("//tools/bzl_deps_guard:inputs.bzl", "bzl_library_inputs")
 
 # The runners an integration test rule defaults to, one per family of device.
@@ -46,6 +47,26 @@ flutter_chrome_runner(
         ":linux_x64": "@flutter_linux_runtime_amd64//:runtime",
         "//conditions:default": None,
     }),
+    visibility = ["//visibility:public"],
+)
+
+# What a web integration test serves in place of Google's font CDN: Roboto, a
+# font of the test's program, and the Noto fallback fonts, for the test's
+# server. The fonts of a release, whichever SDK is selected. Fetched only when
+# a test that serves them is built.
+#
+# Supported tier-2 API. `flutter_web_integration_test` lists it in its program
+# unless `use_local_fonts = False`; a test composed of the rules lists it in the
+# `deps` of its program (`flutter_application_variant`) to do the same. Without
+# it the engine fetches its fonts from the CDN. A program that lists it can't
+# have a `bootstrap_js` of its own for the web app (the build fails), and a
+# font the test's server lacks fails the run.
+# `testonly`: the program listing it is.
+flutter_web_test_fonts(
+    name = "web_fonts",
+    testonly = True,
+    fallback_fonts = "@flutter_web_test_fonts//:fallback_fonts",
+    roboto = "@flutter_web_test_fonts//:roboto",
     visibility = ["//visibility:public"],
 )
 

@@ -280,23 +280,30 @@ def validate_wasm_browsers(wasm_browsers, compiler, renderer, has_own_bootstrap,
             "Drop the attr and pass `config: {wasmAllowList: {...}}` there.",
         )
 
-def wasm_allow_list_property(wasm_browsers):
+def loader_config_property(wasm_browsers, font_fallback_base_url = ""):
     """The `config` property of the `_flutter.loader.load` argument.
 
-    Every engine flutter.js knows is stated, so the allow-list is exactly the
-    engines named: one left out is refused, even where Flutter's own default
+    Every engine flutter.js knows is stated in the allow-list, so it is exactly
+    the engines named: one left out is refused, even where Flutter's own default
     would have allowed it.
 
     Args:
         wasm_browsers: Engines allowed to run skwasm; empty for Flutter's default.
+        font_fallback_base_url: Where the engine fetches its Roboto and fallback
+            fonts from, in place of Google's font CDN; empty for the CDN.
 
     Returns:
         A JS object property, or the empty string when nothing is set.
     """
-    if not wasm_browsers:
+    settings = []
+    if wasm_browsers:
+        allow_list = {engine: engine in wasm_browsers for engine in WASM_BROWSER_ENGINES}
+        settings.append("wasmAllowList: %s" % json.encode(allow_list))
+    if font_fallback_base_url:
+        settings.append("fontFallbackBaseUrl: %s" % json.encode(font_fallback_base_url))
+    if not settings:
         return ""
-    allow_list = {engine: engine in wasm_browsers for engine in WASM_BROWSER_ENGINES}
-    return "config: {\n        wasmAllowList: %s\n      }" % json.encode(allow_list)
+    return "config: {\n        %s\n      }" % ",\n        ".join(settings)
 
 # The renderer files flutter.js loads for each renderer, by path under the web
 # SDK's `canvaskit/`. A skwasm build loads `skwasm.*`, `skwasm_heavy.*` (a

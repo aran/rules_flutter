@@ -54,6 +54,25 @@ class GoldenServiceConfig {
   final String testSource;
 }
 
+/// A directory of the test's runfiles that a web test's server answers beside
+/// the bundle.
+///
+/// The directory is named by a file in it too, because a runfiles manifest (the
+/// default on Windows, and `--noenable_runfiles` elsewhere) lists files and
+/// not the directories of source files: the runner resolves [file] and takes
+/// the directory off its real path.
+class WebMount {
+  /// A mount of the runfiles directory [directory], with [file], the runfiles
+  /// path of a file under it.
+  const WebMount({required this.directory, required this.file});
+
+  /// The runfiles path of the directory.
+  final String directory;
+
+  /// The runfiles path of one file under [directory].
+  final String file;
+}
+
 /// The settings of one run.
 class IntegrationRunnerConfig {
   /// Settings read from [parse].
@@ -67,6 +86,7 @@ class IntegrationRunnerConfig {
     this.includeTags = const [],
     this.excludeTags = const [],
     this.goldens,
+    this.webMounts = const {},
   });
 
   /// Reads the JSON text [source], read from [origin] (a path, for the
@@ -174,6 +194,33 @@ class IntegrationRunnerConfig {
       );
     }
 
+    final mounts = <String, WebMount>{};
+    final mountsConfig = config['webMounts'];
+    if (mountsConfig != null) {
+      final problem =
+          '$where: "webMounts" must be an object of mounts, by the relative '
+          'URL path each is served at (no leading or trailing "/"), each '
+          'with the runfiles path of its "directory" and of one "file" in it, '
+          'got ${json.encode(mountsConfig)}';
+      if (mountsConfig is! Map) throw FormatException(problem);
+      for (final MapEntry(key: path, value: mount) in mountsConfig.entries) {
+        if (path is! String ||
+            !_isMountPath(path) ||
+            mount is! Map ||
+            mount['directory'] is! String ||
+            mount['file'] is! String ||
+            !(mount['file'] as String).startsWith(
+              '${mount['directory']}/',
+            )) {
+          throw FormatException(problem);
+        }
+        mounts[path] = WebMount(
+          directory: mount['directory'] as String,
+          file: mount['file'] as String,
+        );
+      }
+    }
+
     return IntegrationRunnerConfig(
       family: family,
       appArtifacts: artifacts.cast<String>(),
@@ -184,6 +231,7 @@ class IntegrationRunnerConfig {
       includeTags: tagSelectors('includeTags'),
       excludeTags: tagSelectors('excludeTags'),
       goldens: goldens,
+      webMounts: mounts,
     );
   }
 
@@ -215,6 +263,11 @@ class IntegrationRunnerConfig {
 
   /// The target's `exclude_tags`: tag selectors that drop a case.
   final List<String> excludeTags;
+
+  /// For a web test, the directories its server answers beside the bundle, by
+  /// the URL path under the page's base each is served at. The fonts the test
+  /// serves in place of Google's font CDN.
+  final Map<String, WebMount> webMounts;
 
   /// How the goldens of the test are compared, or null when it has no golden
   /// comparator: a golden it asks for then fails, saying so.
@@ -306,3 +359,10 @@ class IntegrationRunnerConfig {
     return value;
   }
 }
+
+/// Whether [path] can be served at: a relative URL path of plain segments.
+bool _isMountPath(String path) =>
+    path.isNotEmpty &&
+    !path.startsWith('/') &&
+    !path.endsWith('/') &&
+    !path.split('/').any((s) => s.isEmpty || s == '.' || s == '..');

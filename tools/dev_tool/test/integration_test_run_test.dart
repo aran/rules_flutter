@@ -810,4 +810,90 @@ void main() {
     expect(result, 1);
     expect(err.toString(), contains('the simulator X was not removed'));
   });
+
+  test('a font request the test does not serve fails it, naming the path and '
+      '`use_local_fonts = False`', () {
+    final message = unservedFontsMessage([
+      'fallback_fonts/notosans/v99/new.woff2',
+    ]);
+
+    expect(message, contains('fallback_fonts/notosans/v99/new.woff2'));
+    expect(message, contains('`use_local_fonts = False`'));
+    expect(message, contains('network'));
+  });
+
+  group('a web mount\'s directory', () {
+    const spec = WebMount(
+      directory: 'repo/fallback_fonts',
+      file: 'repo/fallback_fonts/notosans/v42/a.woff2',
+    );
+
+    test('is where the file resolves to, less its path in the directory', () {
+      // A runfiles tree resolves the file where the tree puts it.
+      final root = Directory.systemTemp.createTempSync('mount');
+      addTearDown(() => root.deleteSync(recursive: true));
+      final font = File(p.join(root.path, spec.file))
+        ..createSync(recursive: true);
+
+      expect(
+        mountDirectory('fallback_fonts', spec, (path) {
+          expect(path, spec.file);
+          return font.path;
+        }),
+        p.join(root.path, 'repo', 'fallback_fonts'),
+      );
+    });
+
+    test('is found from a manifest that lists the file and not the '
+        'directory', () {
+      // With no runfiles tree the directory has no entry, the file has one,
+      // and what it maps to is the file in the repository itself.
+      final repository = Directory.systemTemp.createTempSync('repository');
+      addTearDown(() => repository.deleteSync(recursive: true));
+      final font = File(
+        p.join(repository.path, 'fallback_fonts', 'notosans', 'v42', 'a.woff2'),
+      )..createSync(recursive: true);
+      String manifest(String path) => path == spec.file
+          ? font.path
+          : throw ArgumentError('$path is not in the manifest');
+
+      expect(
+        mountDirectory('fallback_fonts', spec, manifest),
+        p.join(repository.path, 'fallback_fonts'),
+      );
+      expect(
+        () => manifest(spec.directory),
+        throwsArgumentError,
+        reason: 'the directory itself does not resolve',
+      );
+    });
+
+    test('fails naming the mount when the file does not resolve, or is '
+        'not there', () {
+      expect(
+        () => mountDirectory(
+          'fallback_fonts',
+          spec,
+          (_) => throw ArgumentError('no entry'),
+        ),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            allOf(contains('fallback_fonts/'), contains('no entry')),
+          ),
+        ),
+      );
+      final empty = Directory.systemTemp.createTempSync('mount');
+      addTearDown(() => empty.deleteSync(recursive: true));
+      expect(
+        () => mountDirectory(
+          'fallback_fonts',
+          spec,
+          (_) => p.join(empty.path, 'no_such_dir', 'a.woff2'),
+        ),
+        throwsA(isA<StateError>()),
+      );
+    });
+  });
 }

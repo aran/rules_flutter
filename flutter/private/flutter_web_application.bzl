@@ -75,6 +75,7 @@ load(
     "flutter_dart2wasm_action",
     "web_build_mode",
 )
+load("//flutter/private:flutter_web_test_fonts.bzl", "served_web_test_fonts")
 load("//flutter/private:link_hooks.bzl", "link_hooks_plan", "program_assets")
 load("//flutter/private:path_mapping.bzl", "file_ref", "json_config_args")
 load("//flutter/private:plugin_registrant.bzl", "generate_dart_plugin_registrant")
@@ -84,6 +85,7 @@ load("//flutter/private:sdk_defines.bzl", "program_version_dart_defines")
 load(
     "//flutter/private:validation.bzl",
     "escape_html",
+    "loader_config_property",
     "renderer_file_needed",
     "validate_base_href",
     "validate_static_assets_url",
@@ -92,7 +94,6 @@ load(
     "validate_web_js_fallback",
     "validate_web_js_only_attrs",
     "validate_web_wasm_only_attrs",
-    "wasm_allow_list_property",
     "web_renderer",
 )
 load(
@@ -673,9 +674,18 @@ def _flutter_web_bundle_impl(ctx):
     # flutter.js does the registering: it waits for the new worker to activate
     # (with a timeout) before booting the app, and — given only a version — it
     # registers nothing unless the visitor already has a worker to replace.
+    #
+    # Fonts the program serves itself (a web integration test's) are told to
+    # the loader here, and passed on below as the bundle's own provider: the
+    # one place that says where the page fetches them, and what serves them.
+    served_fonts = served_web_test_fonts(ctx.label, primary.deps, ctx.file.bootstrap_js != None)
+    served_fonts_providers = [served_fonts] if served_fonts else []
     load_args = service_worker_load_args(
         ctx.attr.pwa,
-        extra_properties = [wasm_allow_list_property(ctx.attr.wasm_browsers)],
+        extra_properties = [loader_config_property(
+            ctx.attr.wasm_browsers,
+            served_fonts.fallback_base_url if served_fonts else "",
+        )],
     )
     if ctx.attr.compiler == "dart2wasm":
         # Primary: dart2wasm. Outputs are declared under a subdirectory with
@@ -1436,9 +1446,9 @@ def _flutter_web_bundle_impl(ctx):
             ),
         }))
 
-        return [DefaultInfo(files = depset([output_dir, serving] + ddc_files)), output_groups, analyzable_info]
+        return [DefaultInfo(files = depset([output_dir, serving] + ddc_files)), output_groups, analyzable_info] + served_fonts_providers
 
-    return [DefaultInfo(files = depset([output_dir, serving])), output_groups, analyzable_info]
+    return [DefaultInfo(files = depset([output_dir, serving])), output_groups, analyzable_info] + served_fonts_providers
 
 # The tools and build settings an application carries, which the bundle
 # needs for itself to compile and bundle the application's program: what the

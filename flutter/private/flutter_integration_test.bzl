@@ -15,6 +15,7 @@ load("//flutter/private:dbg_transition.bzl", "DBG_SETTINGS", "dbg_transition")
 load("//flutter/private:exec_groups.bzl", "PORTABLE_EXEC_GROUPS", "portable_tools")
 load("//flutter/private:flutter_android_emulator.bzl", "FlutterAndroidSystemImageInfo")
 load("//flutter/private:flutter_linux_runtime.bzl", "linux_runtime_check")
+load("//flutter/private:flutter_web_test_fonts.bzl", "FlutterWebTestFontsInfo")
 load("//flutter/private:program_analysis.bzl", "BundledProgramInfo", "bundled_program_aspect")
 load("//flutter/private:test_tags.bzl", "tag_selectors")
 
@@ -413,13 +414,15 @@ simulators of the person running it, so tests need no lock. No runtime installed
 fails the test, saying `xcodebuild -downloadPlatform iOS`.""",
 )
 
-def integration_test_impl(ctx, family, inherited_environment = []):
+def integration_test_impl(ctx, family, inherited_environment = [], web_fonts = None):
     """The implementation every integration test rule shares.
 
     Args:
         ctx: The rule context: `app`, `runner`, `env`, `data` and `_runner`.
         family: The family of device this rule runs the app on.
         inherited_environment: What the test takes from the invoking shell.
+        web_fonts: The `FlutterWebTestFontsInfo` of the fonts a web test serves
+            beside its bundle, or None for none.
 
     Returns:
         The rule's providers.
@@ -470,6 +473,12 @@ def integration_test_impl(ctx, family, inherited_environment = []):
         "source": runfiles_path(ctx.file.src, workspace),
         "includeTags": tag_selectors(ctx, "include_tags", "integration test"),
         "excludeTags": tag_selectors(ctx, "exclude_tags", "integration test"),
+        # The directories the web test's server answers beside its bundle, by
+        # URL path: the fonts it serves in place of Google's font CDN.
+        "webMounts": {web_fonts.fallback_base_url.rstrip("/"): {
+            "directory": web_fonts.fallback_dir,
+            "file": web_fonts.fallback_file,
+        }} if web_fonts else {},
     }))
 
     tool = ctx.attr._runner
@@ -485,7 +494,7 @@ def integration_test_impl(ctx, family, inherited_environment = []):
 
     runfiles = ctx.runfiles(
         files = [config, ctx.file.src] + app_files + ctx.files.data,
-        transitive_files = runner.runfiles,
+        transitive_files = depset(transitive = [runner.runfiles] + ([web_fonts.fallback_files] if web_fonts else [])),
     ).merge(tool[DefaultInfo].default_runfiles).merge(app[DefaultInfo].default_runfiles)
     for data in ctx.attr.data:
         runfiles = runfiles.merge(data[DefaultInfo].default_runfiles)
@@ -596,7 +605,12 @@ draws on an X server the test starts for itself, with the runner's
 )
 
 def _flutter_web_app_integration_test_impl(ctx):
-    return integration_test_impl(ctx, WEB)
+    # What the bundle's loader is told to fetch fonts from, the bundle says
+    # itself: it serves exactly those, so the page is never pointed at fonts
+    # nothing mounts.
+    app = ctx.attr.app[0]
+    web_fonts = app[FlutterWebTestFontsInfo] if FlutterWebTestFontsInfo in app else None
+    return integration_test_impl(ctx, WEB, web_fonts = web_fonts)
 
 flutter_web_app_integration_test = rule(
     implementation = _flutter_web_app_integration_test_impl,
@@ -613,7 +627,18 @@ page that is lost during a test, with the reason the browser gives.
 
 The test is built in debug mode, runs outside Bazel's sandbox and never remotely.
 The bundle is served from a directory of its own on the loopback, and the
-browser's profile is deleted when the test ends.""",
+browser's profile is deleted when the test ends.
+
+A bundle whose program lists `@rules_flutter//flutter/integration_test:web_fonts`
+in its `deps` (`flutter_web_integration_test` does, by default) serves its fonts
+locally: its generated loader fetches the engine's fallback fonts from
+`fallback_fonts/` under the page, Roboto is a font of the program, and this rule
+serves the fallback directory from its runfiles beside the bundle. A font the
+engine asks for that the directory lacks fails the run, naming the path. The
+list is also how a test composed of the rules chooses: without it the engine
+fetches its fonts from Google's font CDN (`fonts.gstatic.com`). A bundle with a
+`bootstrap_js` of its own can't list it: its loader can't be told where the
+fonts are, so the build fails.""",
 )
 
 def _flutter_android_app_integration_test_impl(ctx):

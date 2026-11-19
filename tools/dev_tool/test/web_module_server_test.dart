@@ -1223,8 +1223,13 @@ void main() {
       WebServerOptions options = const WebServerOptions(
         crossOriginIsolation: false,
       ),
+      Map<String, String> mounts = const {},
     }) async {
-      final server = StaticWebServer(rootPath: root.path, options: options);
+      final server = StaticWebServer(
+        rootPath: root.path,
+        options: options,
+        mounts: mounts,
+      );
       await server.start();
       addTearDown(server.stop);
       return server;
@@ -1275,6 +1280,144 @@ void main() {
 
       final response = await getPath(server.uri!, '/no_such_file.js');
       expect(response.statusCode, HttpStatus.notFound);
+    });
+
+    group('mounts', () {
+      // Its own request: `getPath` leaves its response to be drained.
+      Future<String> bodyAt(Uri base, String path) async {
+        final client = HttpClient();
+        try {
+          final request = await client.getUrl(Uri.parse('$base$path'));
+          return await utf8.decodeStream(await request.close());
+        } finally {
+          client.close(force: true);
+        }
+      }
+
+      test('serve a directory beside the bundle, under their path', () async {
+        final bundle = tempDir();
+        File('${bundle.path}/index.html').writeAsStringSync('<html></html>');
+        final fonts = tempDir();
+        File('${fonts.path}/notosans/v42/a.woff2')
+          ..createSync(recursive: true)
+          ..writeAsStringSync('a font');
+        final server = await serveBundle(
+          bundle,
+          mounts: {'fallback_fonts': fonts.path},
+        );
+
+        final font = await getPath(
+          server.uri!,
+          '/fallback_fonts/notosans/v42/a.woff2',
+        );
+        expect(font.statusCode, HttpStatus.ok);
+        expect(font.headers.value('content-type'), 'font/woff2');
+        expect(
+          await bodyAt(server.uri!, '/fallback_fonts/notosans/v42/a.woff2'),
+          'a font',
+        );
+
+        expect(await bodyAt(server.uri!, '/'), '<html></html>');
+      });
+
+      test('shadow the bundle file of the same path', () async {
+        final bundle = tempDir();
+        File('${bundle.path}/fallback_fonts/a.woff2')
+          ..createSync(recursive: true)
+          ..writeAsStringSync('the bundle\'s');
+        final fonts = tempDir();
+        File('${fonts.path}/a.woff2').writeAsStringSync('the mount\'s');
+        final server = await serveBundle(
+          bundle,
+          mounts: {'fallback_fonts': fonts.path},
+        );
+
+        expect(
+          await bodyAt(server.uri!, '/fallback_fonts/a.woff2'),
+          "the mount's",
+        );
+      });
+
+      test(
+        'take the longest path first where one lies inside another',
+        () async {
+          final bundle = tempDir();
+          final outer = tempDir();
+          File('${outer.path}/inner/a.txt')
+            ..createSync(recursive: true)
+            ..writeAsStringSync('outer');
+          File('${outer.path}/b.txt').writeAsStringSync('outer b');
+          final inner = tempDir();
+          File('${inner.path}/a.txt').writeAsStringSync('inner');
+          final server = await serveBundle(
+            bundle,
+            // The shorter path first, as a map in that order would give them.
+            mounts: {'fonts': outer.path, 'fonts/inner': inner.path},
+          );
+
+          expect(await bodyAt(server.uri!, '/fonts/inner/a.txt'), 'inner');
+          expect(await bodyAt(server.uri!, '/fonts/b.txt'), 'outer b');
+        },
+      );
+
+      test('answer a file the directory lacks with a 404', () async {
+        final bundle = tempDir();
+        final fonts = tempDir();
+        final server = await serveBundle(
+          bundle,
+          mounts: {'fallback_fonts': fonts.path},
+        );
+
+        final response = await getPath(
+          server.uri!,
+          '/fallback_fonts/none.woff2',
+        );
+        expect(response.statusCode, HttpStatus.notFound);
+      });
+
+      test('are asked afterwards which requests they could not answer, '
+          'each once', () async {
+        final bundle = tempDir();
+        final fonts = tempDir();
+        File('${fonts.path}/a.woff2').writeAsStringSync('a font');
+        final server = await serveBundle(
+          bundle,
+          mounts: {'fallback_fonts': fonts.path},
+        );
+        expect(server.unservedMountRequests, isEmpty);
+
+        await getPath(server.uri!, '/fallback_fonts/a.woff2');
+        await getPath(server.uri!, '/fallback_fonts/none.woff2');
+        await getPath(server.uri!, '/fallback_fonts/none.woff2');
+        await getPath(server.uri!, '/fallback_fonts/other/b.woff2');
+        // Not a mount's, so not one of its requests.
+        await getPath(server.uri!, '/elsewhere.txt');
+
+        expect(server.unservedMountRequests, [
+          'fallback_fonts/none.woff2',
+          'fallback_fonts/other/b.woff2',
+        ]);
+      });
+
+      test(
+        'are not matched by a path that only starts with their name',
+        () async {
+          final bundle = tempDir();
+          File('${bundle.path}/fallback_fonts_extra.txt')
+              .writeAsStringSync('x');
+          final fonts = tempDir();
+          final server = await serveBundle(
+            bundle,
+            mounts: {'fallback_fonts': fonts.path},
+          );
+
+          final response = await getPath(
+            server.uri!,
+            '/fallback_fonts_extra.txt',
+          );
+          expect(response.statusCode, HttpStatus.ok);
+        },
+      );
     });
 
     test('a path outside the bundle is refused', () async {

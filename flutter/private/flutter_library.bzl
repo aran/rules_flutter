@@ -299,7 +299,18 @@ def aggregate_pub_contributions(deps, target_platform = None, flavor = "", progr
     copies = []
     unlisted_copies = []
 
+    # A contribution that `yields` is bundled only when no other contribution
+    # names the same family for this program (a `Roboto` the app declares, over
+    # the one a web integration test adds), so one family is never two entries
+    # of the manifest and the program's own is never replaced.
+    declared = {
+        asset_key(entry, entry.family, program_root): True
+        for entry in pub_fonts
+        if not getattr(entry, "yields", False)
+    }
     for entry in pub_fonts:
+        if getattr(entry, "yields", False) and asset_key(entry, entry.family, program_root) in declared:
+            continue
         fonts_descriptors = []
         for font in entry.fonts:
             key = font.asset_path if font.of_other_package else asset_key(entry, font.asset_path, program_root)

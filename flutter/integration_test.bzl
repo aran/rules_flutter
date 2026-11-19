@@ -167,14 +167,15 @@ def _golden_service(name, deps, srcs, test_config, application = None, package =
         )
     return ":" + service
 
-def _program(name, src, application, deps, srcs, test_config, src_import = None):
+def _program(name, src, application, deps, srcs, test_config, src_import = None, extra_deps = []):
     """Declares the bootstrap and the variant that is the test's program.
 
     Returns the label of the program: the application with the bootstrap as its
     `main` and `src` among its sources. Both are the macro's own, named
     `__<name>_…`, so the user never names them. `src_import` is the
     bootstrap's, for a web program: a web compile mounts no file-system root to
-    name the test under.
+    name the test under. `extra_deps` are the program's own, which the test's
+    `deps` do not include: they are not what the test imports.
     """
     bootstrap = "__%s_bootstrap" % name
     program = "__%s_program" % name
@@ -198,7 +199,7 @@ def _program(name, src, application, deps, srcs, test_config, src_import = None)
         # The bootstrap and the support library staged beside it are the rule's
         # own files: what they import is not the user's `deps` to list.
         unchecked_srcs = [":" + bootstrap],
-        deps = deps,
+        deps = deps + extra_deps,
         requires_packages = _REQUIRED_PACKAGES,
         **private
     )
@@ -555,6 +556,7 @@ def flutter_web_integration_test(
         visibility = None,
         target_compatible_with = [],
         use_local_canvaskit = True,
+        use_local_fonts = True,
         **web_app_kwargs):
     """Runs a `package:integration_test` file in headless Chrome: the web app with the test as its program.
 
@@ -616,6 +618,19 @@ def flutter_web_integration_test(
             bundle, as `flutter test --platform chrome` does, so the test needs
             no network. False loads it from Google's CDN, as `flutter drive`
             does by default.
+        use_local_fonts: Whether the app gets its fonts from the test, as Flutter's
+            own web engine tests do, so the test needs no network. Roboto, the
+            Material text font, is a font of the program, and the Noto fonts the
+            engine falls back to for glyphs no loaded font covers (emoji, CJK)
+            are served beside the bundle from the test's runfiles. Both are a
+            Flutter release's, pinned by rules_flutter, whichever SDK is
+            selected (a `flutter.checkout` serves its own fallback fonts). A `Roboto` family the application declares is the one the
+            program has, and Roboto here yields to it. If the engine asks for a
+            font the set lacks (an engine whose font list is not the release's),
+            the test fails, naming the path. False has the engine fetch its
+            fonts from Google's font CDN (`fonts.gstatic.com`), as it does for
+            any web app. Needs the generated `flutter_bootstrap.js`: with a
+            `bootstrap_js` of your own, the build fails.
         **web_app_kwargs: Passed to `flutter_web_app`: `web_dir`, `base_href`,
             and the rest. Not `testonly`.
     """
@@ -630,7 +645,17 @@ def flutter_web_integration_test(
     }
 
     # A web compile mounts no file-system root to name the test under.
-    program = _program(name, src, application, deps, srcs, test_config, src_import = "relative")
+    web_fonts = Label("//flutter/integration_test:web_fonts")
+    program = _program(
+        name,
+        src,
+        application,
+        deps,
+        srcs,
+        test_config,
+        src_import = "relative",
+        extra_deps = [web_fonts] if use_local_fonts else [],
+    )
     flutter_web_app(
         name = app,
         application = program,
