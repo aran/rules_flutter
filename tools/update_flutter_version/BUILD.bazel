@@ -5,6 +5,7 @@ dart_binary(
     name = "update_flutter_version",
     srcs = [
         "artifact_list.dart",
+        "font_pins.dart",
         "pinned_checksums.dart",
         "sdk_packages.dart",
         "shader_flags.dart",
@@ -26,6 +27,16 @@ dart_test(
         "pinned_checksums.dart",
     ],
     main = "test/artifact_list_test.dart",
+    deps = ["@dev_tool_deps//:test"],
+)
+
+dart_test(
+    name = "font_pins_test",
+    srcs = [
+        "font_pins.dart",
+        "pinned_checksums.dart",
+    ],
+    main = "test/font_pins_test.dart",
     deps = ["@dev_tool_deps//:test"],
 )
 

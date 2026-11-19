@@ -10,6 +10,10 @@ Each version entry maps a Flutter SDK version string to a struct containing:
   `dart_version`, from which the kernel outline stripper is built, so that it
   reads the engine's kernel format
 - material_fonts_url: GCS path of the Material icon font bundle
+- font_fallbacks_version: The CIPD version of `flutter/flutter_font_fallbacks`
+  that the release's `DEPS` pins for `google_fonts_for_unit_tests`: the Noto
+  fonts the web engine falls back to, under the paths it requests them by
+- font_fallbacks_sha256: sha256 of that package's zip
 - source_sha256: sha256 of the GitHub source tarball for the release tag
 
 `source_sha256` is **required on every entry**, and read only through
@@ -41,6 +45,8 @@ FLUTTER_VERSIONS = {
         dart_version = "3.14.0",
         dart_source_sha256 = "f9cdd43f4c05d7f8cbd1caea31e3505d1f81c489d008c063c7bc028364844f65",
         material_fonts_url = "flutter_infra_release/flutter/fonts/3012db47f3130e62f7cc0beabff968a33cbec8d8/fonts.zip",
+        font_fallbacks_version = "eafae0f49fbf9af7858049ad666b7223bdd7588162d8a687ec7870eb5952055d",
+        font_fallbacks_sha256 = "0c9032d50844b3778f11ab6bf48000f2d64ff48604143136a381582579a6c1c6",
         # sha256 of the GitHub source tarball. Required: every
         # fetch of the framework source is pinned against it.
         source_sha256 = "6a658d110698a5c3db2af7df4f14eab081997a564690df8be3a46bb1ad05cf68",

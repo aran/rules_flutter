@@ -101,3 +101,17 @@ String iosUsbDependencyUrl(
       .replaceAll('{name}', name)
       .replaceAll('{version}', version);
 }
+
+/// The 64-hex value of [field] pinned for [version] in `FLUTTER_VERSIONS`, or
+/// null. Serves the fields that hold one digest or CIPD version each.
+String? pinnedField(String versionsBzl, String version, String field) {
+  final block = RegExp(
+    '^    "${RegExp.escape(version)}": struct\\((.*?)^    \\),',
+    multiLine: true,
+    dotAll: true,
+  ).firstMatch(versionsBzl);
+  if (block == null) return null;
+  return RegExp(
+    '(?<![a-z_])${RegExp.escape(field)}\\s*=\\s*"([0-9a-f]{64})"',
+  ).firstMatch(block.group(1)!)?.group(1);
+}

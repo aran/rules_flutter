@@ -21,6 +21,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'artifact_list.dart';
+import 'font_pins.dart';
 import 'pinned_checksums.dart';
 import 'sdk_packages.dart';
 import 'shader_flags.dart';
@@ -114,6 +115,29 @@ Future<void> main(List<String> args) async {
   }
   final materialFontsUrl = (materialFontsResult.stdout as String).trim();
   print('Material fonts URL: $materialFontsUrl');
+
+  // The CIPD version of the Noto fallback fonts the release's DEPS pins.
+  // Not found is an error: a release recorded without it would serve no
+  // fonts, and its web integration tests would fetch them from the CDN.
+  final depsResult = Process.runSync(
+    'git',
+    ['show', '$version:DEPS'],
+    workingDirectory: flutterRepo,
+  );
+  if (depsResult.exitCode != 0) {
+    stderr.writeln(
+      'ERROR: Could not read DEPS for tag $version in $flutterRepo',
+    );
+    exit(1);
+  }
+  final String fallbacksVersion;
+  try {
+    fallbacksVersion = fontFallbacksVersion(depsResult.stdout as String);
+  } on FormatException catch (e) {
+    stderr.writeln('ERROR: ${e.message} (tag $version)');
+    exit(1);
+  }
+  print('Font fallbacks version: $fallbacksVersion');
 
   // Download artifacts and compute checksums.
   print('');
@@ -217,6 +241,57 @@ Future<void> main(List<String> args) async {
     client,
   );
 
+  // The fallback fonts a web integration test serves itself. Not an engine
+  // artifact, so not in ARTIFACT_CHECKSUMS. Downloaded even when pinned: the
+  // pin is checked against the bytes, and the package must hold every font the
+  // release's engine requests (a font it lacks is a 404 and a box in place of
+  // the glyph), which only the zip can say.
+  stdout.write('  flutter_font_fallbacks.zip ... ');
+  final fallbackData = Process.runSync(
+    'git',
+    ['show', '$version:$fontFallbackDataPath'],
+    workingDirectory: flutterRepo,
+  );
+  if (fallbackData.exitCode != 0) {
+    print('FAILED');
+    stderr.writeln(
+      'ERROR: Could not read $fontFallbackDataPath for tag $version in '
+      '$flutterRepo',
+    );
+    exit(1);
+  }
+  final wantedFonts = fontFallbackPaths(fallbackData.stdout as String);
+  try {
+    final sha = await _downloadAndHash(
+      client,
+      fontFallbacksUrl(fallbacksVersion),
+      inspect: (zip) async {
+        final missing = missingFromZip(wantedFonts, await _zipEntries(zip));
+        if (missing.isNotEmpty) {
+          throw ArtifactChecksumException(
+            'the package lacks ${missing.length} of the '
+            '${wantedFonts.length} fonts $version requests, such as '
+            '${missing.take(3).join(', ')}',
+          );
+        }
+      },
+    );
+    final known = pinnedField(versionsBzl, version, 'font_fallbacks_sha256');
+    if (known != null && known != sha) {
+      stderr.writeln(
+        '\nERROR: the fallback fonts zip hashes to $sha, and versions.bzl pins '
+        '$known for $version.',
+      );
+      exit(1);
+    }
+    checksums['font_fallbacks_sha256'] = sha;
+    print('$sha (covers all ${wantedFonts.length} fonts the engine requests)');
+  } on ArtifactChecksumException catch (e) {
+    print('FAILED');
+    stderr.writeln('ERROR: flutter_font_fallbacks: $e');
+    exit(1);
+  }
+
   client.close();
 
   // Check Linux sysroot checksums from the engine's sysroots.json.
@@ -289,6 +364,10 @@ Future<void> main(List<String> args) async {
     '        dart_source_sha256 = "${checksums['__dart_source__'] ?? 'FIXME'}",',
   );
   print('        material_fonts_url = "$materialFontsUrl",');
+  print('        font_fallbacks_version = "$fallbacksVersion",');
+  print(
+    '        font_fallbacks_sha256 = "${checksums['font_fallbacks_sha256'] ?? 'FIXME'}",',
+  );
   print('        # sha256 of the GitHub source tarball. Required: every');
   print('        # fetch of the framework source is pinned against it.');
   print('        source_sha256 = "${checksums['__source__'] ?? 'FIXME'}",');
@@ -427,7 +506,11 @@ class ArtifactChecksumException implements Exception {
   String toString() => message;
 }
 
-Future<String> _downloadAndHash(HttpClient client, String url) async {
+Future<String> _downloadAndHash(
+  HttpClient client,
+  String url, {
+  Future<void> Function(File file)? inspect,
+}) async {
   final uri = Uri.parse(url);
   final request = await client.getUrl(uri);
   final response = await request.close();
@@ -437,7 +520,7 @@ Future<String> _downloadAndHash(HttpClient client, String url) async {
     final location = response.headers['location']?.first;
     if (location != null) {
       await response.drain<void>();
-      return _downloadAndHash(client, location);
+      return _downloadAndHash(client, location, inspect: inspect);
     }
   }
 
@@ -454,10 +537,24 @@ Future<String> _downloadAndHash(HttpClient client, String url) async {
 
   try {
     final hash = await _sha256OfFile(tempFile.path);
+    await inspect?.call(tempFile);
     return hash;
   } finally {
     await tempDir.delete(recursive: true);
   }
+}
+
+/// The names of the entries of the zip at [zip].
+Future<List<String>> _zipEntries(File zip) async {
+  // `unzip -Z1` lists names, one a line; Windows has no `unzip`, and its `tar`
+  // reads zips.
+  final result = Platform.isWindows
+      ? await Process.run('tar', ['-tf', zip.path])
+      : await Process.run('unzip', ['-Z1', zip.path]);
+  if (result.exitCode != 0) {
+    throw ArtifactChecksumException('listing the zip failed: ${result.stderr}');
+  }
+  return const LineSplitter().convert(result.stdout as String);
 }
 
 /// Reads LINUX_SYSROOT_CHECKSUMS from versions.bzl.

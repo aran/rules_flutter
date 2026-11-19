@@ -22,6 +22,11 @@ of this file:
 
     The URL is built here rather than restated in each of them.
 
+  * **The fallback fonts a web test serves itself** — the Noto fonts, the CIPD
+    package `flutter/flutter_font_fallbacks` at the version the release's
+    `DEPS` pins. They are what Flutter's own web engine tests serve, in place of
+    Google's font CDN. Keyed by *release*.
+
   * **Chrome for Testing** — the browser web integration tests run in, hosted by
     the Chrome for Testing project, keyed by *Chrome version* and host
     platform; unrelated to the Flutter version.
@@ -38,7 +43,24 @@ _GCS_BASE = "https://storage.googleapis.com/flutter_infra_release/flutter"
 
 _SOURCE_TARBALL_TEMPLATE = "https://github.com/flutter/flutter/archive/refs/tags/{version}.tar.gz"
 
+# A plain GET redirects to the package's zip in storage.
+_FONT_FALLBACKS_TEMPLATE = "https://chrome-infra-packages.appspot.com/dl/flutter/flutter_font_fallbacks/+/{version}"
+
 _CHROME_FOR_TESTING_TEMPLATE = "https://storage.googleapis.com/chrome-for-testing-public/{version}/{platform}/chrome-headless-shell-{platform}.zip"
+
+def font_fallbacks_url(version):
+    """Constructs the download URL for the Noto fallback fonts of a Flutter release.
+
+    Args:
+        version: The CIPD version of `flutter/flutter_font_fallbacks` that the
+            release's `DEPS` pins for `google_fonts_for_unit_tests` (a 64-char
+            hex string).
+
+    Returns:
+        The full HTTPS URL of the package's zip, which holds the fonts under the
+        paths the web engine requests them by (`notosans/v42/<file>.woff2`).
+    """
+    return _FONT_FALLBACKS_TEMPLATE.format(version = version)
 
 def chrome_for_testing_url(version, platform):
     """Constructs the download URL for a Chrome for Testing headless shell.

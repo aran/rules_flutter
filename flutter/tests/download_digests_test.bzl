@@ -33,6 +33,7 @@ load(
     "desktop_engine_artifact_path",
     "engine_artifact_url",
     "flutter_source_tarball_url",
+    "font_fallbacks_url",
     "gen_snapshot_cross_artifact_path",
     "host_artifacts_path",
     "ios_engine_artifact_path",
@@ -270,10 +271,32 @@ def _ios_usb_digests_test_impl(ctx):
         )
     return unittest.end(env)
 
+def _web_test_font_pins_test_impl(ctx):
+    # The fallback fonts a web integration test serves instead of fetching them from
+    # Google's CDN: pinned for every release, or that release's tests would
+    # either fetch unverified bytes or have nothing to serve.
+    env = unittest.begin(ctx)
+    for version, meta in FLUTTER_VERSIONS.items():
+        pin = getattr(meta, "font_fallbacks_version", None)
+        asserts.true(
+            env,
+            _is_sha256(pin),
+            ("Flutter {}: font_fallbacks_version is not a CIPD instance id (64 lowercase hex characters); it is the version " +
+             "its DEPS pins for google_fonts_for_unit_tests. Run `bazel run //tools/update_flutter_version -- {}`").format(version, version),
+        )
+        asserts.true(
+            env,
+            _is_sha256(getattr(meta, "font_fallbacks_sha256", None)),
+            ("Flutter {}: font_fallbacks_sha256 is not 64 lowercase hex characters; a fetch of {} would be unverified. " +
+             "Run `bazel run //tools/update_flutter_version -- {}`").format(version, font_fallbacks_url(pin or ""), version),
+        )
+    return unittest.end(env)
+
 _t4_test = unittest.make(_chrome_for_testing_digests_test_impl)
 _t5_test = unittest.make(_linux_runtime_digests_test_impl)
 _t6_test = unittest.make(_android_emulator_digests_test_impl)
 _t7_test = unittest.make(_ios_usb_digests_test_impl)
+_t8_test = unittest.make(_web_test_font_pins_test_impl)
 
 def download_digests_test_suite(name):
-    unittest.suite(name, _t0_test, _t1_test, _t2_test, _t3_test, _t4_test, _t5_test, _t6_test, _t7_test)
+    unittest.suite(name, _t0_test, _t1_test, _t2_test, _t3_test, _t4_test, _t5_test, _t6_test, _t7_test, _t8_test)

@@ -7,6 +7,7 @@ load(
     "dart_sdk_artifact_path",
     "desktop_engine_artifact_path",
     "engine_artifact_url",
+    "font_fallbacks_url",
     "gen_snapshot_cross_artifact_path",
     "host_artifacts_path",
 )
@@ -104,5 +105,16 @@ def _cpp_client_wrapper_artifact_path_test_impl(ctx):
 
 _t5_test = unittest.make(_cpp_client_wrapper_artifact_path_test_impl)
 
+def _web_test_font_urls_test_impl(ctx):
+    env = unittest.begin(ctx)
+    asserts.equals(
+        env,
+        "https://chrome-infra-packages.appspot.com/dl/flutter/flutter_font_fallbacks/+/def456",
+        font_fallbacks_url("def456"),
+    )
+    return unittest.end(env)
+
+_t6_test = unittest.make(_web_test_font_urls_test_impl)
+
 def artifact_urls_test_suite(name):
-    unittest.suite(name, _t0_test, _t1_test, _t2_test, _t3_test, _t4_test, _t5_test)
+    unittest.suite(name, _t0_test, _t1_test, _t2_test, _t3_test, _t4_test, _t5_test, _t6_test)
