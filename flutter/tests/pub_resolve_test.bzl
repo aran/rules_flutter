@@ -10,7 +10,7 @@ the fix.
 
 load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
 load("//flutter/private:flutter_unsupported_package.bzl", "ignored_package_message")
-load("//flutter/private:pub_resolve.bzl", "lock_directory", "published_here_targets", "resolved_targets")
+load("//flutter/private:pub_resolve.bzl", "lock_directory", "mapping_conflicts", "published_here_targets", "resolved_targets")
 
 def _mentions(env, text, fragments):
     for fragment in fragments:
@@ -93,6 +93,43 @@ def _a_package_mapped_to_two_targets_is_refused_test_impl(ctx):
 
 a_package_mapped_to_two_targets_is_refused_test = unittest.make(_a_package_mapped_to_two_targets_is_refused_test_impl)
 
+def _naming(lock, hub, build_from_pubspec = [], ignored = {}):
+    return struct(lock = Label(lock), hub = hub, build_from_pubspec = build_from_pubspec, ignored = ignored)
+
+def _a_resolve_and_another_lock_s_build_or_ignore_is_refused_test_impl(ctx):
+    """One lock's `resolve` does not silently win over another's `build_from_pubspec` or `ignored`."""
+    env = unittest.begin(ctx)
+
+    targets = resolved_targets([_map("//apps/a:pubspec.lock", "a", {"shared": "//shared", "other": "//other"})]).targets
+    errors = mapping_conflicts([
+        _naming("//apps/a:pubspec.lock", "a"),
+        _naming("//apps/b:pubspec.lock", "b", build_from_pubspec = ["shared"]),
+        _naming("//apps/c:pubspec.lock", "c", ignored = {"other": "a tool"}),
+    ], targets)
+    asserts.equals(env, 2, len(errors), errors)
+    _mentions(env, errors[0], [
+        "\"other\"",
+        "`resolve`",
+        "//apps/a:pubspec.lock",
+        "`ignored`",
+        "//apps/c:pubspec.lock",
+        "one copy of each package",
+    ])
+    _mentions(env, errors[1], [
+        "\"shared\"",
+        "`resolve`",
+        "//apps/a:pubspec.lock",
+        "`build_from_pubspec`",
+        "//apps/b:pubspec.lock",
+    ])
+
+    # A lock that only lists the package is served by the target.
+    asserts.equals(env, [], mapping_conflicts([_naming("//apps/b:pubspec.lock", "b")], targets))
+
+    return unittest.end(env)
+
+a_resolve_and_another_lock_s_build_or_ignore_is_refused_test = unittest.make(_a_resolve_and_another_lock_s_build_or_ignore_is_refused_test_impl)
+
 _a_lock_in_a_subdirectory_of_its_package_test = unittest.make(_a_lock_in_a_subdirectory_of_its_package_test_impl)
 
 def _hosted(url = None):
@@ -166,6 +203,7 @@ def pub_resolve_test_suite(name):
         _an_ignored_package_fails_with_its_reason_test,
         a_package_mapped_to_one_target_is_one_mapping_test,
         a_package_mapped_to_two_targets_is_refused_test,
+        a_resolve_and_another_lock_s_build_or_ignore_is_refused_test,
         _pub_dev_runfiles_is_rules_dart_s_test,
         _a_resolve_of_runfiles_wins_test,
         _runfiles_from_elsewhere_stays_separate_test,

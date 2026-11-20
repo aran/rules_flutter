@@ -86,6 +86,46 @@ def resolved_targets(maps):
             ))
     return struct(targets = targets, errors = errors)
 
+def mapping_conflicts(maps, targets):
+    """The packages one tag maps with `resolve` and another builds from its pubspec or ignores.
+
+    A mapped package is the target for the whole build, so it cannot also be
+    the directory another lock builds or the package another lock ignores.
+    Saying so, rather than taking the target, is what rules_dart's `pub` does.
+    One tag naming a package twice is `pub_lock_mapping_error`'s to refuse.
+
+    Args:
+        maps: One `struct(lock, hub, build_from_pubspec, ignored)` per tag: the
+            lock's `Label`, the hub's name, and the tag's attributes of those names.
+        targets: `resolved_targets`'s targets: the packages a tag maps.
+
+    Returns:
+        The messages, by package name and then by the order of `maps`.
+    """
+    found = []
+    for m in maps:
+        for attr_name, names in (("build_from_pubspec", m.build_from_pubspec), ("ignored", m.ignored.keys())):
+            for name in names:
+                if name in targets:
+                    found.append((name, attr_name, m))
+    return [
+        (
+            "Package \"{name}\" is mapped to {target} by the `resolve` of the flutter_pub.from_lock() " +
+            "for {resolve_lock} (hub \"{resolve_hub}\") and named by `{attr}` in the one for {lock} " +
+            "(hub \"{hub}\"). rules_flutter builds one copy of each package; map it with `resolve` " +
+            "in every lock that names it, or in none."
+        ).format(
+            name = name,
+            target = targets[name].target,
+            resolve_lock = targets[name].lock,
+            resolve_hub = targets[name].hub,
+            attr = attr_name,
+            lock = m.lock,
+            hub = m.hub,
+        )
+        for name, attr_name, m in sorted(found, key = lambda f: f[0])
+    ]
+
 def published_here_targets(locks, targets):
     """The packages rules_dart publishes to pub.dev, mapped to its own targets.
 

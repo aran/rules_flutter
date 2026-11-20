@@ -32,7 +32,7 @@ load("//flutter/private:flutter_unsupported_package.bzl", "flutter_unsupported_p
 load("//flutter/private:lock_entry_kind.bzl", "ENGINE_PROVIDED", "FLUTTER_FRAMEWORK", "FLUTTER_SOURCE", "GIT", "HOSTED", "IGNORED", "LOCAL", "PATH", "UNSUPPORTED", "lock_entry_kind")
 load("//flutter/private:pub_cycles.bzl", "module_cycles", "plan_cycles")
 load("//flutter/private:pub_reconcile.bzl", "PUB_RUNNER", "reconcile_package", "unsupported_locks")
-load("//flutter/private:pub_resolve.bzl", "published_here_targets", "resolved_targets")
+load("//flutter/private:pub_resolve.bzl", "mapping_conflicts", "published_here_targets", "resolved_targets")
 load("//flutter/private:pub_settings.bzl", "root_annotations", "root_only_settings", "unknown_annotation")
 load("//flutter/private:swift_packages.bzl", "SWIFT_PACKAGES_FILE", "SWIFT_PACKAGES_REPO", "declare_swift_packages")
 load("//flutter/private:versions.bzl", "flutter_sdk_packages", "flutter_source_sha256")
@@ -510,6 +510,12 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
     mapped = resolved_targets([struct(lock = t.tag.lock, hub = t.tag.name, resolve = t.tag.resolve) for t in tags])
     if mapped.errors:
         fail("\n\n".join(mapped.errors))
+    conflicts = mapping_conflicts(
+        [struct(lock = t.tag.lock, hub = t.tag.name, build_from_pubspec = t.tag.build_from_pubspec, ignored = t.tag.ignored) for t in tags],
+        mapped.targets,
+    )
+    if conflicts:
+        fail("\n\n".join(conflicts))
 
     # pub.dev's `runfiles` is `@rules_dart//dart/runfiles`, as rules_dart's
     # `pub` serves it: one package for the build, unless a tag maps it.
