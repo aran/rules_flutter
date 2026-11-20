@@ -62,7 +62,7 @@ load("//flutter/private:asset_variants.bzl", "variant_scale")
 load("//flutter/private:cmake_link_libraries.bzl", "parse_cmake_link_libraries")
 load("//flutter/private:constants.bzl", "OTHER_PACKAGES_ASSETS", "PLUGIN_PLATFORMS")
 load("//flutter/private:failing_targets.bzl", "FAILING_TARGETS_LOAD", "failing_targets", "write_failing_build")
-load("//flutter/private:flutter_pub_index.bzl", "MEMBER_DART", "MEMBER_FILE", "MEMBER_FLUTTER", "MEMBER_OVERLAY", "MEMBER_STUB", "library_label", "owner_prefix", "read_index", "sibling_path", "source_repo")
+load("//flutter/private:flutter_pub_index.bzl", "MEMBER_DART", "MEMBER_FILE", "MEMBER_FLUTTER", "MEMBER_OVERLAY", "MEMBER_STUB", "library_label", "owner_prefix", "read_index", "source_file", "source_repo")
 load("//flutter/private:flutter_pubspec.bzl", "flutter_assets_block", "flutter_licenses_block", "flutter_manifest_errors", "flutter_plugin_block")
 load("//flutter/private:flutter_source_files.bzl", "SOURCE_LOAD", "flutter_source_load")
 load("//flutter/private:framework_source.bzl", "NEVER_LINKED", "dependency_constraint_message", "link_framework_package", "locked_versions", "unusable_message")
@@ -749,7 +749,7 @@ def _plugin_project_libraries(ctx, projects, pubspec_dependencies):
         if package not in index.built and package not in index.other:
             return None
         repo = source_repo(package, owner_prefix(index, package))
-        path = sibling_path(ctx, repo, MEMBER_FILE)
+        path = ctx.path(source_file(index, package, MEMBER_FILE))
 
         # Watched before the existence check, so the file appearing or
         # going away refetches this repository.
@@ -1017,7 +1017,7 @@ def _lib_file_of(ctx, what, path, other, rest, problems):
     if other not in index.built:
         problems.append("package {}: the {} {} names the package {}, which the lock does not build.".format(ctx.attr.package_name, what, repr(path), other))
         return None
-    return sibling_path(ctx, source_repo(other, owner_prefix(index, other)), "pubspec.yaml").dirname.get_child("lib/" + rest)
+    return ctx.path(source_file(index, other, "pubspec.yaml")).dirname.get_child("lib/" + rest)
 
 def _font_source(ctx, path, problems):
     """The file of the font a package lists at `path`, and its `asset` if it is another package's.
@@ -3252,6 +3252,10 @@ _ATTRS = {
     "prefix": attr.string(
         doc = "The prefix of the index the package is planned against: the build's, or another SDK framework's.",
         default = "flutter_pub",
+    ),
+    "index": attr.label(
+        doc = "The index of `prefix` (`index_label`), read where the package needs the locks: " +
+              "a Flutter SDK package, an overlay, an Android plugin's Gradle projects, another package's files.",
     ),
     "code_assets": attr.string_list(
         doc = "Labels of `dart_code_asset` targets standing in for this " +

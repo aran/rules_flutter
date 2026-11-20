@@ -174,6 +174,9 @@ flutter_gen_l10n_repo = repository_rule(
             doc = "The `flutter_framework.json` of a framework source whose flutter_tools the generator is taken from.",
             allow_single_file = True,
         ),
+        "index": attr.label(
+            doc = "The index of the locks the library's dependencies are planned against (`index_label`).",
+        ),
         "sha256": attr.string(
             doc = "Checksum of the Flutter source tarball — an unpinned " +
                   "fetch would let the generator's code change under a fixed " +

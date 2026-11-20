@@ -174,6 +174,9 @@ flutter_framework_package = repository_rule(
             doc = "The `flutter_framework.json` of a framework source, in place of the release tarball.",
             allow_single_file = True,
         ),
+        "index": attr.label(
+            doc = "The index of the locks the library's dependencies are planned against (`index_label`).",
+        ),
         "sdks": attr.string_list(
             doc = "The SDKs whose framework this is, for messages.",
             default = ["flutter"],

@@ -15,11 +15,9 @@ this repository, and needs Xcode for it: other builds, and other hosts, never
 evaluate a manifest.
 """
 
-load(":flutter_pub_index.bzl", "SPOKE_PREFIX", "sibling_path", "source_repo")
+load(":flutter_pub_index.bzl", "SPOKE_PREFIX")
 load(
     ":swift_packages.bzl",
-    "SWIFT_PACKAGES_FILE",
-    "SWIFT_PACKAGES_REPO",
     "pins_from_listing",
     "requirement_swift",
     "requirement_text",
@@ -529,7 +527,7 @@ flutter_unbuilt_plugin_library(
 
 def _swift_packages(ctx):
     """The root's pins: `struct(pins, resolved)` (`swift_packages.bzl`)."""
-    data = json.decode(ctx.read(sibling_path(ctx, SWIFT_PACKAGES_REPO, SWIFT_PACKAGES_FILE)))
+    data = json.decode(ctx.read(ctx.attr.swift_packages))
     return struct(pins = pins_from_listing(data["pins"]), resolved = data["resolved"])
 
 _PLATFORM_NAMES = {"ios": "iOS", "macos": "macOS"}
@@ -594,7 +592,7 @@ def _violation_message(package, version, platform, manifest, violations, remote,
 
 def _apple_plugin_repo_impl(ctx):
     package = ctx.attr.package_name
-    info_path = sibling_path(ctx, source_repo(package, ctx.attr.prefix), APPLE_PLUGIN_FILE)
+    info_path = ctx.path(ctx.attr.source.same_package_label(APPLE_PLUGIN_FILE))
 
     # A package without an Apple layout may gain one, when an overlay it was
     # built from goes away, say.
@@ -760,9 +758,13 @@ flutter_apple_plugin_repo = repository_rule(
     implementation = _apple_plugin_repo_impl,
     attrs = {
         "package_name": attr.string(mandatory = True),
-        "prefix": attr.string(
-            default = SPOKE_PREFIX,
-            doc = "What the build's repositories are named by (`source_repo`).",
+        "source": attr.label(
+            mandatory = True,
+            doc = "A file at the root of the package's source repository, which records its Apple layout.",
+        ),
+        "swift_packages": attr.label(
+            mandatory = True,
+            doc = "The root's Swift package pins (`SWIFT_PACKAGES_FILE`), which the plugin's requirements are checked against.",
         ),
         "version": attr.string(doc = "The package's version, for messages."),
     },

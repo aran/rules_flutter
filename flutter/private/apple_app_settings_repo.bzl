@@ -19,15 +19,14 @@ The Flutter SDK packages are the selected SDK's, so the list is one
 
 load(":apple_plugin_repo.bzl", "APPLE_PLUGIN_FILE", "APP_LIBRARY_SUFFIX", "apple_repo")
 load(":flutter_face_repo.bzl", "face_build_content")
-load(":flutter_pub_index.bzl", "sibling_path", "source_repo")
 
 visibility("//flutter/...")
 
-def _app_libraries(ctx, packages):
+def _app_libraries(ctx):
     """The libraries of `packages` (each package to the prefix of its repositories) that read the app, by platform."""
     libraries = {"ios": [], "macos": []}
-    for package, prefix in sorted(packages.items()):
-        path = sibling_path(ctx, source_repo(package, prefix), APPLE_PLUGIN_FILE)
+    for package, prefix in sorted(ctx.attr.packages.items()):
+        path = ctx.path(ctx.attr.sources[package].same_package_label(APPLE_PLUGIN_FILE))
 
         # A package without an Apple layout may gain one, when an overlay it
         # was built from goes away, say.
@@ -41,7 +40,7 @@ def _app_libraries(ctx, packages):
     return libraries
 
 def _flutter_apple_app_libraries_impl(ctx):
-    libraries = _app_libraries(ctx, ctx.attr.packages)
+    libraries = _app_libraries(ctx)
     ctx.file("BUILD.bazel", """\
 load("@rules_flutter//flutter/private:generated_repos.bzl", "flutter_swiftpm_app_libraries")
 
@@ -67,12 +66,15 @@ flutter_apple_app_libraries = repository_rule(
             doc = "The build's packages that have an Apple repository, each to the prefix of its " +
                   "repositories: the Flutter SDK packages' that of one framework.",
         ),
+        "sources": attr.string_keyed_label_dict(
+            doc = "A file at the root of the source repository of each package of `packages`.",
+        ),
     },
     doc = "The libraries of one framework's build that read the app: see the module docstring.",
 )
 
 def _flutter_apple_app_settings_impl(ctx):
-    libraries = _app_libraries(ctx, ctx.attr.packages)
+    libraries = _app_libraries(ctx)
     ctx.file("BUILD.bazel", 'load("@bazel_skylib//rules:common_settings.bzl", "bool_setting")\n\n' + face_build_content(
         {sdk: "@" + repo for sdk, repo in ctx.attr.sdks.items()},
         {"libraries": "{prefix}//:libraries"},
@@ -100,6 +102,9 @@ flutter_apple_app_settings = repository_rule(
         "packages": attr.string_dict(
             doc = "The packages whose libraries decide `any`, each to the prefix of its repositories: " +
                   "those that are the same under every SDK.",
+        ),
+        "sources": attr.string_keyed_label_dict(
+            doc = "A file at the root of the source repository of each package of `packages`.",
         ),
         "assume_any": attr.bool(
             doc = "Whether `any` holds whatever `packages` say: for Flutter SDK packages that differ " +

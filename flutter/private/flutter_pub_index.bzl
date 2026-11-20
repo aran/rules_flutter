@@ -23,9 +23,9 @@ workspace target (`flutter_resolved_package`) are each one repository named
 Library repositories read what source repositories record (their pubspec
 dependencies, and `MEMBER_FILE`), which is why the source repositories read
 nothing of each other: planning a cycle never asks a repository to wait on
-itself. Both are read through canonical names, since Bazel fetches every
-repository a label attribute names before the rule runs and only the packages
-a cycle reaches are wanted.
+itself. The index holds a label in each source repository, as rules_dart's
+does: naming a repository in an attribute does not fetch it, so a reader
+fetches only the packages it reaches.
 
 What every repository needs to know of the lock, and would otherwise state in
 an attribute of its own (growing the lock's record of the repositories with
@@ -107,56 +107,20 @@ def sdk_prefix(sdk):
     """
     return "{}-{}".format(SPOKE_PREFIX, sdk)
 
-def _canonical_prefix(ctx):
-    """What canonical names of the extension's repositories start with, seen from `ctx`."""
-    return ctx.name[:len(ctx.name) - len(ctx.original_name)]
+def index_label(prefix = SPOKE_PREFIX):
+    """The index file of a prefix, as an attribute of a repository the same extension makes names it."""
+    return "@{}//:{}".format(index_repo(prefix), _INDEX_FILE)
 
-def sibling_label(ctx, repo, path = "BUILD.bazel"):
-    """The label of a file at the root of another repository of the same module extension.
-
-    Naming a repository fetches nothing; reading the file does.
-
-    Args:
-      ctx: The reading repository's `repository_ctx`.
-      repo: The other repository's name, as the extension gave it.
-      path: A file at its root.
-
-    Returns:
-      Its `Label`.
-    """
-    return Label("@@{}{}//:{}".format(_canonical_prefix(ctx), repo, path))
-
-def sibling_path(ctx, repo, path):
-    """The path of a file at the root of another repository of the same module extension.
-
-    Args:
-      ctx: The reading repository's `repository_ctx`.
-      repo: The other repository's name, as the extension gave it.
-      path: A file at its root.
-
-    Returns:
-      Its path.
-    """
-    return ctx.path(sibling_label(ctx, repo, path))
-
-def read_sibling_file(ctx, repo, path):
-    """Reads a file of another repository of the same module extension.
-
-    Args:
-      ctx: The reading repository's `repository_ctx`.
-      repo: The other repository's name, as the extension gave it.
-      path: A file at its root.
-
-    Returns:
-      The file's text.
-    """
-    return ctx.read(sibling_path(ctx, repo, path))
+def repo_label(repo):
+    """A file at the root of a repository, as an attribute of another repository the same extension makes names it."""
+    return "@{}//:BUILD.bazel".format(repo)
 
 def read_index(ctx, prefix = SPOKE_PREFIX):
     """The index: which packages the locks list, by who supplies them.
 
     Args:
-      ctx: The reading repository's `repository_ctx`.
+      ctx: The reading repository's `repository_ctx`, whose `index` attribute
+        is the index file (`index_label`).
       prefix: The prefix of the index to read.
 
     Returns:
@@ -179,9 +143,13 @@ def read_index(ctx, prefix = SPOKE_PREFIX):
       (`pubspec_repo`), each to the target that builds it.
       `cycles` are the root module's `flutter_pub.cycle()` declarations and
       `advisory_cycles` every other declaration that may apply (`pub_cycles.bzl`),
-      each a list of packages.
+      each a list of packages. `sources` has a `Label` at the root of each
+      package's source repository (`source_file`) and `pubspecs` one in the
+      repository of each `served` package's pubspec.
     """
-    index = json.decode(read_sibling_file(ctx, index_repo(prefix), _INDEX_FILE))
+    if not ctx.attr.index:
+        fail("{} reads the index of prefix `{}`, but was given none (`index`)".format(ctx.original_name, prefix))
+    index = json.decode(ctx.read(ctx.attr.index))
     return struct(
         built = {n: True for n in index["built"]},
         other = {n: True for n in index["other"]},
@@ -197,7 +165,26 @@ def read_index(ctx, prefix = SPOKE_PREFIX):
         cycles = index.get("cycles", []),
         advisory_cycles = index.get("advisory_cycles", []),
         served = index.get("served", {}),
+        sources = {n: Label(label) for n, label in index.get("sources", {}).items()},
+        pubspecs = {n: Label(label) for n, label in index.get("pubspecs", {}).items()},
     )
+
+def source_file(index, package, path):
+    """The label of a file at the root of a package's source repository.
+
+    Naming it fetches nothing; reading it does.
+
+    Args:
+      index: The index, from `read_index`.
+      package: A package of the locks.
+      path: A file at the repository's root.
+
+    Returns:
+      Its `Label`.
+    """
+    if package not in index.sources:
+        fail("the index has no source repository of package `{}`".format(package))
+    return index.sources[package].same_package_label(path)
 
 def owner_prefix(index, package):
     """The prefix of the repositories that hold a package: its SDK's framework's, or the build's."""
@@ -236,6 +223,10 @@ def _flutter_pub_index_impl(ctx):
         "cycles": [c.split(" ") for c in ctx.attr.cycles],
         "advisory_cycles": [c.split(" ") for c in ctx.attr.advisory_cycles],
         "served": ctx.attr.served,
+        # Canonical labels: naming a repository does not fetch it, so a reader
+        # fetches only the source repositories it reaches.
+        "sources": {n: str(label) for n, label in ctx.attr.sources.items()},
+        "pubspecs": {n: str(label) for n, label in ctx.attr.pubspecs.items()},
     }))
     return ctx.repo_metadata(reproducible = True)
 
@@ -256,6 +247,8 @@ flutter_pub_index = repository_rule(
         "cycles": attr.string_list(doc = "The root module's `flutter_pub.cycle()` declarations, each its packages joined by spaces: each must be exactly a cycle."),
         "advisory_cycles": attr.string_list(doc = "Other modules' and rules_dart's curated cycle declarations whose packages are all built, each its packages joined by spaces: each applies where it is exactly a cycle."),
         "served": attr.string_dict(doc = "The `resolve`-mapped packages whose pubspec is read, each to the target that builds it: a cycle through one is refused, naming the target."),
+        "sources": attr.string_keyed_label_dict(doc = "A file at the root of each package's source repository, of the prefix that holds it (`repo_label`). Naming one does not fetch it."),
+        "pubspecs": attr.string_keyed_label_dict(doc = "For each package of `served`, a file at the root of the repository that records its pubspec's dependencies (`pubspec_repo`)."),
     },
     doc = "The packages the repositories of every `flutter_pub.from_lock()` lock plan against.",
 )

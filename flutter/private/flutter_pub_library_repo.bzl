@@ -23,7 +23,7 @@ with `flutter_info_forwarding_aspect`.
 load("@rules_dart//dart/pub:pub_graph.bzl", "dependency_cycle", "dependency_graph", "read_pubspec_dependencies")
 load("@rules_dart//dart/pub:pub_lock_package.bzl", "read_pubspec_refusal")
 load("//flutter/private:failing_targets.bzl", "write_failing_build")
-load("//flutter/private:flutter_pub_index.bzl", "MEMBER_FILE", "MEMBER_FLUTTER", "MEMBER_OVERLAY", "MEMBER_STUB", "library_label", "library_repo", "owner_prefix", "pubspec_repo", "read_index", "read_sibling_file", "sibling_label", "source_repo")
+load("//flutter/private:flutter_pub_index.bzl", "MEMBER_FILE", "MEMBER_FLUTTER", "MEMBER_OVERLAY", "MEMBER_STUB", "library_label", "library_repo", "owner_prefix", "read_index", "source_file", "source_repo")
 load("//flutter/private:lock_entry_kind.bzl", "ENGINE_PACKAGE")
 load("//flutter/private:pub_cycles.bzl", "DECLARE", "FROM_LOCK")
 
@@ -206,9 +206,7 @@ def _flutter_pub_library_repo_impl(ctx):
     # leaves: they depend on built packages, never the other way round to a
     # package that depends on them.
     def source(p):
-        if p in index.served:
-            return sibling_label(ctx, pubspec_repo(p, index.main_prefix))
-        return sibling_label(ctx, source_repo(p, owner_prefix(index, p)))
+        return index.pubspecs[p] if p in index.served else source_file(index, p, "BUILD.bazel")
 
     graph = dependency_graph(
         package,
@@ -247,7 +245,7 @@ def _flutter_pub_library_repo_impl(ctx):
         return ctx.repo_metadata(reproducible = True)
 
     members = {
-        member: json.decode(read_sibling_file(ctx, source_repo(member, owner_prefix(index, member)), MEMBER_FILE))
+        member: json.decode(ctx.read(source_file(index, member, MEMBER_FILE)))
         for member in cycle.packages
     }
     stubs = [m for m in cycle.packages if members[m]["kind"] == MEMBER_STUB]
@@ -293,6 +291,7 @@ flutter_pub_library_repo = repository_rule(
             default = "flutter_pub",
         ),
         "package_name": attr.string(mandatory = True, doc = "The built package."),
+        "index": attr.label(doc = "The index of `prefix` (`index_label`)."),
     },
     doc = "Plans a built package's library: its dependency cycle, built as one target where it is declared.",
 )

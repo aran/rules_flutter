@@ -21,7 +21,7 @@ load("//flutter/private:flutter_face_repo.bzl", "flutter_face_repo")
 load("//flutter/private:flutter_framework_package.bzl", "flutter_framework_package")
 load("//flutter/private:flutter_gen_l10n_repo.bzl", "flutter_gen_l10n_repo")
 load("//flutter/private:flutter_pub_goldens.bzl", "flutter_pub_goldens")
-load("//flutter/private:flutter_pub_index.bzl", "ANDROID_MAVEN_REPO", "APPLE_APP_SETTINGS_REPO", "GOLDENS_REPO", "INDEX_REPO", "SPOKE_PREFIX", "android_maven_requirements_repo", "apple_app_libraries_repo", "files_repo", "flutter_pub_index", "index_repo", "library_repo", "pubspec_repo", "sdk_prefix", "sdk_source_repo", "source_repo")
+load("//flutter/private:flutter_pub_index.bzl", "ANDROID_MAVEN_REPO", "APPLE_APP_SETTINGS_REPO", "GOLDENS_REPO", "INDEX_REPO", "SPOKE_PREFIX", "android_maven_requirements_repo", "apple_app_libraries_repo", "files_repo", "flutter_pub_index", "index_label", "index_repo", "library_repo", "pubspec_repo", "repo_label", "sdk_prefix", "sdk_source_repo", "source_repo")
 load("//flutter/private:flutter_pub_library_repo.bzl", "flutter_pub_library_repo")
 load("//flutter/private:flutter_pub_lock_hub.bzl", "flutter_pub_lock_hub")
 load("//flutter/private:flutter_pub_package.bzl", "flutter_pub_package", "flutter_pub_path_package")
@@ -34,7 +34,7 @@ load("//flutter/private:pub_cycles.bzl", "module_cycles", "plan_cycles")
 load("//flutter/private:pub_reconcile.bzl", "PUB_RUNNER", "reconcile_package", "unsupported_locks")
 load("//flutter/private:pub_resolve.bzl", "published_here_targets", "resolved_targets")
 load("//flutter/private:pub_settings.bzl", "root_annotations", "root_only_settings", "unknown_annotation")
-load("//flutter/private:swift_packages.bzl", "declare_swift_packages")
+load("//flutter/private:swift_packages.bzl", "SWIFT_PACKAGES_FILE", "SWIFT_PACKAGES_REPO", "declare_swift_packages")
 load("//flutter/private:versions.bzl", "flutter_sdk_packages", "flutter_source_sha256")
 
 visibility("//flutter/...")
@@ -365,7 +365,9 @@ def pub_extension(module_ctx):
     # because its dependencies are packages of the locks (rules_flutter's own
     # lock among them). Declared unconditionally because bzlmod repositories
     # are lazy: a workspace that never references them never fetches the
-    # tarball.
+    # tarball. The index exists only when a module has a lock, and a label
+    # naming a repository the extension does not make fails the extension.
+    has_locks = bool([t for mod in module_ctx.modules for t in mod.tags.from_lock])
     for name in sorted(sdks.keys()):
         sdk = sdks[name]
         released = sdk.version and not sdk.framework
@@ -374,6 +376,7 @@ def pub_extension(module_ctx):
             flutter_version = sdk.version or "",
             framework_json = framework_json(sdk.framework) if sdk.framework else None,
             sha256 = flutter_source_sha256(sdk.version) if released else "",
+            index = index_label() if has_locks else None,
         )
     flutter_face_repo(
         name = "flutter_gen_l10n",
@@ -641,6 +644,7 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
 
     index_attrs = dict(
         served = {name: str(pkg.target) for name, pkg in served.items()},
+        pubspecs = {name: repo_label(pubspec_repo(name)) for name in served},
         built = sorted(built.keys()),
         other = other,
         sdk_packages = sdk_packages,
@@ -655,10 +659,20 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
         cycles = [" ".join(c) for c in planned.declared],
         advisory_cycles = [" ".join(c) for c in planned.advisory],
     )
+
+    def sources(prefix):
+        # The source repository of each package of the locks, as the index of
+        # `prefix` reads it: its SDK packages are those of its own framework.
+        return {
+            n: repo_label(source_repo(n, prefix if n in sdk_packages else SPOKE_PREFIX))
+            for n in sorted(built.keys()) + other
+        }
+
     flutter_pub_index(
         name = INDEX_REPO,
         via_hub = multi,
         sdk_hubs = {n: _hub_listing(hub_packages, n) for n in sdk_packages},
+        sources = sources(SPOKE_PREFIX),
         **index_attrs
     )
     for prefix in sorted({p: True for p in prefixes.values() if p != SPOKE_PREFIX}.keys()):
@@ -667,6 +681,7 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
             main_prefix = SPOKE_PREFIX,
             sdk_prefix = prefix,
             via_hub = False,
+            sources = sources(prefix),
             **index_attrs
         )
 
@@ -717,6 +732,8 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
 
     # The releases whose source packages are declared, by version.
     sources = {}
+
+    swift_packages = "@{}//:{}".format(SWIFT_PACKAGES_REPO, SWIFT_PACKAGES_FILE)
     for name, e in sorted(chosen.items()):
         if e.kind == UNSUPPORTED:
             flutter_unsupported_package(
@@ -744,10 +761,17 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
                     source = _source_packages(sources, sdk.version) if sdk.version and not sdk.framework else None,
                     sdks = [s.name for s in sharers],
                     prefix = prefix,
+                    index = index_label(prefix),
                 )
         elif e.kind == HOSTED:
-            flutter_pub_library_repo(name = library_repo(name), package_name = name)
-            flutter_apple_plugin_repo(name = apple_repo(name), package_name = name, version = e.version)
+            flutter_pub_library_repo(name = library_repo(name), package_name = name, index = index_label())
+            flutter_apple_plugin_repo(
+                name = apple_repo(name),
+                package_name = name,
+                version = e.version,
+                source = repo_label(source_repo(name)),
+                swift_packages = swift_packages,
+            )
             apple_packages[name] = True
             pub_archive_files(
                 name = files_repo(name),
@@ -771,12 +795,19 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
                 # as pub's own would.
                 code_assets = curated_code_assets(name, e.version),
                 ignore_hook = name in ignore_hooks,
+                index = index_label(),
                 android_deps = annotations.get(name, {}).get("android_deps", []),
                 build_config_fields = annotations.get(name, {}).get("build_config_fields", {}),
             )
         elif e.kind == GIT:
-            flutter_pub_library_repo(name = library_repo(name), package_name = name)
-            flutter_apple_plugin_repo(name = apple_repo(name), package_name = name, version = e.version)
+            flutter_pub_library_repo(name = library_repo(name), package_name = name, index = index_label())
+            flutter_apple_plugin_repo(
+                name = apple_repo(name),
+                package_name = name,
+                version = e.version,
+                source = repo_label(source_repo(name)),
+                swift_packages = swift_packages,
+            )
             apple_packages[name] = True
             pub_git_files(
                 name = files_repo(name),
@@ -795,6 +826,7 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
                 overlay_roots = overlay_roots,
                 code_assets = curated_code_assets(name, e.version),
                 ignore_hook = name in ignore_hooks,
+                index = index_label(),
                 android_deps = annotations.get(name, {}).get("android_deps", []),
                 build_config_fields = annotations.get(name, {}).get("build_config_fields", {}),
             )
@@ -802,8 +834,14 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
             # The directory pub reads, built from its pubspec as a hosted
             # package is built from its archive, by a local repository,
             # wherever the directory is.
-            flutter_pub_library_repo(name = library_repo(name), package_name = name)
-            flutter_apple_plugin_repo(name = apple_repo(name), package_name = name, version = e.version)
+            flutter_pub_library_repo(name = library_repo(name), package_name = name, index = index_label())
+            flutter_apple_plugin_repo(
+                name = apple_repo(name),
+                package_name = name,
+                version = e.version,
+                source = repo_label(source_repo(name)),
+                swift_packages = swift_packages,
+            )
             apple_packages[name] = True
             flutter_pub_path_package(
                 name = source_repo(name),
@@ -814,14 +852,21 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
                 overlay_roots = overlay_roots,
                 code_assets = curated_code_assets(name, e.version),
                 ignore_hook = name in ignore_hooks,
+                index = index_label(),
                 android_deps = annotations.get(name, {}).get("android_deps", []),
                 build_config_fields = annotations.get(name, {}).get("build_config_fields", {}),
             )
         elif e.kind == FLUTTER_SOURCE:
             for prefix, sharers in reps.items():
                 sdk = sharers[0]
-                flutter_pub_library_repo(name = library_repo(name, prefix), package_name = name, prefix = prefix)
-                flutter_apple_plugin_repo(name = apple_repo(name, prefix), package_name = name, prefix = prefix, version = e.version)
+                flutter_pub_library_repo(name = library_repo(name, prefix), package_name = name, prefix = prefix, index = index_label(prefix))
+                flutter_apple_plugin_repo(
+                    name = apple_repo(name, prefix),
+                    package_name = name,
+                    version = e.version,
+                    source = repo_label(source_repo(name, prefix)),
+                    swift_packages = swift_packages,
+                )
                 apple_packages[name] = True
                 files = None
                 files_identity = ""
@@ -852,6 +897,7 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
                     framework_json = framework_json(sdk.framework) if sdk.framework else None,
                     sdks = [s.name for s in sharers],
                     prefix = prefix,
+                    index = index_label(prefix),
                     overlay_roots = overlay_roots,
                     android_deps = annotations.get(name, {}).get("android_deps", []),
                     build_config_fields = annotations.get(name, {}).get("build_config_fields", {}),
@@ -875,9 +921,11 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
                 for name in sorted(built.keys())
             ],
         )
+        owners = {name: prefix if name in sdk_packages else SPOKE_PREFIX for name in apple_packages}
         flutter_apple_app_libraries(
             name = apple_app_libraries_repo(prefix),
-            packages = {name: prefix if name in sdk_packages else SPOKE_PREFIX for name in apple_packages},
+            packages = owners,
+            sources = {name: repo_label(source_repo(name, owner)) for name, owner in owners.items()},
         )
     flutter_android_maven(
         name = ANDROID_MAVEN_REPO,
@@ -892,6 +940,7 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
         name = APPLE_APP_SETTINGS_REPO,
         sdks = {sdk: apple_app_libraries_repo(prefix) for sdk, prefix in prefixes.items()},
         packages = {name: SPOKE_PREFIX for name in apple_packages if not multi or name not in sdk_packages},
+        sources = {name: repo_label(source_repo(name)) for name in apple_packages if not multi or name not in sdk_packages},
         assume_any = multi and bool([name for name in apple_packages if name in sdk_packages]),
     )
 

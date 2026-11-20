@@ -24,6 +24,8 @@ load(
     "source_repo",
 )
 
+_INDEX = "@{}//:index.json".format(INDEX_REPO)
+
 # The packages under `//registry`, with the version of each.
 PACKAGES = {
     "fx_asset_borrower": "1.0.0",
@@ -55,6 +57,7 @@ def _pubs_impl(mctx):
         name = INDEX_REPO,
         built = sorted(PACKAGES.keys()),
         other = [],
+        sources = {name: "@{}//:BUILD.bazel".format(source_repo(name)) for name in PACKAGES},
     )
     for name, version in PACKAGES.items():
         base_url = "file://" + str(registry)
@@ -70,10 +73,12 @@ def _pubs_impl(mctx):
             files = pub_files_label(files_repo(name)),
             files_identity = pub_hosted_purl(name, version, checksums[name], base_url),
             package_name = name,
+            index = _INDEX,
         )
         flutter_pub_library_repo(
             name = library_repo(name),
             package_name = name,
+            index = _INDEX,
         )
     return mctx.extension_metadata(reproducible = True)
 

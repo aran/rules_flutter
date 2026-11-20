@@ -122,6 +122,7 @@ class _Release {
         name = ${str(repo)},
         flutter_version = ${str(version)},
         source = ${str('@${repo}_source//:BUILD.bazel')},${prefix == null ? '' : '\n        prefix = ${str(prefix!)},'}
+        index = ${str('@${prefix ?? 'flutter_pub'}_index//:index.json')},
     )
 """;
 }
@@ -162,8 +163,8 @@ void main() {
         for (final r in releases.values) '${r.version}.tar.gz': r.tarball,
       },
       repos: [],
-      // The framework's repository reads the hub's index by the canonical
-      // name of a sibling of the same extension.
+      // The framework's repository reads the index of its prefix, a
+      // repository of the same extension, by the label it is given.
       extension:
           """
 load("@rules_flutter//flutter/private:generated_repos.bzl", "flutter_framework_package", "flutter_pub_index", "flutter_source_packages")

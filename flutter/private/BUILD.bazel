@@ -1525,7 +1525,6 @@ bzl_library(
     deps = [
         ":apple_plugin_repo",
         ":flutter_face_repo",
-        ":flutter_pub_index",
     ],
 )
 
