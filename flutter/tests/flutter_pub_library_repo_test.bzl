@@ -8,7 +8,7 @@ and that an overlay cannot be part of a cycle.
 
 load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
 load("//flutter/private:flutter_pub_index.bzl", "INDEX_REPO", "library_label", "library_repo", "source_repo")
-load("//flutter/private:flutter_pub_library_repo.bzl", "make_alias_build_content", "make_library_build_content", "overlay_in_cycle_error", "unsupplied_dependency_error")
+load("//flutter/private:flutter_pub_library_repo.bzl", "make_alias_build_content", "make_cycle_member_build_content", "make_library_build_content", "overlay_in_cycle_error", "unsupplied_dependency_error")
 
 def _repositories_are_named_by_their_part_test_impl(ctx):
     env = unittest.begin(ctx)
@@ -132,6 +132,24 @@ def _the_others_of_a_cycle_alias_its_library_test_impl(ctx):
 
 the_others_of_a_cycle_alias_its_library_test = unittest.make(_the_others_of_a_cycle_alias_its_library_test_impl)
 
+def _package_test_carries_the_runner_when_another_package_owns_its_cycle_test_impl(ctx):
+    """`package:test` aliasing its cycle's library still carries the runner `dart_test` uses."""
+    env = unittest.begin(ctx)
+
+    content = make_cycle_member_build_content("test", "@flutter_pub_lib__a_test_helper//:a_test_helper")
+    asserts.true(env, '\npub_test_runner(\n    name = "test",' in content, content)
+    asserts.true(env, '    library = ":test_library",' in content, content)
+    asserts.true(env, '\nalias(\n    name = "test_library",' in content, content)
+    asserts.true(env, 'actual = "@flutter_pub_lib__a_test_helper//:a_test_helper",' in content, content)
+
+    # Any other package is the alias alone.
+    other = make_cycle_member_build_content("dio_web_adapter", "@flutter_pub_lib__dio//:dio")
+    asserts.equals(env, make_alias_build_content("dio_web_adapter", "@flutter_pub_lib__dio//:dio"), other)
+
+    return unittest.end(env)
+
+package_test_carries_the_runner_when_another_package_owns_its_cycle_test = unittest.make(_package_test_carries_the_runner_when_another_package_owns_its_cycle_test_impl)
+
 def _an_overlay_in_a_cycle_is_refused_naming_it_and_the_cycle_test_impl(ctx):
     env = unittest.begin(ctx)
 
@@ -179,6 +197,7 @@ def flutter_pub_library_repo_test_suite(name):
         a_library_exports_its_members_android_libraries_on_android_test,
         package_test_carries_the_runner_test,
         the_others_of_a_cycle_alias_its_library_test,
+        package_test_carries_the_runner_when_another_package_owns_its_cycle_test,
         an_overlay_in_a_cycle_is_refused_naming_it_and_the_cycle_test,
         a_dependency_no_lock_lists_fails_the_library_naming_it_test,
     )

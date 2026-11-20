@@ -52,6 +52,38 @@ alias(
 )
 """.format(name = name, actual = actual)
 
+def make_cycle_member_build_content(name, owner):
+    """BUILD content for a package of a dependency cycle that another package's library builds.
+
+    The package is that library by an alias. `package:test`'s also carries the
+    runner `dart_test` uses, over the alias, as rules_dart's
+    `make_pub_library_build_content` builds it.
+
+    Args:
+      name: The package's name.
+      owner: The label of the cycle's library, in its first package's repository.
+
+    Returns:
+      BUILD.bazel content as a string.
+    """
+    if name != _TEST_PACKAGE:
+        return make_alias_build_content(name, owner)
+    return """\
+load("@rules_dart//dart/pub:pub_library.bzl", "pub_test_runner")
+
+alias(
+    name = "test_library",
+    actual = "{owner}",
+    visibility = ["//visibility:private"],
+)
+
+pub_test_runner(
+    name = "test",
+    library = ":test_library",
+    visibility = ["//visibility:public"],
+)
+""".format(owner = owner)
+
 def _member_dependencies(member_dependencies):
     """The `member_dependencies` attribute line of a library, sorted by member."""
     if not member_dependencies:
@@ -233,7 +265,7 @@ def _flutter_pub_library_repo_impl(ctx):
         from_lock = FROM_LOCK,
     )
     if cycle.owner != package:
-        ctx.file("BUILD.bazel", make_alias_build_content(
+        ctx.file("BUILD.bazel", make_cycle_member_build_content(
             package,
             "@{}//:{}".format(library_repo(cycle.owner, owner_prefix(index, cycle.owner)), cycle.owner),
         ))
