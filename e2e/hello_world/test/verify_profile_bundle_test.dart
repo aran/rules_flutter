@@ -3,8 +3,9 @@
 ///
 /// The bundle comes from `flutter_profile_build`, which builds the app with
 /// `-c opt --@rules_flutter//flutter:profile` whatever the command line says.
-/// Run as `dart_test(args = ["<bundle target name>", "<AOT snapshot path>"])`;
-/// the AOT snapshot is `lib/libapp.so` on Linux and `data/app.so` on Windows.
+/// Run as `dart_test(args = ["$(rlocationpath :<bundle target>)", "<AOT
+/// snapshot path>"])`; the AOT snapshot is `lib/libapp.so` on Linux and
+/// `data/app.so` on Windows.
 ///
 /// A profile engine refuses a snapshot built for another mode ("VM snapshot
 /// invalid"), so the mode recorded in the snapshot is what decides whether the
@@ -29,13 +30,13 @@ import 'package:test/test.dart';
 final _features = RegExp('[0-9a-f]{32}(product|release|debug) ');
 
 void main(List<String> args) {
-  final bundleName = args[0];
+  final bundleRlocationPath = args[0];
   final aotPath = args[1];
 
   late Directory bundle;
 
   setUpAll(() {
-    bundle = Directory(requireRunfile(bundleName, what: 'Bundle'));
+    bundle = Directory(requireRunfile(bundleRlocationPath, what: 'Bundle'));
   });
 
   test('the AOT snapshot is a profile snapshot', () {

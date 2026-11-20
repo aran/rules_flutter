@@ -13,14 +13,14 @@ library;
 import 'package:rules_flutter_e2e_testing/apple_release.dart';
 import 'package:rules_flutter_e2e_testing/macos_bundle.dart';
 
-void main() {
+void main(List<String> args) {
   final stripped = MacosBundle.fromRunfiles(
-    'app.zip',
+    args[0],
     appName: 'Flutter App',
     prefix: 'stripped_bundle_test',
   );
   final kept = MacosBundle.fromRunfiles(
-    'app_no_strip.zip',
+    args[1],
     appName: 'Flutter App',
     prefix: 'no_strip_bundle_test',
   );

@@ -13,10 +13,13 @@ library;
 
 import 'package:rules_flutter_e2e_testing/apk.dart';
 import 'package:rules_flutter_e2e_testing/apk_contents.dart';
+import 'package:rules_flutter_e2e_testing/runfiles_paths.dart';
 
-void main() {
+/// [args] are the files of the `version_build` that builds `:second_app` at
+/// build number 123: the APK, its unsigned APK and its deploy jar.
+void main(List<String> args) {
   final apk = Apk.fromRunfiles(
-    'second_app.apk',
+    pickRlocationPath(args, '/second_app.apk'),
     prefix: 'android_build_number',
   );
   final root = manifestElements(apk.manifest.readAsBytesSync()).first;

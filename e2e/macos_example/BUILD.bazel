@@ -502,7 +502,8 @@ build_test(
 
 dart_test(
     name = "verify_macos_bundle_test",
-    data = [":app"],
+    args = ["$(rlocationpath :app_zip)"],
+    data = [":app_zip"],
     main = "test/verify_macos_bundle_test.dart",
     target_compatible_with = ["@platforms//os:macos"],
     deps = ["@rules_flutter//tools/e2e_testing"],
@@ -519,6 +520,7 @@ version_build(
 
 dart_test(
     name = "verify_macos_build_number_test",
+    args = ["$(rlocationpath :app_build_number_123)"],
     data = [":app_build_number_123"],
     main = "test/verify_macos_build_number_test.dart",
     target_compatible_with = ["@platforms//os:macos"],
@@ -531,7 +533,8 @@ dart_test(
 # survived into the arm where flutter create grants nothing.
 dart_test(
     name = "verify_macos_app_intents_test",
-    data = [":app_intents"],
+    args = ["$(rlocationpath :app_intents_zip)"],
+    data = [":app_intents_zip"],
     main = "test/verify_macos_app_intents_test.dart",
     target_compatible_with = ["@platforms//os:macos"],
     deps = ["@rules_flutter//tools/e2e_testing"],
@@ -542,7 +545,8 @@ dart_test(
 # verifies.
 dart_test(
     name = "verify_macos_extensions_test",
-    data = [":app_extensions"],
+    args = ["$(rlocationpath :app_extensions_zip)"],
+    data = [":app_extensions_zip"],
     main = "test/verify_macos_extensions_test.dart",
     target_compatible_with = ["@platforms//os:macos"],
     deps = ["@rules_flutter//tools/e2e_testing"],
@@ -555,7 +559,8 @@ dart_test(
 # `bazel test //...` until the device flags are set. Running it applies the analysis aspect.
 dart_test(
     name = "verify_macos_team_signing_test",
-    data = [":app_extensions_team"],
+    args = ["$(rlocationpath :app_extensions_team_zip)"],
+    data = [":app_extensions_team_zip"],
     main = "test/verify_macos_team_signing_test.dart",
     tags = ["manual"],
     target_compatible_with = ["@platforms//os:macos"],
@@ -564,7 +569,8 @@ dart_test(
 
 dart_test(
     name = "verify_macos_entitlements_test",
-    data = [":app"],
+    args = ["$(rlocationpath :app_zip)"],
+    data = [":app_zip"],
     main = "test/verify_macos_entitlements_test.dart",
     target_compatible_with = ["@platforms//os:macos"],
     deps = ["@rules_flutter//tools/e2e_testing"],
@@ -572,7 +578,8 @@ dart_test(
 
 dart_test(
     name = "verify_macos_app_test",
-    data = [":app"],
+    args = ["$(rlocationpath :app_zip)"],
+    data = [":app_zip"],
     main = "test/verify_macos_app_test.dart",
     tags = [
         "exclusive",
@@ -603,6 +610,7 @@ flutter_profile_build(
 # and whose timeline records frames. A release build serves no VM service.
 dart_test(
     name = "verify_macos_profile_app_test",
+    args = ["$(rlocationpath :app_profile)"],
     data = [":app_profile"],
     main = "test/verify_macos_profile_app_test.dart",
     tags = [
@@ -681,13 +689,61 @@ flutter_macos_app(
     for mode in ("fastbuild", "opt")
 ]
 
+# Each bundle of a release build on its own, for the tests' `$(rlocationpath)`:
+# the build's files also hold dSYMs and frameworks.
+[
+    filegroup(
+        name = "%s_%s_zip" % (build, app),
+        srcs = [":" + build],
+        output_group = app,
+    )
+    for mode in (
+        "fastbuild",
+        "opt",
+    )
+    for build, app in (
+        (
+            "release_" + mode,
+            "app",
+        ),
+        (
+            "release_" + mode,
+            "app_no_strip",
+        ),
+        (
+            "release_obfuscated_" + mode,
+            "app_obfuscated",
+        ),
+    )
+]
+
+# The bundles each release test reads, in the order it takes them from its args.
+_RELEASE_BUNDLES = {
+    "stripped": ["release_%s_app_zip"],
+    "unstripped": [
+        "release_%s_app_zip",
+        "release_%s_app_no_strip_zip",
+    ],
+    "dsym": ["release_%s_app_zip"],
+    "obfuscated": [
+        "release_%s_app_zip",
+        "release_obfuscated_%s_app_obfuscated_zip",
+    ],
+}
+
 [
     dart_test(
         name = "verify_macos_release_%s_%s_test" % (what, mode),
         # The link keeps a library's debugging map, which its dSYM's line
         # tables are read through, in `opt` (see the test).
-        args = ["--line-tables"] if what == "dsym" and mode == "opt" else [],
-        data = [":release_%s" % mode] + ([":release_obfuscated_%s" % mode] if what == "obfuscated" else []),
+        args = [
+            "$(rlocationpath :%s)" % (bundle % mode)
+            for bundle in _RELEASE_BUNDLES[what]
+        ] + (["--line-tables"] if what == "dsym" and mode == "opt" else []),
+        data = [":release_%s" % mode] + ([":release_obfuscated_%s" % mode] if what == "obfuscated" else []) + [
+            ":" + (bundle % mode)
+            for bundle in _RELEASE_BUNDLES[what]
+        ],
         main = "test/verify_macos_release_%s_test.dart" % what,
         target_compatible_with = ["@platforms//os:macos"],
         deps = ["@rules_flutter//tools/e2e_testing"],
@@ -757,4 +813,31 @@ flutter_macos_app(
 skipped_test(
     name = "macos_app_user_constraint_skipped_test",
     target = ":app_windows_only",
+)
+
+# A macOS app target is executable, so its `$(rlocationpath)` is the program
+# that runs it. A `filegroup` over it holds the archive alone, which is what a
+# test unpacks.
+filegroup(
+    name = "app_zip",
+    srcs = [":app"],
+    target_compatible_with = ["@platforms//os:macos"],
+)
+
+filegroup(
+    name = "app_intents_zip",
+    srcs = [":app_intents"],
+    target_compatible_with = ["@platforms//os:macos"],
+)
+
+filegroup(
+    name = "app_extensions_zip",
+    srcs = [":app_extensions"],
+    target_compatible_with = ["@platforms//os:macos"],
+)
+
+filegroup(
+    name = "app_extensions_team_zip",
+    srcs = [":app_extensions_team"],
+    target_compatible_with = ["@platforms//os:macos"],
 )

@@ -45,9 +45,9 @@ import 'dart:io';
 import 'package:rules_flutter_e2e_testing/ios_bundle.dart';
 import 'package:rules_flutter_e2e_testing/mach_o.dart';
 
-void main() {
+void main(List<String> args) {
   final bundle = IosBundle.fromRunfiles(
-    'swiftpm_plugins_app.ipa',
+    args.single,
     prefix: 'ios_swiftpm_plugins_test',
   );
   try {

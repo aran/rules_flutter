@@ -3,18 +3,22 @@
 /// post-processor removed with the list it read, that the app's
 /// `NativeAssetsManifest.json` names the same, and that its `dsyms` output
 /// group holds the dSYM of the one it kept and not of the one it dropped.
+///
+/// The test's args are the `$(rlocationpath)` of the `.ipa`, then the
+/// `$(rlocationpaths)` of the release build, among them the directory of the
+/// shipped libraries' dSYMs.
 library;
 
 import 'package:rules_flutter_e2e_testing/ios_bundle.dart';
 import 'package:rules_flutter_e2e_testing/runfiles_paths.dart';
 
-void main() {
+void main(List<String> args) {
   final bundle = IosBundle.fromRunfiles(
-    'ffi_ios_device.ipa',
+    args.first,
     appName: 'ffi_ios_device',
   );
   final dsyms = requireRunfile(
-    'ffi_ios_native_frameworks_shipped_dsyms',
+    pickRlocationPath(args.skip(1), '_shipped_dsyms'),
     what: 'The dSYMs of the libraries the app ships',
   );
   bundle.check

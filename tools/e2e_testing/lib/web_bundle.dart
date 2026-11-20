@@ -17,19 +17,26 @@ class WebBundle {
   WebBundle(this.path, this.check, {String? label})
     : label = label ?? path.split(RegExp(r'[\\/]')).last;
 
-  /// Finds the bundle at [workspacePath] in the test's runfiles
-  /// (`app_wasm_web`, `custom_boot/inline_boot_web`).
+  /// Finds the bundle at [rlocationPath] in the test's runfiles
+  /// (`_main/pkg/app_wasm_web`).
   ///
   /// Exits 1 if there is no such directory.
   factory WebBundle.fromRunfiles(
-    String workspacePath,
+    String rlocationPath,
     BundleCheck check, {
     String? label,
   }) => WebBundle(
-    requireRunfile(workspacePath, what: 'Web bundle'),
+    requireRunfile(rlocationPath, what: 'Web bundle'),
     check,
     label: label,
   );
+
+  /// The bundle directories among the `$(rlocationpaths :bundle)` expansions a
+  /// test is given. A web app's files are the bundle directory and the
+  /// `<bundle>.serving.json` beside it; the serving files are dropped, so the
+  /// BUILD file names the app and not its directory.
+  static List<String> directories(Iterable<String> rlocationPaths) =>
+      rlocationPaths.where((p) => !p.endsWith('.serving.json')).toList();
 
   /// The bundle directory.
   final String path;

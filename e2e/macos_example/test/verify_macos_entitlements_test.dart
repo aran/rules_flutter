@@ -32,9 +32,9 @@ const _requiredEntitlements = <String>[
   'com.apple.security.network.server',
 ];
 
-void main() {
+void main(List<String> args) {
   final bundle = MacosBundle.fromRunfiles(
-    'app.zip',
+    args.single,
     appName: 'Flutter App',
     prefix: 'macos_entitlements_',
   );

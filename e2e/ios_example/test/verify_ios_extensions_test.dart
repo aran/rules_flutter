@@ -26,9 +26,9 @@ const _extensions = <String, String>{
   'widgets.appex': 'com.apple.widgetkit-extension',
 };
 
-void main() {
+void main(List<String> args) {
   final bundle = IosBundle.fromRunfiles(
-    'app_extensions.ipa',
+    args.single,
     appName: 'app_extensions',
     prefix: 'ios_extensions_test',
   );

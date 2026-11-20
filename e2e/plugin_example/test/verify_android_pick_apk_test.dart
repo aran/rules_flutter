@@ -12,15 +12,14 @@ import 'package:rules_flutter_e2e_testing/bundle_check.dart';
 import 'package:rules_flutter_e2e_testing/runfiles_paths.dart';
 import 'package:rules_flutter_e2e_testing/zip_entries.dart';
 
-void main() {
+/// [args] are the `$(rlocationpath)`s of the release APK and the debug one.
+void main(List<String> args) {
   final check = BundleCheck();
-  for (final (apkName, release) in [
-    ('pick_android_arm64.apk', true),
-    ('pick_android_dbg.apk', false),
-  ]) {
+  for (final (apkPath, release) in [(args[0], true), (args[1], false)]) {
     const abi = 'arm64-v8a';
+    final apkName = apkPath.split('/').last;
     final entries = zipEntries(
-      File(requireRunfile(apkName, what: 'APK')).readAsBytesSync(),
+      File(requireRunfile(apkPath, what: 'APK')).readAsBytesSync(),
     );
     List<ZipEntry> named(String name) => [
       for (final entry in entries)
@@ -45,7 +44,7 @@ void main() {
         condition:
             named('lib/$abi/libpick_dropped.so').length == (release ? 0 : 1),
       );
-    final apk = Apk.fromRunfiles(apkName, prefix: 'pick_apk', check: check);
+    final apk = Apk.fromRunfiles(apkPath, prefix: 'pick_apk', check: check);
     try {
       check.nativeAssetsManifest(
         apk.file('assets/flutter_assets').path,

@@ -22,7 +22,7 @@ import 'package:rules_flutter_e2e_testing/macos_bundle.dart';
 
 void main(List<String> args) {
   final lineTables = args.contains('--line-tables');
-  final bundle = MacosBundle.fromRunfiles('app.zip', appName: 'Flutter App');
+  final bundle = MacosBundle.fromRunfiles(args.first, appName: 'Flutter App');
   try {
     final dsyms = runfilesDsyms();
     checkDsymMatches(

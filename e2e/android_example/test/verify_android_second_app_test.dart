@@ -25,8 +25,8 @@ const _applicationId = 'com.example.flutterapp.second';
 const _versionName = '2.3.4';
 const _versionCode = '42';
 
-void main() {
-  final apk = Apk.fromRunfiles('second_app.apk', prefix: 'android_second_app');
+void main(List<String> args) {
+  final apk = Apk.fromRunfiles(args.single, prefix: 'android_second_app');
   final check = apk.check;
   final elements = manifestElements(apk.manifest.readAsBytesSync());
   final package = elements.first.attributes['package'];

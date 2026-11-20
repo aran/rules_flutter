@@ -10,19 +10,19 @@ import 'bundle_check.dart';
 class MacosBundle {
   MacosBundle._(this._archive, this.path, this.executable, this.check);
 
-  /// Unpacks the zip at [zip] (a workspace path) and finds the app in it:
+  /// Unpacks the zip at [rlocationPath] (an `$(rlocationpath)`) and finds the app in it:
   /// `<appName>.app`, whose runner binary is [executable] (default [appName]).
   /// Call [dispose] when done. With [preserveSignature], the zip is extracted
   /// so that `codesign` can verify the result.
   factory MacosBundle.fromRunfiles(
-    String zip, {
+    String rlocationPath, {
     required String appName,
     String? executable,
     String prefix = 'macos_bundle_test',
     bool preserveSignature = false,
   }) {
     final archive = ExtractedArchive.fromRunfiles(
-      zip,
+      rlocationPath,
       prefix: prefix,
       preserveSignature: preserveSignature,
     );

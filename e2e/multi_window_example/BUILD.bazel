@@ -215,7 +215,8 @@ flutter_ios_simulator_build_test(
 
 dart_test(
     name = "verify_macos_bundle_test",
-    data = [":app_macos"],
+    args = ["$(rlocationpath :app_macos_zip)"],
+    data = [":app_macos_zip"],
     main = "test/verify_macos_bundle_test.dart",
     target_compatible_with = ["@platforms//os:macos"],
     deps = ["@rules_flutter//tools/e2e_testing"],
@@ -250,4 +251,13 @@ flutter_library(
         "@deps//:material_ui",
         "@rules_flutter//flutter:material_icons",
     ],
+)
+
+# A macOS app target is executable, so its `$(rlocationpath)` is the program
+# that runs it. A `filegroup` over it holds the archive alone, which is what a
+# test unpacks.
+filegroup(
+    name = "app_macos_zip",
+    srcs = [":app_macos"],
+    target_compatible_with = ["@platforms//os:macos"],
 )

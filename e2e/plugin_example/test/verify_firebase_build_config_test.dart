@@ -24,13 +24,12 @@ String lockedVersion(String lock, String package) {
   return entry.group(1)!;
 }
 
-void main() {
-  final lock = File(
-    requireRunfile('pubspec.lock', what: 'lock'),
-  ).readAsStringSync();
+/// [args] are the `$(rlocationpath)`s of the APK and of pubspec.lock.
+void main(List<String> args) {
+  final lock = File(requireRunfile(args[1], what: 'lock')).readAsStringSync();
   final check = BundleCheck();
   final apk = Apk.fromRunfiles(
-    'firebase_android_arm64.apk',
+    args[0],
     prefix: 'firebase_build_config_test',
     check: check,
   );

@@ -26,6 +26,8 @@
 /// Pass criteria: the app writes
 /// `ffi_example_result add(3,4)=7 mul(3,4)=12 sqlite=HELLO shared=2
 /// negate(5)=-5 kept(20)=21 chain(1)=202` to `$TMPDIR/ffi_result.txt`.
+///
+/// The test's one arg is the app zip's `$(rlocationpath)`.
 library;
 
 import 'dart:io';
@@ -38,9 +40,9 @@ const _marker =
     'negate(5)=-5 kept(20)=21 chain(1)=202';
 const _timeout = Duration(seconds: 30);
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   final bundle = ExtractedArchive.fromRunfiles(
-    'ffi_macos.zip',
+    args.single,
     prefix: 'ffi_macos_runtime',
   );
   try {

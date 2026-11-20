@@ -1,13 +1,14 @@
 /// Verifies the Windows bundle has the expected structure, including both
 /// native shared libraries next to the runner exe (that is where the loader —
 /// and the native-assets manifest's bare-basename entries — expect them).
+///
+/// The test's one arg is the bundle's `$(rlocationpath)`.
 library;
 
 import 'package:rules_flutter_e2e_testing/desktop_bundle.dart';
 
-void main() {
-  final bundle = WindowsBundle.fromRunfiles('ffi_windows')
-    ..checkStandardLayout();
+void main(List<String> args) {
+  final bundle = WindowsBundle.fromRunfiles(args.single)..checkStandardLayout();
   final check = bundle.check
     ..exists('Native-asset lib add.dll', bundle.file('add.dll'), nonEmpty: true)
     ..exists('native_deps lib mul.dll', bundle.file('mul.dll'), nonEmpty: true)

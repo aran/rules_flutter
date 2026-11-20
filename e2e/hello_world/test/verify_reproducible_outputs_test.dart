@@ -1,8 +1,8 @@
 /// Checks that built outputs hold nothing about the machine that built them.
 ///
-/// Run as `dart_test(args = ["<runfile path>", ...])`, each argument a file or
-/// directory of the build in the test's runfiles, such as `hello_world.dill`
-/// or `hello_world_web_web`.
+/// Run as `dart_test(args = ["<rlocationpath>", ...])`, each argument a file or
+/// directory of the build in the test's runfiles, such as
+/// `_main/hello_world.dill` or `_main/hello_world_web_web`.
 ///
 /// Property: every output is a function of its declared inputs only. It holds
 /// no absolute path of the build's execroot or output base, no sandbox number,

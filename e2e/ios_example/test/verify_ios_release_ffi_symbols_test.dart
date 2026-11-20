@@ -14,9 +14,9 @@ library;
 import 'package:rules_flutter_e2e_testing/ios_bundle.dart';
 import 'package:rules_flutter_e2e_testing/mach_o.dart';
 
-void main() {
+void main(List<String> args) {
   final bundle = IosBundle.fromRunfiles(
-    'swiftpm_plugins_app_device.ipa',
+    args.single,
     prefix: 'ios_release_ffi_symbols_test',
   );
   try {

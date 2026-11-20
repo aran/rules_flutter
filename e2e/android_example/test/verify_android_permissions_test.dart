@@ -29,8 +29,8 @@ import 'package:rules_flutter_e2e_testing/apk_contents.dart';
 /// Permissions the APK must declare regardless of compilation mode.
 const _requiredPermissions = <String>{'android.permission.INTERNET'};
 
-void main() {
-  final apk = Apk.fromRunfiles('app.apk', prefix: 'android_permissions_test');
+void main(List<String> args) {
+  final apk = Apk.fromRunfiles(args.single, prefix: 'android_permissions_test');
   final declared = usesPermissions(apk.manifest.readAsBytesSync());
 
   print(

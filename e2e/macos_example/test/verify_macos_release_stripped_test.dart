@@ -12,8 +12,8 @@ library;
 import 'package:rules_flutter_e2e_testing/apple_release.dart';
 import 'package:rules_flutter_e2e_testing/macos_bundle.dart';
 
-void main() {
-  final bundle = MacosBundle.fromRunfiles('app.zip', appName: 'Flutter App');
+void main(List<String> args) {
+  final bundle = MacosBundle.fromRunfiles(args.single, appName: 'Flutter App');
   try {
     bundle.check.exists(
       'App binary exists',
@@ -23,10 +23,7 @@ void main() {
       bundle.check,
       '${bundle.frameworks}/App.framework/App',
     );
-    checkAppInstallName(
-      bundle.check,
-      '${bundle.frameworks}/App.framework/App',
-    );
+    checkAppInstallName(bundle.check, '${bundle.frameworks}/App.framework/App');
     bundle.finish('The App binary is stripped and has the install name.');
   } finally {
     bundle.dispose();

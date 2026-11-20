@@ -4,7 +4,8 @@
 /// `@rpath/<name>.framework/<name>`, which the native-assets manifest names,
 /// as `flutter build macos` wraps it; a `native_deps` library as itself.
 ///
-/// rules_apple outputs a .zip — we extract it to a temp dir and verify.
+/// rules_apple outputs a .zip — we extract it to a temp dir and verify. The
+/// test's one arg is the zip's `$(rlocationpath)`.
 library;
 
 import 'dart:io';
@@ -14,11 +15,8 @@ import 'package:rules_flutter_e2e_testing/macos_bundle.dart';
 String _otool(String flag, String binary) =>
     Process.runSync('otool', [flag, binary]).stdout as String;
 
-void main() {
-  final bundle = MacosBundle.fromRunfiles(
-    'ffi_macos.zip',
-    appName: 'ffi_macos',
-  );
+void main(List<String> args) {
+  final bundle = MacosBundle.fromRunfiles(args.single, appName: 'ffi_macos');
   try {
     final check = bundle.check
       ..exists(

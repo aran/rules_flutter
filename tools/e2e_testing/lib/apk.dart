@@ -18,19 +18,19 @@ class Apk {
   Apk(this.archive, {required this.apkFile, BundleCheck? check})
     : check = check ?? BundleCheck();
 
-  /// Extracts the APK at [workspacePath] in the test's runfiles
-  /// (`app.apk`, `glass_app/glass_android.apk`). [prefix] names the temporary
+  /// Extracts the APK at [rlocationPath] in the test's runfiles
+  /// (`_main/pkg/app.apk`). [prefix] names the temporary
   /// directory.
   ///
   /// Unpacks with Bazel's zipper, so the test target needs the `data` and
   /// `env` that [zipperRunfileEnv] describes. Exits 1 if the APK is missing
   /// or does not unpack.
   factory Apk.fromRunfiles(
-    String workspacePath, {
+    String rlocationPath, {
     String prefix = 'apk_test',
     BundleCheck? check,
   }) {
-    final apkFile = requireRunfile(workspacePath, what: 'APK');
+    final apkFile = requireRunfile(rlocationPath, what: 'APK');
     return Apk(
       ExtractedArchive.fromPath(
         apkFile,

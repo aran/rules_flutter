@@ -29,9 +29,9 @@ import 'package:rules_flutter_e2e_testing/macos_bundle.dart';
 
 const _summaryMarker = 'plugin_example_results';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   final bundle = MacosBundle.fromRunfiles(
-    'plugin_macos.zip',
+    args.single,
     appName: 'plugin_macos',
     prefix: 'plugin_macos_test',
   );

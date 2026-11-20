@@ -8,9 +8,9 @@ import 'package:rules_flutter_e2e_testing/app_intents.dart';
 import 'package:rules_flutter_e2e_testing/ios_bundle.dart';
 import 'package:rules_flutter_e2e_testing/mach_o.dart';
 
-void main() {
+void main(List<String> args) {
   final bundle = IosBundle.fromRunfiles(
-    'app_intents.ipa',
+    args.single,
     prefix: 'ios_intents_test',
   );
   try {

@@ -153,6 +153,7 @@ build_test(
 
 dart_test(
     name = "verify_linux_bundle_test",
+    args = ["$(rlocationpath :linux_app)"],
     data = [":linux_app"],
     main = "test/verify_linux_bundle_test.dart",
     target_compatible_with = ["@platforms//os:linux"],
@@ -161,6 +162,7 @@ dart_test(
 
 dart_test(
     name = "verify_linux_window_title_test",
+    args = ["$(rlocationpath :linux_bazel_runner_app)"],
     data = [":linux_bazel_runner_app"],
     main = "test/verify_linux_window_title_test.dart",
     target_compatible_with = ["@platforms//os:linux"],
@@ -294,6 +296,11 @@ build_test(
 
 dart_test(
     name = "verify_windows_bundle_test",
+    # The bundle, then the icon the runner must carry.
+    args = [
+        "$(rlocationpath :windows_app)",
+        "$(rlocationpath windows/runner/resources/app_icon.ico)",
+    ],
     data = [
         "windows/runner/resources/app_icon.ico",
         ":windows_app",

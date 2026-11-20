@@ -1052,6 +1052,15 @@ fourth thing to do when none applies.
   the package. Its own unit tests run in the root `bazel test //...`. It is
   excluded from the release archive. Put new shared test code there, not into a
   second copy.
+- **The file a test reads is named by its BUILD target**, never by a path in
+  the Dart source. The target lists the file in `data` and passes it through
+  `args = ["$(rlocationpath :app)"]` (`$(rlocationpaths ...)` for a target with
+  several files); the test takes it from `main(List<String> args)` and hands it
+  to `MacosBundle.fromRunfiles`, `Apk.fromRunfiles`, `requireRunfile` and the
+  other helpers, which resolve it with `package:runfiles` and exit 1 when
+  it is missing. A moved package then changes the label's expansion and not
+  the test. `exportXcframeworks` takes the `$(rlocationpath)` of the layout
+  target and finds the export program and config beside it.
 - **Starlark** the workspaces share is a `.bzl` in the same package
   (`@rules_flutter//tools/e2e_testing:signing_twin.bzl`, which the iOS and macOS
   examples use to declare an extension signed two ways).

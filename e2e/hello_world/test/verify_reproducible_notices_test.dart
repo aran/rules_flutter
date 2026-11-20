@@ -1,7 +1,7 @@
 /// Checks that a built asset bundle's `NOTICES.Z` does not depend on the host.
 ///
-/// Run as `dart_test(args = ["<runfile path>", ...])`, each a file or directory
-/// of the build in the test's runfiles.
+/// Run as `dart_test(args = ["<rlocationpath>", ...])`, each a file or
+/// directory of the build in the test's runfiles.
 ///
 /// Property: `NOTICES.Z` is a function of the licence text it holds, so the
 /// same licences give the same bytes whichever machine built the bundle. A gzip

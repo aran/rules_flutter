@@ -25,11 +25,10 @@ const _timeout = Duration(seconds: 30);
 const _resultsTimeout = Duration(seconds: 60);
 const _stabilityWindow = Duration(seconds: 10);
 
-Future<void> main() async {
-  final app =
-      AdbApp.fromRunfiles('plugin_android_fat.apk', packageName: _packageName)
-        ..requireDevice()
-        ..install();
+Future<void> main(List<String> args) async {
+  final app = AdbApp.fromRunfiles(args.single, packageName: _packageName)
+    ..requireDevice()
+    ..install();
 
   // record_android's library manifest declares RECORD_AUDIO; `pm grant`
   // rejects permissions an app does not declare, so a successful grant

@@ -34,8 +34,8 @@ const _stabilityWindow = Duration(seconds: 10);
 const _sharedMarker = 'android_example shared=';
 const _negateMarker = 'android_example negate(5)=';
 
-Future<void> main() async {
-  final app = AdbApp.fromRunfiles('app.apk', packageName: _packageName)
+Future<void> main(List<String> args) async {
+  final app = AdbApp.fromRunfiles(args.single, packageName: _packageName)
     ..requireDevice()
     ..install()
     // Clear the crash log buffer so the stability check only sees crashes

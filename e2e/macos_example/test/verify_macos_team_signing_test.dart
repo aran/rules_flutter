@@ -13,9 +13,9 @@ import 'dart:io';
 import 'package:rules_flutter_e2e_testing/macos_bundle.dart';
 import 'package:rules_flutter_e2e_testing/signing.dart';
 
-void main() {
+void main(List<String> args) {
   final bundle = MacosBundle.fromRunfiles(
-    'app_extensions_team.zip',
+    args.single,
     appName: 'Extensions App',
     prefix: 'macos_team_signing_',
     preserveSignature: true,

@@ -49,9 +49,9 @@ final _expectedVersion = RegExp(
   r'flutter=\d+\.\d+\.\d+ dart=\d+\.\d+\.\d+$',
 );
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   final bundle = MacosBundle.fromRunfiles(
-    'app.zip',
+    args.single,
     appName: 'Flutter App',
     prefix: 'macos_app_test',
   );

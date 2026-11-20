@@ -207,6 +207,12 @@ build_test(
 
 dart_test(
     name = "verify_index_html_test",
+    # The bundles, in the order the test's `main` takes them.
+    args = [
+        "$(rlocationpaths :app_wasm)",
+        "$(rlocationpaths :app_wasm_subpath)",
+        "$(rlocationpaths :app_js)",
+    ],
     data = [
         ":app_js",
         ":app_wasm",
@@ -218,6 +224,11 @@ dart_test(
 
 dart_test(
     name = "verify_version_json_test",
+    # The bundles, in the order the test's `main` takes them.
+    args = [
+        "$(rlocationpaths :app_wasm)",
+        "$(rlocationpaths :app_wasm_subpath)",
+    ],
     data = [
         ":app_wasm",
         ":app_wasm_subpath",
@@ -228,6 +239,12 @@ dart_test(
 
 dart_test(
     name = "verify_service_worker_test",
+    # The bundles, in the order the test's `main` takes them.
+    args = [
+        "$(rlocationpaths :app_wasm)",
+        "$(rlocationpaths :app_js)",
+        "$(rlocationpaths :app_no_pwa)",
+    ],
     data = [
         ":app_js",
         ":app_no_pwa",
@@ -373,6 +390,15 @@ build_test(
 
 dart_test(
     name = "verify_compiler_flags_test",
+    # The bundles, in the order the test's `main` takes them.
+    args = [
+        "$(rlocationpaths :app_tuned)",
+        "$(rlocationpaths :app_wasm)",
+        "$(rlocationpaths :app_js)",
+        "$(rlocationpaths :app_wasm_only)",
+        "$(rlocationpaths :app_all_browsers)",
+        "$(rlocationpaths :app_no_blink)",
+    ],
     data = [
         # The negative half of the `useLocalCanvasKit` check: a build that
         # never asked for it must not carry it, or the positive assertion

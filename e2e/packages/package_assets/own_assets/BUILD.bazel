@@ -98,6 +98,7 @@ dart_test(
 #    --strategy=TestRunner=standalone`.
 dart_test(
     name = "verify_macos_app_test",
+    args = ["$(rlocationpath :macos_app)"],
     data = [":macos_app"],
     main = "test/verify_macos_app_test.dart",
     tags = [

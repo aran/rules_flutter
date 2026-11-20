@@ -7,22 +7,25 @@
 ///   - app_js:           Tier 2 (flutter_web_bundle) with no index.html of its
 ///                       own, so the rule's built-in template is substituted.
 ///
-/// Runs as a Bazel dart_test with all three bundles as data dependencies.
+/// Runs as a Bazel dart_test with all three bundles as data dependencies. Its
+/// `args` are their `$(rlocationpaths)`s: app_wasm, app_wasm_subpath, app_js.
 library;
 
 import 'package:rules_flutter_e2e_testing/bundle_check.dart';
 import 'package:rules_flutter_e2e_testing/web_bundle.dart';
 
-void main() {
+void main(List<String> rawArgs) {
+  final args = WebBundle.directories(rawArgs);
+  final [appWasm, appWasmSubpath, appJs] = args;
   final check = BundleCheck();
 
   void checkIndex({
     required String label,
-    required String workspacePath,
+    required String rlocationPath,
     required String expectedBase,
   }) {
     final contents = WebBundle.fromRunfiles(
-      workspacePath,
+      rlocationPath,
       check,
       label: label,
     ).read('index.html');
@@ -47,14 +50,14 @@ void main() {
   // default base_href = "/".
   checkIndex(
     label: 'app_wasm (default base_href)',
-    workspacePath: 'app_wasm_web',
+    rlocationPath: appWasm,
     expectedBase: '<base href="/">',
   );
 
   // Same Tier 1 path with a non-default base_href.
   checkIndex(
     label: 'app_wasm_subpath',
-    workspacePath: 'app_wasm_subpath_web',
+    rlocationPath: appWasmSubpath,
     expectedBase: '<base href="/web_example/">',
   );
 
@@ -62,7 +65,7 @@ void main() {
   // template, with a non-default base_href.
   checkIndex(
     label: 'app_js',
-    workspacePath: 'app_js_web',
+    rlocationPath: appJs,
     expectedBase: '<base href="/web_example_js/">',
   );
 

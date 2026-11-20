@@ -9,8 +9,9 @@
 ///
 /// Arguments (the test's `args`):
 ///
-///  - `--bundle=PATH`: the bundle directory in the runfiles, such as
-///    `web_interop/glyph_app_web`.
+///  - `--bundle=PATHS`: the `$(rlocationpaths)` of the bundle, which hold its
+///    directory in the runfiles, such as `_main/web_interop/glyph_app_web`,
+///    and the `.serving.json` beside it.
 ///  - `--keeps=HEX,HEX`: code points that must have a glyph.
 ///  - `--lacks=HEX,HEX`: code points that must not. They prove the font was
 ///    subset at all: an unshaken font keeps everything and would pass every
@@ -37,14 +38,15 @@ void main(List<String> args) {
       if (arg.startsWith('--') && arg.contains('='))
         arg.substring(2, arg.indexOf('=')): arg.substring(arg.indexOf('=') + 1),
   };
-  final bundlePath = options['bundle'];
-  if (bundlePath == null) {
-    stderr.writeln('missing --bundle=<runfiles path>');
+  final bundleArg = options['bundle'];
+  if (bundleArg == null) {
+    stderr.writeln('missing --bundle=<rlocationpath>');
     exit(2);
   }
   final keeps = _hexList(options['keeps']);
   final lacks = _hexList(options['lacks']);
 
+  final bundlePath = WebBundle.directories(bundleArg.split(' ')).single;
   final check = BundleCheck();
   final bundle = WebBundle.fromRunfiles(bundlePath, check);
 

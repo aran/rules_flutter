@@ -35,9 +35,9 @@ const _vmService = '_dartVmService._tcp';
 /// over rules_flutter's ("Allow Flutter tools to find and connect…").
 const _appUsageDescriptionPrefix = 'The example browses the local network';
 
-void main() {
+void main(List<String> args) {
   final bundle = IosBundle.fromRunfiles(
-    'app.ipa',
+    args.single,
     appName: 'app',
     prefix: 'ios_info_plist_',
   );

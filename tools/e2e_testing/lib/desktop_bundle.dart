@@ -101,10 +101,10 @@ class LinuxBundle extends DesktopBundle {
   /// The bundle in directory [path].
   LinuxBundle(super.path, {super.check});
 
-  /// The bundle that `workspacePath` (a target name or a path) names in the
+  /// The bundle that `rlocationPath` (an `$(rlocationpath)`) names in the
   /// test's runfiles. Exits 1 if it is not there.
-  LinuxBundle.fromRunfiles(String workspacePath)
-    : super(requireRunfile(workspacePath, what: 'Bundle directory'));
+  LinuxBundle.fromRunfiles(String rlocationPath)
+    : super(requireRunfile(rlocationPath, what: 'Bundle directory'));
 
   @override
   String get platform => 'Linux';
@@ -147,10 +147,10 @@ class WindowsBundle extends DesktopBundle {
   /// The bundle in directory [path].
   WindowsBundle(super.path, {super.check});
 
-  /// The bundle that `workspacePath` (a target name or a path) names in the
+  /// The bundle that `rlocationPath` (an `$(rlocationpath)`) names in the
   /// test's runfiles. Exits 1 if it is not there.
-  WindowsBundle.fromRunfiles(String workspacePath)
-    : super(requireRunfile(workspacePath, what: 'Bundle directory'));
+  WindowsBundle.fromRunfiles(String rlocationPath)
+    : super(requireRunfile(rlocationPath, what: 'Bundle directory'));
 
   @override
   String get platform => 'Windows';

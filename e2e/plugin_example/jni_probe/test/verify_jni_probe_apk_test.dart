@@ -9,11 +9,8 @@ import 'dart:io';
 import 'package:rules_flutter_e2e_testing/apk.dart';
 import 'package:rules_flutter_e2e_testing/elf.dart';
 
-void main() {
-  final apk = Apk.fromRunfiles(
-    'jni_probe/jni_probe_android_app.apk',
-    prefix: 'jni_probe_apk_',
-  );
+void main(List<String> args) {
+  final apk = Apk.fromRunfiles(args.single, prefix: 'jni_probe_apk_');
   final library = File('${apk.path}/lib/arm64-v8a/libjni_probe.so');
   apk.check.exists(
     'the plugin builds libjni_probe.so (arm64-v8a)',

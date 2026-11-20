@@ -15,8 +15,7 @@ import 'dart:io';
 import 'package:rules_flutter_e2e_testing/apk.dart';
 import 'package:rules_flutter_e2e_testing/bundle_check.dart';
 
-/// One build mode: the APK built in it, and what Gradle's `BuildConfig` says
-/// in it.
+/// One build mode, and what Gradle's `BuildConfig` says in it.
 ///
 /// Flutter's Gradle plugin creates the app's `profile` build type with
 /// `initWith(debug)` (FlutterPlugin.kt) and copies the app's build types,
@@ -25,8 +24,7 @@ import 'package:rules_flutter_e2e_testing/bundle_check.dart';
 /// while `BUILD_TYPE` is `profile`.
 class AndroidBuildMode {
   const AndroidBuildMode(
-    this.label,
-    this.apk, {
+    this.label, {
     required this.debug,
     required this.buildType,
     required this.internet,
@@ -34,9 +32,6 @@ class AndroidBuildMode {
   });
 
   final String label;
-
-  /// The APK's name in the test's runfiles.
-  final String apk;
 
   /// What Gradle gives `BuildConfig.DEBUG` in this mode.
   final bool debug;
@@ -53,11 +48,11 @@ class AndroidBuildMode {
   final bool kernelBlob;
 }
 
-/// Debug, profile and release.
+/// Debug, profile and release, in the order of the APKs that the test target's
+/// `args` list.
 const androidBuildModes = [
   AndroidBuildMode(
     'debug (-c dbg)',
-    'plugin_android_dbg.apk',
     debug: true,
     buildType: 'debug',
     internet: true,
@@ -65,7 +60,6 @@ const androidBuildModes = [
   ),
   AndroidBuildMode(
     'profile (-c opt --@rules_flutter//flutter:profile)',
-    'plugin_android_profile.apk',
     debug: true,
     buildType: 'profile',
     internet: true,
@@ -73,7 +67,6 @@ const androidBuildModes = [
   ),
   AndroidBuildMode(
     'release (default configuration)',
-    'plugin_android_arm64.apk',
     debug: false,
     buildType: 'release',
     internet: false,
@@ -145,7 +138,11 @@ void checkApkIsOfMode(Apk apk, AndroidBuildMode mode) {
 /// Runs [verify] on the APK of each mode, with the `BuildConfig` constants
 /// in it by package, all recording to one log so that one run names every
 /// problem in every mode. Ends the test with [success] if every check passed.
+///
+/// [apks] are the `$(rlocationpath)`s of the APKs, one for each of
+/// [androidBuildModes], in its order.
 void verifyEachMode(
+  List<String> apks,
   String success,
   void Function(
     Apk apk,
@@ -154,11 +151,17 @@ void verifyEachMode(
   )
   verify,
 ) {
+  if (apks.length != androidBuildModes.length) {
+    throw ArgumentError(
+      'expected ${androidBuildModes.length} APKs, one for each build mode, '
+      'got $apks',
+    );
+  }
   final check = BundleCheck();
-  for (final mode in androidBuildModes) {
-    stdout.writeln('\n=== ${mode.label}: ${mode.apk} ===');
+  for (final (i, mode) in androidBuildModes.indexed) {
+    stdout.writeln('\n=== ${mode.label}: ${apks[i]} ===');
     final apk = Apk.fromRunfiles(
-      mode.apk,
+      apks[i],
       prefix: 'plugin_build_config_test',
       check: check,
     );

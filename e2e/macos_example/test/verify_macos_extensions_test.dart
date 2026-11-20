@@ -22,9 +22,9 @@ const _extensions = <String, String>{
   'widgets.appex': 'com.apple.widgetkit-extension',
 };
 
-void main() {
+void main(List<String> args) {
   final bundle = MacosBundle.fromRunfiles(
-    'app_extensions.zip',
+    args.single,
     appName: 'Extensions App',
     prefix: 'macos_extensions_',
     preserveSignature: true,

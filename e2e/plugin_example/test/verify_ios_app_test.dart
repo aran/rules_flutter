@@ -11,13 +11,16 @@ library;
 import 'package:rules_flutter_e2e_testing/ios_bundle.dart';
 import 'package:rules_flutter_e2e_testing/mach_o.dart';
 
-void main() {
-  _check('plugin_ios.ipa', 'ios_plugin_test', microphone: true);
-  _check('no_microphone_ios.ipa', 'ios_no_microphone_test', microphone: false);
+/// [args] are the `$(rlocationpath)`s of the `.ipa` of `:plugin_ios` and of
+/// `:no_microphone_ios`.
+void main(List<String> args) {
+  _check(args[0], 'ios_plugin_test', microphone: true);
+  _check(args[1], 'ios_no_microphone_test', microphone: false);
 }
 
-void _check(String ipa, String prefix, {required bool microphone}) {
-  final bundle = IosBundle.fromRunfiles(ipa, prefix: prefix);
+void _check(String ipaPath, String prefix, {required bool microphone}) {
+  final ipa = ipaPath.split('/').last;
+  final bundle = IosBundle.fromRunfiles(ipaPath, prefix: prefix);
   try {
     // A debug build may put the runner's code in a sibling `.debug.dylib`.
     final binaries = [for (final f in bundle.rootFiles) MachO(f.path)];

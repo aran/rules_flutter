@@ -5,6 +5,7 @@ load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata", "flutter_appli
 load("@rules_flutter//flutter:ios.bzl", "flutter_ios_app", "flutter_ios_simulator_build_test")
 load("@rules_flutter//flutter:macos.bzl", "flutter_macos_app")
 load("@rules_flutter//flutter:web.bzl", "flutter_web_app", "flutter_web_bundle")
+load("//:android_apk.bzl", "android_apk")
 load("//:ignored_package_test.bzl", "ignored_package_test")
 
 # Draws with //glass_plugin's shaders as a `Paint.shader` and as a
@@ -91,10 +92,19 @@ flutter_ios_simulator_build_test(
 
 # The plugin's library manifest reaches the APK: its receiver and the
 # permission it asks for.
+# The app's signed APK alone: `flutter_android_app` also yields its deploy jar
+# and unsigned APK.
+android_apk(
+    name = "glass_apk",
+    apk = ":glass_android",
+    tags = ["android"],
+)
+
 dart_test(
     name = "verify_glass_apk_test",
+    args = ["$(rlocationpath :glass_apk)"],
     data = [
-        ":glass_android",
+        ":glass_apk",
         "@bazel_tools//tools/zip:zipper",
     ],
     env = {"ZIPPER_RUNFILE": "$(rlocationpath @bazel_tools//tools/zip:zipper)"},

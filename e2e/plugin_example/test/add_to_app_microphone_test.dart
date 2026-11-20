@@ -1,8 +1,9 @@
 /// Verifies that each add-to-app module's audio_session framework carries the
 /// code its `Package.swift` selects for the module.
 ///
-/// Usage: `add_to_app_microphone_test TARGET=BOOL...`, each `TARGET` a
-/// `flutter_ios_xcframeworks` in the test's runfiles, built in debug, and
+/// Usage: `add_to_app_microphone_test TARGET=BOOL...`, each `TARGET` the
+/// `$(rlocationpath)` of a `flutter_ios_xcframeworks` in the test's runfiles,
+/// built in debug, and
 /// `BOOL` whether its audio_session carries the record permission code.
 /// `audio_session` 0.1.x compiles that code in unless
 /// `AUDIO_SESSION_MICROPHONE` is 0 in the manifest's environment, which a

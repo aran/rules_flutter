@@ -13,11 +13,8 @@ const _expected = [
   'android.permission.RECEIVE_BOOT_COMPLETED',
 ];
 
-void main() {
-  final apk = Apk.fromRunfiles(
-    'glass_app/glass_android.apk',
-    prefix: 'glass_apk_',
-  );
+void main(List<String> args) {
+  final apk = Apk.fromRunfiles(args.single, prefix: 'glass_apk_');
   final manifest = apk.manifest.readAsBytesSync();
   for (final name in _expected) {
     // Binary XML stores its strings as UTF-16.

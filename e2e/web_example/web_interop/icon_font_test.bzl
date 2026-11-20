@@ -15,7 +15,7 @@ def icon_font_test(name, bundle, keeps, lacks = []):
         name = name + "_test",
         size = "small",
         args = [
-            "--bundle=web_interop/%s_web" % bundle,
+            "--bundle=$(rlocationpaths :%s)" % bundle,
             "--keeps=" + ",".join(keeps),
             "--lacks=" + ",".join(lacks),
         ],

@@ -11,13 +11,18 @@
 /// `geolocator_apple` 2.4.3 leaves out its check for an "always" location
 /// description when `BYPASS_PERMISSION_LOCATION_ALWAYS` is 1.
 /// `audio_session_app` sets both in `swift_package_environment`.
+///
+/// Usage: `verify_ios_app_settings_plugins_test PERMISSION AUDIO_SESSION`,
+/// the `.ipa`s of `permission_app` and `audio_session_app`, as
+/// `$(rlocationpath ...)` gives them.
 library;
 
 import 'package:rules_flutter_e2e_testing/ios_bundle.dart';
 import 'package:rules_flutter_e2e_testing/mach_o.dart';
 
-void main() {
-  _check('permission_app.ipa', 'ios_permission_test', [
+void main(List<String> args) {
+  final [permissionApp, audioSessionApp] = args;
+  _check(permissionApp, 'ios_permission_test', [
     (
       'the camera permission (NSCameraUsageDescription)',
       '+[AudioVideoPermissionStrategy permissionStatus:]',
@@ -29,7 +34,7 @@ void main() {
       false,
     ),
   ]);
-  _check('audio_session_app.ipa', 'ios_audio_session_test', [
+  _check(audioSessionApp, 'ios_audio_session_test', [
     (
       "audio_session's record permission (AUDIO_SESSION_MICROPHONE=1)",
       '-[DarwinAudioSession flutterToRecordPermission:]',
@@ -47,6 +52,7 @@ void main() {
 
 void _check(String ipa, String prefix, List<(String, String, bool)> code) {
   final bundle = IosBundle.fromRunfiles(ipa, prefix: prefix);
+  final name = ipa.split('/').last;
   try {
     // A debug build may put the runner's code in a sibling `.debug.dylib`.
     final binaries = bundle.rootFiles;
@@ -55,11 +61,11 @@ void _check(String ipa, String prefix, List<(String, String, bool)> code) {
         (f) => MachO(f.path).hasSymbolContaining(symbol),
       );
       bundle.check.expect(
-        '$ipa ${present ? 'carries' : 'leaves out'} $what',
+        '$name ${present ? 'carries' : 'leaves out'} $what',
         condition: found == present,
       );
     }
-    bundle.finish('$ipa carries the code its defines select.');
+    bundle.finish('$name carries the code its defines select.');
   } finally {
     bundle.dispose();
   }

@@ -63,6 +63,11 @@ build_test(
 
 dart_test(
     name = "verify_templating_test",
+    # The bundles, in the order the test's `main` takes them.
+    args = [
+        "$(rlocationpaths :custom_boot)",
+        "$(rlocationpaths :inline_boot)",
+    ],
     data = [
         ":custom_boot",
         ":inline_boot",

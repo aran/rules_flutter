@@ -8,11 +8,11 @@
 /// ios-framework` links it into each plugin's framework and copies it beside.
 ///
 /// Usage: `add_to_app_vendored_test --platform=PLATFORM --static=STATIC
-/// TARGET XCFRAMEWORK`, `PLATFORM` `ios` or `macos`,
-/// `TARGET` a `flutter_ios_xcframeworks` or `flutter_macos_xcframeworks` in
-/// the test's runfiles built in release, whose plugin links `XCFRAMEWORK` (a
-/// workspace path in the runfiles, its files as a glob of a vendored one
-/// lists them).
+/// TARGET FILE...`, `PLATFORM` `ios` or `macos`,
+/// `TARGET` the `$(rlocationpath)` of a `flutter_ios_xcframeworks` or
+/// `flutter_macos_xcframeworks` built in release, whose plugin links an
+/// xcframework, and `FILE...` the `$(rlocationpaths)` of that xcframework's
+/// files, as a glob of a vendored one lists them.
 ///
 /// Every file of the original is in the exported copy, byte for byte, and
 /// nothing else; a versioned (macOS) framework has its links again
@@ -30,7 +30,13 @@ import 'package:rules_flutter_e2e_testing/runfiles_paths.dart';
 void main(List<String> args) {
   final platform = args[0].substring('--platform='.length);
   final static = args[1].substring('--static='.length);
-  final [target, xcframeworkPath] = args.sublist(2);
+  final target = args[2];
+  // The xcframework is the files of a target, one by one; it is the directory
+  // that holds them, which the first one is in.
+  final xcframeworkPath = args[3].substring(
+    0,
+    args[3].indexOf('.xcframework/') + '.xcframework'.length,
+  );
   final original = requireRunfile(xcframeworkPath, what: 'xcframework');
   final name = xcframeworkPath.split('/').last.replaceAll('.xcframework', '');
   final release = '${exportXcframeworks(target)}/Release';

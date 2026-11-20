@@ -15,16 +15,17 @@ import 'dart:io';
 import 'package:rules_flutter_e2e_testing/runfiles_paths.dart';
 import 'package:test/test.dart';
 
-void main() {
+void main(List<String> args) {
   late Directory bundleDir;
 
   setUpAll(() {
     // The data dep `:hello_world_app` produces a tree artifact
-    // `hello_world_app_flutter_assets`, staged in the test's runfiles.
+    // `hello_world_app_flutter_assets`, staged in the test's runfiles, among
+    // the other files its `$(rlocationpaths)` names.
     bundleDir = Directory(
       requireRunfile(
-        'hello_world_app_flutter_assets',
-        what: 'hello_world_app_flutter_assets',
+        pickRlocationPath(args, '_flutter_assets'),
+        what: 'Flutter assets',
       ),
     );
   });

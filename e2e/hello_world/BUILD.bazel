@@ -580,6 +580,7 @@ genrule(
 
 dart_test(
     name = "verify_rendered_swatch_test",
+    args = ["$(rlocationpath :swatch)"],
     data = [":swatch"],
     main = "test/verify_rendered_swatch_test.dart",
     deps = [
@@ -771,7 +772,7 @@ flutter_profile_build(
 dart_test(
     name = "verify_macos_profile_bundle_test",
     args = [
-        "hello_world_macos.zip",
+        "$(rlocationpath :hello_world_macos_profile)",
         "'Hello World'",
     ],
     data = [":hello_world_macos_profile"],
@@ -806,7 +807,7 @@ flutter_profile_build(
 dart_test(
     name = "verify_linux_profile_bundle_test",
     args = [
-        "hello_world_linux",
+        "$(rlocationpath :hello_world_linux_profile)",
         "lib/libapp.so",
     ],
     data = [":hello_world_linux_profile"],
@@ -821,7 +822,7 @@ dart_test(
 dart_test(
     name = "verify_windows_profile_bundle_test",
     args = [
-        "hello_world_windows",
+        "$(rlocationpath :hello_world_windows_profile)",
         "data/app.so",
     ],
     data = [":hello_world_windows_profile"],
@@ -841,6 +842,7 @@ dart_test(
 # sentinel), and AssetManifest.bin.json references the prefixed asset path.
 dart_test(
     name = "verify_pub_assets_test",
+    args = ["$(rlocationpaths :hello_world_app)"],
     data = [":hello_world_app"],
     main = "test/verify_pub_assets_test.dart",
     deps = [
@@ -864,7 +866,8 @@ dart_test(
 # proves the bundle still analyzes with the auto-discovered file.
 dart_test(
     name = "verify_macos_entitlements_test",
-    data = [":hello_world_macos"],
+    args = ["$(rlocationpath :hello_world_macos_zip)"],
+    data = [":hello_world_macos_zip"],
     main = "test/verify_macos_entitlements_test.dart",
     target_compatible_with = ["@platforms//os:macos"],
     deps = ["@rules_flutter//tools/e2e_testing"],
@@ -876,7 +879,8 @@ dart_test(
 # is the load-bearing half.
 dart_test(
     name = "verify_macos_app_icon_test",
-    data = [":hello_world_macos"],
+    args = ["$(rlocationpath :hello_world_macos_zip)"],
+    data = [":hello_world_macos_zip"],
     main = "test/verify_macos_app_icon_test.dart",
     target_compatible_with = ["@platforms//os:macos"],
     deps = ["@rules_flutter//tools/e2e_testing"],
@@ -979,7 +983,7 @@ _NOT_WINDOWS = select({
 [dart_test(
     name = "reproducible_%s_%s_test" % (part, mode),
     size = "medium",
-    args = ["$(rootpaths :repro_%s_%s)" % (part, mode)],
+    args = ["$(rlocationpaths :repro_%s_%s)" % (part, mode)],
     data = [":repro_%s_%s" % (part, mode)],
     env_inherit = [
         "HOME",
@@ -996,7 +1000,7 @@ _NOT_WINDOWS = select({
 [dart_test(
     name = "reproducible_notices_%s_test" % mode,
     size = "small",
-    args = ["$(rootpaths :repro_assets_%s)" % mode],
+    args = ["$(rlocationpaths :repro_assets_%s)" % mode],
     data = [":repro_assets_%s" % mode],
     main = "test/verify_reproducible_notices_test.dart",
     deps = [
@@ -1004,3 +1008,12 @@ _NOT_WINDOWS = select({
         "@rules_flutter//tools/e2e_testing",
     ],
 ) for part, mode in _REPRO_BUILDS if part == "assets"]
+
+# A macOS app target is executable, so its `$(rlocationpath)` is the program
+# that runs it. A `filegroup` over it holds the archive alone, which is what a
+# test unpacks.
+filegroup(
+    name = "hello_world_macos_zip",
+    srcs = [":hello_world_macos"],
+    target_compatible_with = ["@platforms//os:macos"],
+)

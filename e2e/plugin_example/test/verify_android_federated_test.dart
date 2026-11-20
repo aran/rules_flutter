@@ -11,10 +11,10 @@ library;
 import 'package:rules_flutter_e2e_testing/apk.dart';
 import 'package:rules_flutter_e2e_testing/bundle_check.dart';
 
-void main() {
+void main(List<String> args) {
   final check = BundleCheck();
   final apk = Apk.fromRunfiles(
-    'federated_opt.apk',
+    args.single,
     prefix: 'federated_test',
     check: check,
   );

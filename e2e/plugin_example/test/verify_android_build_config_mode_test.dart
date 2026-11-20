@@ -18,8 +18,8 @@ library;
 
 import 'android_build_config.dart';
 
-void main() {
-  verifyEachMode('\nAll plugin_example BuildConfig mode checks passed.', (
+void main(List<String> args) {
+  verifyEachMode(args, '\nAll plugin_example BuildConfig mode checks passed.', (
     apk,
     mode,
     configs,

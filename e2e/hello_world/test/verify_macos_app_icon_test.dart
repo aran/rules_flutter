@@ -20,9 +20,9 @@ import 'dart:convert';
 import 'package:rules_flutter_e2e_testing/macos_bundle.dart';
 import 'package:rules_flutter_e2e_testing/plist.dart';
 
-void main() {
+void main(List<String> args) {
   final bundle = MacosBundle.fromRunfiles(
-    'hello_world_macos.zip',
+    args.single,
     appName: 'Hello World',
     prefix: 'hello_world_macos_icon_',
   );

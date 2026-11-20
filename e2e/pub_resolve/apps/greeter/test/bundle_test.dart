@@ -1,14 +1,17 @@
 /// Verifies a path package's asset reaches the web bundle under the key Flutter
 /// gives a package's asset, `packages/<package>/<path>`, and not at a bare path.
+///
+/// The test's one arg is the `$(rlocationpaths)` of the bundle.
 library;
 
 import 'package:rules_flutter_e2e_testing/bundle_check.dart';
 import 'package:rules_flutter_e2e_testing/web_bundle.dart';
 
-void main() {
+void main(List<String> rawArgs) {
+  final args = WebBundle.directories(rawArgs);
   final check = BundleCheck();
   final bundle = WebBundle.fromRunfiles(
-    'apps/greeter/greeter_web',
+    args.single,
     check,
     label: 'greeter',
   );

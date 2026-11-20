@@ -12,26 +12,26 @@ library;
 
 import 'android_build_config.dart';
 
-void main() {
-  verifyEachMode('\nAll plugin_example BuildConfig identity checks passed.', (
-    apk,
-    mode,
-    configs,
-  ) {
-    pluginBuildConfigPackages.forEach((package, how) {
-      apk.check.expect(
-        '${mode.label}: $package.BuildConfig is in the APK ($how)',
-        condition: configs.containsKey(package),
-        detail: 'found only ${configs.keys.toList()..sort()}',
-      );
-    });
-    for (final MapEntry(key: package, value: fields) in configs.entries) {
-      apk.check.expect(
-        '${mode.label}: $package.BuildConfig.LIBRARY_PACKAGE_NAME '
-        'is "$package"',
-        condition: fields['LIBRARY_PACKAGE_NAME'] == package,
-        detail: 'LIBRARY_PACKAGE_NAME is ${fields['LIBRARY_PACKAGE_NAME']}',
-      );
-    }
-  });
+void main(List<String> args) {
+  verifyEachMode(
+    args,
+    '\nAll plugin_example BuildConfig identity checks passed.',
+    (apk, mode, configs) {
+      pluginBuildConfigPackages.forEach((package, how) {
+        apk.check.expect(
+          '${mode.label}: $package.BuildConfig is in the APK ($how)',
+          condition: configs.containsKey(package),
+          detail: 'found only ${configs.keys.toList()..sort()}',
+        );
+      });
+      for (final MapEntry(key: package, value: fields) in configs.entries) {
+        apk.check.expect(
+          '${mode.label}: $package.BuildConfig.LIBRARY_PACKAGE_NAME '
+          'is "$package"',
+          condition: fields['LIBRARY_PACKAGE_NAME'] == package,
+          detail: 'LIBRARY_PACKAGE_NAME is ${fields['LIBRARY_PACKAGE_NAME']}',
+        );
+      }
+    },
+  );
 }

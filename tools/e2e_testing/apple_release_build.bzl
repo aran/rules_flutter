@@ -41,6 +41,7 @@ _transition = transition(
 
 def _impl(ctx):
     files = []
+    own = {}
     for target in ctx.attr.targets:
         if ctx.attr.entitlements:
             # rules_flutter's app forwards the bundle's provider.
@@ -48,15 +49,18 @@ def _impl(ctx):
             if not entitlements:
                 fail("%s: %s is signed with no entitlements" % (ctx.label, target.label))
             files.append(depset([entitlements]))
+            own[target.label.name] = depset([entitlements])
             continue
         files.append(target[DefaultInfo].files)
+        if AppleBundleInfo in target:
+            own[target.label.name] = depset([target[AppleBundleInfo].archive])
 
         # A framework import has no files of its own: its frameworks are here.
         if AppleFrameworkImportInfo in target:
             files.append(target[AppleFrameworkImportInfo].framework_imports)
         if ctx.attr.generate_dsym and OutputGroupInfo in target and hasattr(target[OutputGroupInfo], "dsyms"):
             files.append(target[OutputGroupInfo].dsyms)
-    return [DefaultInfo(
+    return [OutputGroupInfo(**own), DefaultInfo(
         files = depset(transitive = files),
         # A `bazel run` program among them (an export) runs from the test.
         runfiles = ctx.runfiles().merge_all([t[DefaultInfo].default_runfiles for t in ctx.attr.targets]),
@@ -70,7 +74,12 @@ frameworks of the framework imports among them.
 With `generate_dsym`, builds them with `--apple_generate_dsym` and forwards
 the dSYM bundles the targets' `dsyms` output group holds besides their own
 files. With `obfuscate`, builds them obfuscated. With `entitlements`, forwards
-the entitlements each is signed with instead of its files.""",
+the entitlements each is signed with instead of its files.
+
+An output group named for each bundle among `targets` holds just its archive
+(or, with `entitlements`, its entitlements), none of the dSYMs and frameworks.
+A `filegroup` with that `output_group` names the one file a test reads, for
+the test's `$(rlocationpath)`.""",
     attrs = {
         "compilation_mode": attr.string(
             mandatory = True,

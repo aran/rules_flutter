@@ -41,8 +41,8 @@ const _requiredDexClasses = <String, String>{
       'Lcom/google/common/util/concurrent/ListenableFuture;',
 };
 
-void main() {
-  final apk = Apk.fromRunfiles('app.apk', prefix: 'android_apk_test');
+void main(List<String> args) {
+  final apk = Apk.fromRunfiles(args.single, prefix: 'android_apk_test');
 
   // --- Structural checks ---
 

@@ -1,5 +1,6 @@
 /// Verifies an app's Android registrant registers the plugin of
-/// `kotlin_only_plugin`: `plugin_app`'s, or the one `REGISTRANT` names.
+/// `kotlin_only_plugin`: the `GeneratedPluginRegistrant.java` that the one
+/// argument, an `$(rlocationpath)`, names.
 ///
 /// Property: a `path` package with no Bazel build, named in
 /// `flutter_pub.from_lock(build_from_pubspec = ...)`, is built from its
@@ -14,13 +15,9 @@ import 'dart:io';
 
 import 'package:rules_flutter_e2e_testing/runfiles_paths.dart';
 
-void main() {
+void main(List<String> args) {
   final registrant = File(
-    requireRunfile(
-      '${Platform.environment['REGISTRANT'] ?? 'plugin_android_registrant'}'
-      '/io/flutter/plugins/GeneratedPluginRegistrant.java',
-      what: 'The generated Android registrant',
-    ),
+    requireRunfile(args.single, what: 'The generated Android registrant'),
   ).readAsStringSync();
 
   const registration = 'new com.example.kotlin_only_plugin.KotlinOnlyPlugin()';

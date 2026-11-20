@@ -30,6 +30,8 @@
 /// calls succeeded via the bundled native libraries. The test reads the file
 /// back through `simctl get_app_container` (a deterministic signal that
 /// doesn't depend on scraping iOS log output).
+///
+/// The test's one arg is the `.ipa`'s `$(rlocationpath)`.
 library;
 
 // This script's diagnostics are its product: it reports what it found in
@@ -49,14 +51,14 @@ const _marker =
 const _resultFile = 'tmp/ffi_result.txt';
 const _timeout = Duration(seconds: 60);
 
-void main() {
+void main(List<String> args) {
   if (Process.runSync('xcrun', ['--find', 'simctl']).exitCode != 0) {
     stderr.writeln('xcrun simctl not available');
     exit(1);
   }
 
   // The only `.app` in the .ipa's Payload/.
-  final bundle = IosBundle.fromRunfiles('ffi_ios.ipa', prefix: 'ffi_ios_sim');
+  final bundle = IosBundle.fromRunfiles(args.single, prefix: 'ffi_ios_sim');
   try {
     print('App: ${bundle.path}');
     _runOnSimulator(bundle.path);

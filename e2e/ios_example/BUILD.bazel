@@ -412,6 +412,7 @@ flutter_ios_simulator_build(
 
 dart_test(
     name = "verify_ios_swiftpm_plugins_test",
+    args = ["$(rlocationpath :swiftpm_plugins_simulator)"],
     data = [":swiftpm_plugins_simulator"],
     main = "test/verify_ios_swiftpm_plugins_test.dart",
     target_compatible_with = ["@platforms//os:macos"],
@@ -457,6 +458,7 @@ flutter_ios_simulator_build(
 # Network Privacy keys.
 dart_test(
     name = "verify_ios_info_plist_test",
+    args = ["$(rlocationpath :app_simulator)"],
     data = [":app_simulator"],
     main = "test/verify_ios_info_plist_test.dart",
     target_compatible_with = ["@platforms//os:macos"],
@@ -473,6 +475,7 @@ flutter_ios_simulator_build(
 # the runner links the library that declares it.
 dart_test(
     name = "verify_ios_app_intents_test",
+    args = ["$(rlocationpath :app_intents_simulator)"],
     data = [":app_intents_simulator"],
     main = "test/verify_ios_app_intents_test.dart",
     target_compatible_with = ["@platforms//os:macos"],
@@ -489,6 +492,7 @@ flutter_ios_simulator_build(
 # the app's App Group.
 dart_test(
     name = "verify_ios_extensions_test",
+    args = ["$(rlocationpath :app_extensions_simulator)"],
     data = [":app_extensions_simulator"],
     main = "test/verify_ios_extensions_test.dart",
     target_compatible_with = ["@platforms//os:macos"],
@@ -500,6 +504,7 @@ dart_test(
 # actually carry it.
 dart_test(
     name = "verify_ios_app_icon_test",
+    args = ["$(rlocationpath :app_simulator)"],
     data = [":app_simulator"],
     main = "test/verify_ios_app_icon_test.dart",
     target_compatible_with = ["@platforms//os:macos"],
@@ -779,6 +784,7 @@ split_debug_info_test(
 
 dart_test(
     name = "verify_ios_release_ffi_symbols_test",
+    args = ["$(rlocationpath :swiftpm_plugins_app_release)"],
     data = [":swiftpm_plugins_app_release"],
     main = "test/verify_ios_release_ffi_symbols_test.dart",
     target_compatible_with = ["@platforms//os:macos"],
@@ -900,17 +906,27 @@ flutter_ios_app(
 )
 
 flutter_ios_simulator_build(
-    name = "app_settings_simulator",
+    name = "permission_simulator",
     testonly = True,
-    targets = [
-        ":audio_session_app",
-        ":permission_app",
-    ],
+    targets = [":permission_app"],
+)
+
+flutter_ios_simulator_build(
+    name = "audio_session_simulator",
+    testonly = True,
+    targets = [":audio_session_app"],
 )
 
 dart_test(
     name = "verify_ios_app_settings_plugins_test",
-    data = [":app_settings_simulator"],
+    args = [
+        "$(rlocationpath :permission_simulator)",
+        "$(rlocationpath :audio_session_simulator)",
+    ],
+    data = [
+        ":audio_session_simulator",
+        ":permission_simulator",
+    ],
     main = "test/verify_ios_app_settings_plugins_test.dart",
     target_compatible_with = ["@platforms//os:macos"],
     deps = ["@rules_flutter//tools/e2e_testing"],
@@ -984,7 +1000,7 @@ apple_release_build(
 # plugin's linking them, each resource bundle in its module's framework.
 dart_test(
     name = "add_to_app_ios_swift_packages_test",
-    args = ["module_ios"] + _ADD_TO_APP_SWIFT_PACKAGE_MODULES,
+    args = ["$(rlocationpath :add_to_app_ios_release)"] + _ADD_TO_APP_SWIFT_PACKAGE_MODULES,
     data = [":add_to_app_ios_release"],
     main = "test/add_to_app_swift_packages_test.dart",
     target_compatible_with = ["@platforms//os:macos"],

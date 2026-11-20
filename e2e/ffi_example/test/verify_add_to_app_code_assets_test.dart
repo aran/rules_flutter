@@ -5,9 +5,9 @@
 /// framework, `@rpath/<name>.framework/<name>`, as `flutter build
 /// macos-framework` makes it.
 ///
-/// Arguments: the layout target, the kept and the dropped xcframework, then
-/// the linking and the linked one, each named without `.xcframework`. The
-/// layout is of macOS.
+/// Arguments: the layout's `$(rlocationpath)`, the kept and the dropped
+/// xcframework, then the linking and the linked one, each named without
+/// `.xcframework`. The layout is of macOS.
 library;
 
 import 'dart:io';

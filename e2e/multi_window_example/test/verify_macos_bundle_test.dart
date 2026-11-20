@@ -7,9 +7,9 @@ library;
 
 import 'package:rules_flutter_e2e_testing/macos_bundle.dart';
 
-void main() {
+void main(List<String> args) {
   final bundle = MacosBundle.fromRunfiles(
-    'app_macos.zip',
+    args.single,
     appName: 'Planner',
     prefix: 'multi_window_bundle_test',
   );

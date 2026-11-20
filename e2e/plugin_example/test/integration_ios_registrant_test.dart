@@ -12,12 +12,9 @@ import 'dart:io';
 
 import 'package:rules_flutter_e2e_testing/runfiles_paths.dart';
 
-void main() {
+void main(List<String> args) {
   final registrant = File(
-    requireRunfile(
-      'integration_ios_registrant_native_plugin_registrant.swift',
-      what: 'The generated iOS registrant',
-    ),
+    requireRunfile(args.single, what: 'The generated iOS registrant'),
   ).readAsStringSync();
 
   const registration =

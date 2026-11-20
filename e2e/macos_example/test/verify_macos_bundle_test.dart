@@ -9,10 +9,10 @@ import 'dart:io';
 
 import 'package:rules_flutter_e2e_testing/macos_bundle.dart';
 
-void main() {
+void main(List<String> args) {
   // flutter_macos_app sets bundle_name = app_name, so the .app is named
   // after the display name, not the Bazel target name.
-  final bundle = MacosBundle.fromRunfiles('app.zip', appName: 'Flutter App');
+  final bundle = MacosBundle.fromRunfiles(args.single, appName: 'Flutter App');
   try {
     final check = bundle.check;
     bundle.checkFlutterLayout();

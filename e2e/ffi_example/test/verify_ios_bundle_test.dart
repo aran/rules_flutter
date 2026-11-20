@@ -6,17 +6,16 @@
 /// library the app names, links `linked_base` through `dynamic_deps` in the
 /// same way, and `linked_base` ships beside it. The rewrite comes before
 /// signing, so the bundle's signature must still hold.
+///
+/// The test's one arg is the `.ipa`'s `$(rlocationpath)`.
 library;
 
 import 'package:rules_flutter_e2e_testing/ios_bundle.dart';
 import 'package:rules_flutter_e2e_testing/mach_o.dart';
 import 'package:rules_flutter_e2e_testing/signing.dart';
 
-void main() {
-  final bundle = IosBundle.fromRunfiles(
-    'ffi_ios.ipa',
-    prefix: 'ffi_ios_bundle',
-  );
+void main(List<String> args) {
+  final bundle = IosBundle.fromRunfiles(args.single, prefix: 'ffi_ios_bundle');
   final frameworks = '${bundle.path}/Frameworks';
   final top = MachO('$frameworks/chain_top.framework/chain_top');
   final base = MachO('$frameworks/chain_base.framework/chain_base');

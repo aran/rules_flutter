@@ -6,21 +6,23 @@
 /// proves the two halves meet: a `web/flutter_bootstrap.js` that a user wrote
 /// is what ships, carrying values only the build knew.
 ///
-/// Runs as a Bazel dart_test with the bundles as data dependencies.
+/// Runs as a Bazel dart_test with the bundles as data dependencies. Its `args`
+/// are their `$(rlocationpaths)`s: custom_boot, inline_boot.
 library;
 
 import 'package:rules_flutter_e2e_testing/bundle_check.dart';
 import 'package:rules_flutter_e2e_testing/web_bundle.dart';
 
-void main() {
+void main(List<String> rawArgs) {
+  final args = WebBundle.directories(rawArgs);
   final check = BundleCheck();
   final customBoot = WebBundle.fromRunfiles(
-    'custom_boot/custom_boot_web',
+    args[0],
     check,
     label: 'custom_boot',
   );
   final inlineBoot = WebBundle.fromRunfiles(
-    'custom_boot/inline_boot_web',
+    args[1],
     check,
     label: 'inline_boot',
   );

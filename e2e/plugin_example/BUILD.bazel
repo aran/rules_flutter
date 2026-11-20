@@ -524,6 +524,10 @@ flutter_android_build(
 # only in debug, which runs no hook.
 dart_test(
     name = "verify_android_pick_apk_test",
+    args = [
+        "$(rlocationpath :pick_android_arm64)",
+        "$(rlocationpath :pick_android_dbg)",
+    ],
     data = [
         ":pick_android_arm64",
         ":pick_android_dbg",
@@ -620,6 +624,7 @@ flutter_ios_simulator_build_test(
 # plugin would compile into the app and never run.
 dart_test(
     name = "integration_ios_registrant_test",
+    args = ["$(rlocationpath :integration_ios_registrant)"],
     data = [":integration_ios_registrant"],
     main = "test/integration_ios_registrant_test.dart",
     deps = ["@rules_flutter//tools/e2e_testing"],
@@ -691,6 +696,13 @@ build_test(
     dart_test(
         name = "verify_android_build_config_%s_test" % check,
         srcs = ["test/android_build_config.dart"],
+        # The APKs of debug, profile and release, in the order of
+        # `androidBuildModes` in test/android_build_config.dart.
+        args = [
+            "$(rlocationpath :plugin_android_dbg)",
+            "$(rlocationpath :plugin_android_profile)",
+            "$(rlocationpath :plugin_android_arm64)",
+        ],
         data = [
             ":plugin_android_arm64",
             ":plugin_android_dbg",
@@ -731,6 +743,10 @@ android_apk(
 # for.
 dart_test(
     name = "verify_android_plugin_scope_test",
+    args = [
+        "$(rlocationpath :package_info_only_opt)",
+        "$(rlocationpath :package_info_only_r8_opt)",
+    ],
     data = [
         ":package_info_only_opt",
         ":package_info_only_r8_opt",
@@ -754,6 +770,7 @@ android_apk(
 
 dart_test(
     name = "verify_android_federated_test",
+    args = ["$(rlocationpath :federated_opt)"],
     data = [
         ":federated_opt",
         "@bazel_tools//tools/zip:zipper",
@@ -775,6 +792,7 @@ flutter_android_registrant(
 
 dart_test(
     name = "verify_android_registrant_test",
+    args = ["$(rlocationpath :plugin_android_registrant)"],
     data = [":plugin_android_registrant"],
     main = "test/verify_android_registrant_test.dart",
     deps = ["@rules_flutter//tools/e2e_testing"],
@@ -800,8 +818,8 @@ flutter_android_registrant(
 
 dart_test(
     name = "verify_android_registrant_through_dart_package_test",
+    args = ["$(rlocationpath :kotlin_plugin_user_android_registrant)"],
     data = [":kotlin_plugin_user_android_registrant"],
-    env = {"REGISTRANT": "kotlin_plugin_user_android_registrant"},
     main = "test/verify_android_registrant_test.dart",
     deps = ["@rules_flutter//tools/e2e_testing"],
 )
@@ -864,6 +882,10 @@ android_apk(
 # plugin's pubspec.yaml.
 dart_test(
     name = "verify_firebase_build_config_test",
+    args = [
+        "$(rlocationpath :firebase_android_arm64)",
+        "$(rlocationpath :pubspec.lock)",
+    ],
     data = [
         ":firebase_android_arm64",
         ":pubspec.lock",
@@ -949,6 +971,13 @@ dart_test(
 # standard library is the one `kotlin-stdlib` resolves to, not a mix of two.
 dart_test(
     name = "verify_android_apk_test",
+    args = [
+        "$(rlocationpath :plugin_android_arm64)",
+        "$(rlocationpath :plugin_android_dbg)",
+        "$(rlocationpath :plugin_android_x86_64)",
+        "$(rlocationpath :plugin_android_fat)",
+        "$(rlocationpath :plugin_android_deploy.jar)",
+    ],
     data = [
         ":plugin_android_arm64",
         ":plugin_android_dbg",
@@ -978,6 +1007,7 @@ dart_test(
 # docs/TESTING.md § Plugin verification matrix.
 dart_test(
     name = "verify_android_app_test",
+    args = ["$(rlocationpath :plugin_android_fat)"],
     # The fat APK installs on whichever device is attached, the Pixel or an
     # x86_64 emulator.
     data = [
@@ -1014,6 +1044,7 @@ build_test(
 # Dock; run explicitly per docs/TESTING.md § Plugin verification matrix.
 dart_test(
     name = "verify_macos_app_test",
+    args = ["$(rlocationpath :plugin_macos)"],
     data = [":plugin_macos"],
     main = "test/verify_macos_app_test.dart",
     tags = [
@@ -1124,6 +1155,7 @@ one_application_configuration_test(
 
 dart_test(
     name = "verify_macos_app_settings_test",
+    args = ["$(rlocationpath :location_macos)"],
     data = [":location_macos"],
     main = "test/verify_macos_app_settings_test.dart",
     target_compatible_with = ["@platforms//os:macos"],
@@ -1151,21 +1183,32 @@ flutter_ios_app(
     tags = ["manual"],
 )
 
-flutter_ios_simulator_build(
-    name = "ios_simulator_apps",
-    testonly = True,
-    target_compatible_with = ["@platforms//os:macos"],
-    targets = [
-        ":no_microphone_ios",
-        ":plugin_ios",
-    ],
-)
+[
+    flutter_ios_simulator_build(
+        name = "%s_simulator" % app,
+        testonly = True,
+        target_compatible_with = ["@platforms//os:macos"],
+        targets = [":" + app],
+    )
+    for app in [
+        "no_microphone_ios",
+        "plugin_ios",
+    ]
+]
 
 # The iOS apps build, and audio_session carries the code its manifest selects
 # for each.
 dart_test(
     name = "verify_ios_app_test",
-    data = [":ios_simulator_apps"],
+    # The `.ipa` of `:plugin_ios`, then of `:no_microphone_ios`.
+    args = [
+        "$(rlocationpath :plugin_ios_simulator)",
+        "$(rlocationpath :no_microphone_ios_simulator)",
+    ],
+    data = [
+        ":no_microphone_ios_simulator",
+        ":plugin_ios_simulator",
+    ],
     main = "test/verify_ios_app_test.dart",
     target_compatible_with = ["@platforms//os:macos"],
     deps = ["@rules_flutter//tools/e2e_testing"],
@@ -1257,16 +1300,19 @@ flutter_macos_xcframeworks(
     ]
 ]
 
-apple_release_build(
-    name = "add_to_app_microphone_debug",
-    compilation_mode = "dbg",
-    sign = False,
-    tags = ["manual"],
-    targets = [
-        ":module_ios",
-        ":no_microphone_module_ios",
-    ],
-)
+[
+    apple_release_build(
+        name = "add_to_app_%s_ios_debug" % module,
+        compilation_mode = "dbg",
+        sign = False,
+        tags = ["manual"],
+        targets = [":%s_ios" % module],
+    )
+    for module in [
+        "module",
+        "no_microphone_module",
+    ]
+]
 
 # And each iOS module's audio_session framework carries the code its manifest
 # selects for it. (On macOS, audio_session 0.1.x has no code the variable
@@ -1274,10 +1320,13 @@ apple_release_build(
 dart_test(
     name = "add_to_app_microphone_test",
     args = [
-        "module_ios=true",
-        "no_microphone_module_ios=false",
+        "$(rlocationpath :add_to_app_module_ios_debug)=true",
+        "$(rlocationpath :add_to_app_no_microphone_module_ios_debug)=false",
     ],
-    data = [":add_to_app_microphone_debug"],
+    data = [
+        ":add_to_app_module_ios_debug",
+        ":add_to_app_no_microphone_module_ios_debug",
+    ],
     main = "test/add_to_app_microphone_test.dart",
     target_compatible_with = ["@platforms//os:macos"],
     deps = ["@rules_flutter//tools/e2e_testing"],
@@ -1322,7 +1371,7 @@ _ADD_TO_APP_MODES = {
             "--signed=" + ("true" if variant else "false"),
             "--plugins=audio_session,mixed_plugin,package_info_plus,shared_preferences_foundation,url_launcher_" + platform,
             "--code-assets=objective_c",
-            "module_%s%s" % (platform, variant),
+            "$(rlocationpath :add_to_app_%s_%s%s)" % (platform, mode, variant),
         ],
         data = [":add_to_app_%s_%s%s" % (platform, mode, variant)],
         main = "test/add_to_app_apple_test.dart",
@@ -1360,7 +1409,7 @@ _ADD_TO_APP_MODES = {
             "--line-tables=true",
             "--plugins=audio_session,mixed_plugin,package_info_plus,shared_preferences_foundation,url_launcher_" + platform,
             "--code-assets=objective_c",
-            "module_" + platform,
+            "$(rlocationpath :add_to_app_%s_release_symbols)" % platform,
         ],
         data = [":add_to_app_%s_release_symbols" % platform],
         main = "test/add_to_app_apple_test.dart",
@@ -1414,8 +1463,8 @@ flutter_macos_xcframeworks(
         args = [
             "--platform=" + platform,
             "--static=StaticGreeting",
-            "vendored_module_" + platform,
-            "vendored_plugin/vendored_greeting_files/VendoredGreeting.xcframework",
+            "$(rlocationpath :add_to_app_vendored_%s_release)" % platform,
+            "$(rlocationpaths //vendored_plugin:vendored_greeting_files)",
         ],
         data = [
             ":add_to_app_vendored_%s_release" % platform,
@@ -1440,8 +1489,8 @@ flutter_macos_xcframeworks(
         args = [
             "--platform=" + platform,
             "--configuration=" + mode.capitalize(),
-            "module_" + platform,
-            "add_to_app_host/" + platform,
+            "$(rlocationpath :add_to_app_%s_%s)" % (platform, mode),
+            "$(rlocationpath add_to_app_host/%s/HostApp.xcodeproj/project.pbxproj)" % platform,
         ],
         data = [":add_to_app_%s_%s" % (platform, mode)] + glob(["add_to_app_host/%s/**" % platform]),
         main = "test/add_to_app_host_test.dart",
@@ -1514,14 +1563,34 @@ flutter_android_aar(
     ]
 ]
 
+# The other modules' repositories as directories: a `flutter_android_aar` is
+# also a `bazel run` program, which is what `$(rlocationpath)` names for it.
+maven_repo_in_mode(
+    name = "annotated_module_repo",
+    repo = ":annotated_module_aar",
+    tags = ["android"],
+)
+
+maven_repo_in_mode(
+    name = "glass_module_repo",
+    repo = "//glass_app:glass_module_aar",
+    tags = ["android"],
+)
+
 # The repositories' paths, POMs and AARs, as `flutter build aar` writes them.
 dart_test(
     name = "verify_android_aar_test",
+    args = [
+        "$(rlocationpath :plugin_module_repo_release)",
+        "$(rlocationpath :plugin_module_repo_debug)",
+        "$(rlocationpath :annotated_module_repo)",
+        "$(rlocationpath :glass_module_repo)",
+    ],
     data = [
-        ":annotated_module_aar",
+        ":annotated_module_repo",
+        ":glass_module_repo",
         ":plugin_module_repo_debug",
         ":plugin_module_repo_release",
-        "//glass_app:glass_module_aar",
         "@bazel_tools//tools/zip:zipper",
     ],
     env = {"ZIPPER_RUNFILE": "$(rlocationpath @bazel_tools//tools/zip:zipper)"},
@@ -1551,12 +1620,19 @@ _FLUTTER_MAVEN_POMS = [
 # `@rules_flutter_maven`'s lock pins.
 dart_test(
     name = "verify_android_aar_resolves_test",
+    args = [
+        "$(rlocationpath :rules_flutter_maven_install.json)",
+        "$(rlocationpath :plugin_module_repo_release)",
+        "$(rlocationpath :plugin_module_repo_debug)",
+        "$(rlocationpath :annotated_module_repo)",
+        "$(rlocationpath :glass_module_repo)",
+    ],
     data = [
-        ":annotated_module_aar",
+        ":annotated_module_repo",
+        ":glass_module_repo",
         ":plugin_module_repo_debug",
         ":plugin_module_repo_release",
         ":rules_flutter_maven_install.json",
-        "//glass_app:glass_module_aar",
     ] + _FLUTTER_MAVEN_POMS,
     env = {"FLUTTER_MAVEN_POMS": " ".join(["$(rlocationpath %s)" % pom for pom in _FLUTTER_MAVEN_POMS])},
     main = "test/verify_android_aar_resolves_test.dart",

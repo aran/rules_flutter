@@ -31,16 +31,16 @@ class AdbApp {
     Map<String, String>? environment,
   }) : _environment = environment ?? Platform.environment;
 
-  /// The APK at [workspacePath] in the test's runfiles, driven through the
+  /// The APK at [rlocationPath] in the test's runfiles, driven through the
   /// Android SDK's `adb` that the test's [adbRunfileEnv] names.
   ///
   /// Exits 1 if either is missing.
   factory AdbApp.fromRunfiles(
-    String workspacePath, {
+    String rlocationPath, {
     required String packageName,
   }) => AdbApp(
     packageName: packageName,
-    apkPath: requireRunfile(workspacePath, what: 'APK'),
+    apkPath: requireRunfile(rlocationPath, what: 'APK'),
     adbPath: _adbFromRunfiles(),
   );
 

@@ -11,9 +11,9 @@ library;
 
 import 'package:rules_flutter_e2e_testing/ios_bundle.dart';
 
-void main() {
+void main(List<String> args) {
   final bundle = IosBundle.fromRunfiles(
-    'app.ipa',
+    args.single,
     appName: 'app',
     prefix: 'ios_app_icon_',
   );

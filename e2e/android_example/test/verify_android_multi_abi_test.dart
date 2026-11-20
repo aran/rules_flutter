@@ -8,6 +8,7 @@ library;
 import 'dart:convert';
 
 import 'package:rules_flutter_e2e_testing/apk.dart';
+import 'package:rules_flutter_e2e_testing/runfiles_paths.dart';
 
 /// The native-assets target of each ABI directory under `lib/`.
 const _targets = {
@@ -16,8 +17,13 @@ const _targets = {
   'x86_64': 'android_x64',
 };
 
-void main() {
-  final apk = Apk.fromRunfiles('app.apk', prefix: 'multi_abi_apk');
+/// [args] are the files of the `flutter_android_build` that builds `:app` for
+/// the two ABIs: the APK, its unsigned APK and its deploy jar.
+void main(List<String> args) {
+  final apk = Apk.fromRunfiles(
+    pickRlocationPath(args, '/app.apk'),
+    prefix: 'multi_abi_apk',
+  );
   final manifest = apk.file('assets/flutter_assets/NativeAssetsManifest.json');
   final sections =
       (json.decode(manifest.readAsStringSync()) as Map)['native-assets'] as Map;

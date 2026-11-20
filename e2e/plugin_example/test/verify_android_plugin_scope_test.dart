@@ -28,18 +28,20 @@ const _unused = <String, String>{
   'package:jni': 'Lcom/github/dart_lang/jni/JniPlugin;',
 };
 
-void main() {
+/// [args] are the `$(rlocationpath)`s of the APK without R8 and the one with
+/// it.
+void main(List<String> args) {
   // One log across the APKs, so one run names every problem in both. Without
   // R8 each library is dexed on its own, and only the libraries the app
   // depends on may be reachable to be dexed; with it the whole classpath is
   // shrunk together.
   final check = BundleCheck();
-  for (final (label, apkName, renames) in [
-    ('without R8', 'package_info_only_opt.apk', false),
-    ('with R8', 'package_info_only_r8_opt.apk', true),
+  for (final (label, apkPath, renames) in [
+    ('without R8', args[0], false),
+    ('with R8', args[1], true),
   ]) {
     final apk = Apk.fromRunfiles(
-      apkName,
+      apkPath,
       prefix: 'plugin_scope_test',
       check: check,
     );

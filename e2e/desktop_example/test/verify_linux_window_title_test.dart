@@ -1,5 +1,8 @@
 /// Verifies the built-in runner was compiled with the `window_title` its
 /// BUILD target names: the title is a string literal in the runner binary.
+///
+/// The test's one arg is the `$(rlocationpath)` of the bundle, which holds the
+/// runner binary under the bundle's own name.
 library;
 
 import 'dart:convert';
@@ -10,10 +13,10 @@ import 'package:rules_flutter_e2e_testing/runfiles_paths.dart';
 
 const _title = 'Desktop Example';
 
-void main() {
+void main(List<String> args) {
   final runner = File(
     requireRunfile(
-      'linux_bazel_runner_app/linux_bazel_runner_app',
+      '${args.single}/linux_bazel_runner_app',
       what: 'Runner binary',
     ),
   );

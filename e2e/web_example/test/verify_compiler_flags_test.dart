@@ -15,6 +15,9 @@
 /// Every assertion below is a difference between those two bundles, so it
 /// fails if the attrs stop being honoured — which asserting on one bundle
 /// alone would not.
+///
+/// The test's `args` are the bundles' `$(rlocationpaths)`: app_tuned,
+/// app_wasm, app_js, app_wasm_only, app_all_browsers, app_no_blink.
 library;
 
 import 'dart:io';
@@ -22,19 +25,12 @@ import 'dart:io';
 import 'package:rules_flutter_e2e_testing/bundle_check.dart';
 import 'package:rules_flutter_e2e_testing/web_bundle.dart';
 
-void main() {
+void main(List<String> rawArgs) {
+  final args = WebBundle.directories(rawArgs);
   final check = BundleCheck();
-  final tuned = WebBundle.fromRunfiles(
-    'app_tuned_web',
-    check,
-    label: 'app_tuned',
-  );
-  final defaults = WebBundle.fromRunfiles(
-    'app_wasm_web',
-    check,
-    label: 'app_wasm',
-  );
-  final js = WebBundle.fromRunfiles('app_js_web', check, label: 'app_js');
+  final tuned = WebBundle.fromRunfiles(args[0], check, label: 'app_tuned');
+  final defaults = WebBundle.fromRunfiles(args[1], check, label: 'app_wasm');
+  final js = WebBundle.fromRunfiles(args[2], check, label: 'app_js');
 
   final tunedJs = tuned.requireFile('main.dart.js');
   final defaultJs = defaults.requireFile('main.dart.js');
@@ -48,20 +44,16 @@ void main() {
   }
 
   final wasmOnly = WebBundle.fromRunfiles(
-    'app_wasm_only_web',
+    args[3],
     check,
     label: 'app_wasm_only',
   );
   final allBrowsers = WebBundle.fromRunfiles(
-    'app_all_browsers_web',
+    args[4],
     check,
     label: 'app_all_browsers',
   );
-  final noBlink = WebBundle.fromRunfiles(
-    'app_no_blink_web',
-    check,
-    label: 'app_no_blink',
-  );
+  final noBlink = WebBundle.fromRunfiles(args[5], check, label: 'app_no_blink');
 
   // `js_fallback = False` makes a bundle WebAssembly alone: no JavaScript
   // build, and no mention of one for the loader to go looking for.

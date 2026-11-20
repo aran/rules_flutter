@@ -1,10 +1,10 @@
 /// Verifies that an add-to-app module gives each module of the Swift packages
 /// its plugins depend on an xcframework of its own.
 ///
-/// Usage: `add_to_app_swift_packages_test TARGET MODULE...`, `TARGET` a
-/// `flutter_ios_xcframeworks` in the test's runfiles built in release, whose
-/// application uses firebase_core, and each `MODULE` a module of the Swift
-/// packages firebase_core depends on.
+/// Usage: `add_to_app_swift_packages_test TARGET MODULE...`, `TARGET` the
+/// `$(rlocationpath)` of a `flutter_ios_xcframeworks` in the test's runfiles
+/// built in release, whose application uses firebase_core, and each `MODULE` a
+/// module of the Swift packages firebase_core depends on.
 ///
 /// For each slice: every module is an xcframework, and a binary target of the
 /// layout's Swift package; firebase_core's framework links FirebaseCore's

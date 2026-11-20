@@ -58,7 +58,9 @@ const _requiredNativeLibs = <String, String>{
   "androidx.datastore's AAR library": 'libdatastore_shared_counter.so',
 };
 
-void main() {
+/// [args] are the `$(rlocationpath)`s of the arm64, `-c dbg`, x86_64 and fat
+/// APKs and of the app's deploy jar.
+void main(List<String> args) {
   // Verify the ambient-configuration APK (release under a default
   // `bazel test`) and a copy force-built under `-c dbg` by the debug_apk
   // transition. Checking both in one default `bazel test //...` run exercises
@@ -70,23 +72,18 @@ void main() {
   // library of each: the engine and libapp.so, package:jni's C library, and
   // the AAR's (androidx.datastore's, which ships a library per ABI).
   final cases = [
-    ('arm64-v8a', 'plugin_android_arm64.apk', null, ['arm64-v8a']),
-    ('-c dbg', 'plugin_android_dbg.apk', true, ['arm64-v8a']),
-    ('x86_64', 'plugin_android_x86_64.apk', null, ['x86_64']),
-    (
-      'fat',
-      'plugin_android_fat.apk',
-      null,
-      ['arm64-v8a', 'armeabi-v7a', 'x86_64'],
-    ),
+    ('arm64-v8a', args[0], null, ['arm64-v8a']),
+    ('-c dbg', args[1], true, ['arm64-v8a']),
+    ('x86_64', args[2], null, ['x86_64']),
+    ('fat', args[3], null, ['arm64-v8a', 'armeabi-v7a', 'x86_64']),
   ];
 
   // One log across the APKs, so one run names every problem in all of them.
   final check = BundleCheck();
-  for (final (label, apkName, mustBeDebug, abis) in cases) {
-    print('\n=== Verifying $label APK ($apkName) ===');
+  for (final (label, apkPath, mustBeDebug, abis) in cases) {
+    print('\n=== Verifying $label APK (${apkPath.split('/').last}) ===');
     final apk = Apk.fromRunfiles(
-      apkName,
+      apkPath,
       prefix: 'plugin_apk_test',
       check: check,
     );
@@ -101,9 +98,7 @@ void main() {
 
   // The app's classes before R8 renames them.
   final deployJarEntries = zipEntries(
-    File(
-      requireRunfile('plugin_android_deploy.jar', what: 'deploy jar'),
-    ).readAsBytesSync(),
+    File(requireRunfile(args[4], what: 'deploy jar')).readAsBytesSync(),
   );
   final deployJar = {for (final entry in deployJarEntries) entry.name};
   _verifyDatastoreVariant(check, deployJar);

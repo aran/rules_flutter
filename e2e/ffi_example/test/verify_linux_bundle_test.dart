@@ -4,6 +4,8 @@
 /// of `$ORIGIN` and none of the build tree's paths, as a library that
 /// Flutter's build hooks link does; and so does a `native_deps` library that
 /// links another.
+///
+/// The test's one arg is the bundle's `$(rlocationpath)`.
 library;
 
 import 'dart:io';
@@ -11,8 +13,8 @@ import 'dart:io';
 import 'package:rules_flutter_e2e_testing/desktop_bundle.dart';
 import 'package:rules_flutter_e2e_testing/elf.dart';
 
-void main() {
-  final bundle = LinuxBundle.fromRunfiles('ffi_linux')..checkStandardLayout();
+void main(List<String> args) {
+  final bundle = LinuxBundle.fromRunfiles(args.single)..checkStandardLayout();
   final check = bundle.check
     ..exists(
       'Native-asset lib libadd.so',
@@ -75,9 +77,8 @@ void main() {
       detail: '${top?.runpath}',
     );
   // The same of two `native_deps` libraries, which always ship.
-  final linkedTop = ElfImage.fromFile(
-    File(bundle.lib('liblinked_top.so')),
-  ).dynamicNames();
+  final linkedTop = ElfImage.fromFile(File(bundle.lib('liblinked_top.so')))
+      .dynamicNames();
   check
     ..exists(
       'native_deps lib liblinked_base.so',

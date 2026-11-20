@@ -7,9 +7,9 @@ import 'package:rules_flutter_e2e_testing/app_intents.dart';
 import 'package:rules_flutter_e2e_testing/mach_o.dart';
 import 'package:rules_flutter_e2e_testing/macos_bundle.dart';
 
-void main() {
+void main(List<String> args) {
   final bundle = MacosBundle.fromRunfiles(
-    'app_intents.zip',
+    args.single,
     appName: 'Intents App',
     prefix: 'macos_intents_test',
   );

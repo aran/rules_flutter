@@ -556,8 +556,9 @@ build_test(
 
 dart_test(
     name = "verify_android_apk_test",
+    args = ["$(rlocationpath :app.apk)"],
     data = [
-        ":app",
+        ":app.apk",
         "@bazel_tools//tools/zip:zipper",
     ],
     env = {"ZIPPER_RUNFILE": "$(rlocationpath @bazel_tools//tools/zip:zipper)"},
@@ -577,6 +578,7 @@ flutter_android_build(
 
 dart_test(
     name = "verify_android_multi_abi_test",
+    args = ["$(rlocationpaths :app_two_abis)"],
     data = [
         ":app_two_abis",
         "@bazel_tools//tools/zip:zipper",
@@ -588,8 +590,9 @@ dart_test(
 
 dart_test(
     name = "verify_android_second_app_test",
+    args = ["$(rlocationpath :second_app.apk)"],
     data = [
-        ":second_app",
+        ":second_app.apk",
         "@bazel_tools//tools/zip:zipper",
     ],
     env = {"ZIPPER_RUNFILE": "$(rlocationpath @bazel_tools//tools/zip:zipper)"},
@@ -607,6 +610,7 @@ version_build(
 
 dart_test(
     name = "verify_android_build_number_test",
+    args = ["$(rlocationpaths :second_app_build_number_123)"],
     data = [
         ":second_app_build_number_123",
         "@bazel_tools//tools/zip:zipper",
@@ -623,8 +627,9 @@ dart_test(
 # debug variant overlay.
 dart_test(
     name = "verify_android_permissions_test",
+    args = ["$(rlocationpath :app.apk)"],
     data = [
-        ":app",
+        ":app.apk",
         "@bazel_tools//tools/zip:zipper",
     ],
     env = {"ZIPPER_RUNFILE": "$(rlocationpath @bazel_tools//tools/zip:zipper)"},
@@ -667,8 +672,9 @@ dart_test(
 
 dart_test(
     name = "verify_android_app_test",
+    args = ["$(rlocationpath :app.apk)"],
     data = [
-        ":app",
+        ":app.apk",
         "@androidsdk//:adb",
     ],
     # The `adb` of the Android SDK Bazel resolved, so the test needs nothing

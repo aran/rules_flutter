@@ -77,6 +77,7 @@ flutter_web_integration_test(
 # a package's asset, and not at a bare path.
 dart_test(
     name = "bundle_test",
+    args = ["$(rlocationpaths :greeter)"],
     data = [":greeter"],
     main = "test/bundle_test.dart",
     deps = ["@rules_flutter//tools/e2e_testing"],

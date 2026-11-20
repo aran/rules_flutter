@@ -28,9 +28,9 @@ const _marker = 'native_assets_synthetic canary=';
 const _expected =
     '${_marker}0x42424242 blob=native-assets-synthetic-data-blob-v1';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   final bundle = MacosBundle.fromRunfiles(
-    'package_assets/own_assets/macos_app.zip',
+    args.single,
     appName: 'Native Assets Synthetic',
     prefix: 'synthetic_app_test',
   );

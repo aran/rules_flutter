@@ -35,19 +35,19 @@ enum Extractor {
 class ExtractedArchive {
   ExtractedArchive._(this.dir);
 
-  /// Extracts the archive at [workspacePath] in the test's runfiles
-  /// (`app.zip`, `ios/app.ipa`). [prefix] names the temporary directory.
+  /// Extracts the archive at [rlocationPath] in the test's runfiles
+  /// (`_main/pkg/app.zip`). [prefix] names the temporary directory.
   ///
   /// Extracts with [extractor]; `ditto` if [preserveSignature].
   ///
   /// Exits 1 if the archive is missing or extracting fails.
   factory ExtractedArchive.fromRunfiles(
-    String workspacePath, {
+    String rlocationPath, {
     String prefix = 'archive_test',
     bool preserveSignature = false,
     Extractor extractor = Extractor.unzip,
   }) => ExtractedArchive.fromPath(
-    requireRunfile(workspacePath, what: 'Archive'),
+    requireRunfile(rlocationPath, what: 'Archive'),
     prefix: prefix,
     preserveSignature: preserveSignature,
     extractor: extractor,

@@ -28,14 +28,14 @@ bool _names(String path) {
           strings.stdout.toString().contains(_identifier));
 }
 
-void main() {
+void main(List<String> args) {
   final plain = MacosBundle.fromRunfiles(
-    'app.zip',
+    args[0],
     appName: 'Flutter App',
     prefix: 'plain_bundle_test',
   );
   final obfuscated = MacosBundle.fromRunfiles(
-    'app_obfuscated.zip',
+    args[1],
     appName: 'Flutter App',
     prefix: 'obfuscated_bundle_test',
   );

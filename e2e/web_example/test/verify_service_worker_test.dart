@@ -7,18 +7,20 @@
 /// byte for byte, so one that caches `/` and `index.html` can pin a visitor to
 /// a single build permanently, with no way to reach them afterwards.
 ///
-/// Runs as a Bazel dart_test with the bundles as data dependencies.
+/// Runs as a Bazel dart_test with the bundles as data dependencies. Its `args`
+/// are their `$(rlocationpaths)`s: app_wasm, app_js, app_no_pwa.
 library;
 
 import 'package:rules_flutter_e2e_testing/bundle_check.dart';
 import 'package:rules_flutter_e2e_testing/web_bundle.dart';
 
-void main() {
+void main(List<String> rawArgs) {
+  final args = WebBundle.directories(rawArgs);
   final check = BundleCheck();
 
   /// Asserts the shape of a bundle that ships the worker (`pwa = True`).
-  void checkPwaBundle(String label, String workspacePath) {
-    final bundle = WebBundle.fromRunfiles(workspacePath, check, label: label);
+  void checkPwaBundle(String label, String rlocationPath) {
+    final bundle = WebBundle.fromRunfiles(rlocationPath, check, label: label);
     final failuresBefore = check.failures.length;
 
     final worker = bundle.read('flutter_service_worker.js');
@@ -76,8 +78,8 @@ void main() {
   }
 
   /// Asserts a `pwa = False` bundle ships and says nothing about workers.
-  void checkNoPwaBundle(String label, String workspacePath) {
-    final bundle = WebBundle.fromRunfiles(workspacePath, check, label: label);
+  void checkNoPwaBundle(String label, String rlocationPath) {
+    final bundle = WebBundle.fromRunfiles(rlocationPath, check, label: label);
     final failuresBefore = check.failures.length;
 
     if (bundle.file('flutter_service_worker.js').existsSync()) {
@@ -93,13 +95,13 @@ void main() {
   }
 
   // Tier 1 (flutter_web_app), user-provided web/index.html.
-  checkPwaBundle('app_wasm', 'app_wasm_web');
+  checkPwaBundle('app_wasm', args[0]);
 
   // Tier 2 (flutter_web_bundle) with a generated index.html — the other path
   // through index.html generation, and a dart2js-only bundle.
-  checkPwaBundle('app_js', 'app_js_web');
+  checkPwaBundle('app_js', args[1]);
 
-  checkNoPwaBundle('app_no_pwa', 'app_no_pwa_web');
+  checkNoPwaBundle('app_no_pwa', args[2]);
 
   check.finish('All service worker checks passed.');
 }

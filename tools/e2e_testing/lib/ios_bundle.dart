@@ -10,18 +10,21 @@ import 'bundle_check.dart';
 class IosBundle {
   IosBundle._(this._archive, this.path, this.check);
 
-  /// Unpacks the `.ipa` at [ipa] (a workspace path) and finds the app in its
+  /// Unpacks the `.ipa` at [rlocationPath] (an `$(rlocationpath)`) and finds the app in its
   /// `Payload/`: `<appName>.app`, or, without [appName], the only `.app`
   /// there. Call [dispose] when done.
   ///
   /// Exits 1 if the archive is missing, and throws a [StateError] if
   /// `Payload/` does not hold the app.
   factory IosBundle.fromRunfiles(
-    String ipa, {
+    String rlocationPath, {
     String? appName,
     String prefix = 'ios_bundle_test',
   }) {
-    final archive = ExtractedArchive.fromRunfiles(ipa, prefix: prefix);
+    final archive = ExtractedArchive.fromRunfiles(
+      rlocationPath,
+      prefix: prefix,
+    );
     try {
       return IosBundle._(
         archive,

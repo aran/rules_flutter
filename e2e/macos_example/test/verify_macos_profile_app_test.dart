@@ -36,11 +36,9 @@ final _serviceLine = RegExp(
   r'The Dart VM service is listening on (http://\S+)',
 );
 
-Future<void> main() async {
-  // Runfiles paths do not carry the configuration, so the transitioned zip is
-  // at the same place `app.zip` is in an untransitioned build.
+Future<void> main(List<String> args) async {
   final bundle = MacosBundle.fromRunfiles(
-    'app.zip',
+    args.single,
     appName: 'Flutter App',
     prefix: 'macos_profile_app_test',
   );

@@ -8,9 +8,9 @@ library;
 
 import 'package:rules_flutter_e2e_testing/macos_bundle.dart';
 
-void main() {
+void main(List<String> args) {
   final bundle = MacosBundle.fromRunfiles(
-    'app.zip',
+    args.single,
     appName: 'Flutter App',
     prefix: 'macos_build_number_test',
   );

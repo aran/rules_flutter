@@ -235,6 +235,7 @@ flutter_linux_app(
 
 dart_test(
     name = "verify_macos_bundle_test",
+    args = ["$(rlocationpath :plugin_class_macos)"],
     data = [":plugin_class_macos"],
     main = "test/verify_macos_bundle_test.dart",
     target_compatible_with = ["@platforms//os:macos"],
@@ -243,6 +244,7 @@ dart_test(
 
 dart_test(
     name = "verify_linux_bundle_test",
+    args = ["$(rlocationpath :plugin_class_linux)"],
     data = [":plugin_class_linux"],
     main = "test/verify_linux_bundle_test.dart",
     target_compatible_with = ["@platforms//os:linux"],

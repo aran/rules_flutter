@@ -107,15 +107,21 @@ final _checksum = {
   'md5': RegExp(r'^[0-9a-f]{32}$'),
 };
 
-void main() {
+/// [args] are the `$(rlocationpath)`s of `plugin_app`'s release repository, its
+/// debug one, `annotated_app`'s and `glass_app`'s.
+void main(List<String> args) {
+  final [releaseRepo, debugRepo, annotatedRepo, glassRepo] = args;
   final check = BundleCheck();
   final scratch = Directory.systemTemp.createTempSync('android_aar_test');
   try {
-    for (final mode in ['release', 'debug']) {
+    for (final (mode, repo) in [
+      ('release', releaseRepo),
+      ('debug', debugRepo),
+    ]) {
       _verifyRepo(
         check,
         scratch,
-        requireRunfile('plugin_module_repo_$mode', what: 'Repository'),
+        requireRunfile(repo, what: 'Repository'),
         mode: mode,
         abis: _abis.keys.toList(),
         plugins: _plugins.keys.toList(),
@@ -124,7 +130,7 @@ void main() {
     _verifyRepo(
       check,
       scratch,
-      requireRunfile('annotated_module_aar_repo', what: 'Repository'),
+      requireRunfile(annotatedRepo, what: 'Repository'),
       mode: 'release',
       abis: ['arm64-v8a'],
       plugins: ['annotated_plugin'],
@@ -135,7 +141,7 @@ void main() {
     _verifyRepo(
       check,
       scratch,
-      requireRunfile('glass_app/glass_module_aar_repo', what: 'Repository'),
+      requireRunfile(glassRepo, what: 'Repository'),
       mode: 'release',
       abis: ['arm64-v8a'],
       plugins: ['glass_plugin'],

@@ -87,7 +87,11 @@ int compareVersions(String a, String b) {
   return 0;
 }
 
-void main() {
+/// [args] are the `$(rlocationpath)`s of `@rules_flutter_maven`'s lock and of
+/// the repositories of `plugin_app` (release, then debug), `annotated_app` and
+/// `glass_app`.
+void main(List<String> args) {
+  final [lockPath, releaseRepo, debugRepo, annotatedRepo, glassRepo] = args;
   final check = BundleCheck();
   final runfiles = Runfiles.create();
 
@@ -107,9 +111,7 @@ void main() {
 
   // What `@rules_flutter_maven` pins: group:artifact to version.
   final lock = jsonDecode(
-    File(
-      requireRunfile('rules_flutter_maven_install.json', what: 'Lock'),
-    ).readAsStringSync(),
+    File(requireRunfile(lockPath, what: 'Lock')).readAsStringSync(),
   ) as Map<String, Object?>;
   final pinned = <String, String>{
     for (final MapEntry(:key, :value)
@@ -119,20 +121,20 @@ void main() {
   };
 
   const module = 'com.example.plugin_example.module';
-  for (final (name, root) in [
-    ('plugin_module_repo_release', '$module:flutter_release:1.0'),
-    ('plugin_module_repo_debug', '$module:flutter_debug:1.0'),
-    ('annotated_module_aar_repo', '$module:flutter_release:1.0'),
+  for (final (repoPath, root) in [
+    (releaseRepo, '$module:flutter_release:1.0'),
+    (debugRepo, '$module:flutter_debug:1.0'),
+    (annotatedRepo, '$module:flutter_release:1.0'),
     // A workspace plugin's module, in its own package.
-    (
-      'glass_app/glass_module_aar_repo',
-      'com.example.glass_app.module:flutter_release:1.0',
-    ),
+    (glassRepo, 'com.example.glass_app.module:flutter_release:1.0'),
   ]) {
+    // The repository's path below its repository's name, as `//pkg:name`
+    // would put it in the runfiles of the main repository.
+    final name = repoPath.split('/').skip(1).join('/');
     _resolve(
       check,
       name,
-      requireRunfile(name, what: 'Repository'),
+      requireRunfile(repoPath, what: 'Repository'),
       root,
       engine,
       pinned,

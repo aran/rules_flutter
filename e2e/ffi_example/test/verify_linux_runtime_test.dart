@@ -29,6 +29,9 @@
 /// Pass criteria: the app writes
 /// `ffi_example_result add(3,4)=7 mul(3,4)=12 sqlite=HELLO shared=2
 /// negate(5)=-5 kept(20)=21 chain(1)=202` to `$TMPDIR/ffi_result.txt`.
+///
+/// The test's one arg is the bundle's `$(rlocationpath)`; the runner binary is
+/// in it under the bundle's name.
 library;
 
 import 'dart:io';
@@ -43,8 +46,11 @@ const _marker =
 // well before that, but boot the whole engine generously.
 const _timeout = Duration(seconds: 60);
 
-Future<void> main() async {
-  final binary = requireRunfile('ffi_linux/ffi_linux', what: 'Runner binary');
+Future<void> main(List<String> args) async {
+  final binary = requireRunfile(
+    '${args.single}/ffi_linux',
+    what: 'Runner binary',
+  );
 
   final markerDir = Directory.systemTemp.createTempSync('ffi_linux_runtime');
   try {

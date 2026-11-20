@@ -3,8 +3,8 @@
 ///
 /// Usage: `add_to_app_apple_test --platform=P --mode=M --plugins=A,B
 /// --code-assets=C TARGET`, `P` `ios` or `macos`, `M` `debug`, `profile` or
-/// `release`, `TARGET` the name of a `flutter_ios_xcframeworks` or
-/// `flutter_macos_xcframeworks` in the test's runfiles. The test runs its
+/// `release`, `TARGET` the `$(rlocationpath)` of a `flutter_ios_xcframeworks`
+/// or `flutter_macos_xcframeworks` in the test's runfiles. The test runs its
 /// `bazel run` program, which writes `<Mode>/` of the mode only, its
 /// xcframeworks, and above it the registrant's sources (and on iOS in debug
 /// the LLDB files), as `flutter build ios-framework` lays them out, and
