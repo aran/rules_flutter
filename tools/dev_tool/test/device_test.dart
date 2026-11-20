@@ -105,6 +105,16 @@ ProcessResult adbOk(List<String> args) => args.contains('pidof')
     ? ProcessResult(0, 0, '1234\n', '')
     : ProcessResult(0, 0, '', '');
 
+/// What an [IOSDevice] starts, for a test that ends the launch at the install:
+/// a refused `devicectl device install app`, the first helper a launch starts.
+Future<Process> installFails(
+  String executable,
+  List<String> arguments,
+  Map<String, String> environment,
+) => answeringAs(
+  (_, _) async => ProcessResult(0, 1, '', 'INSTALL_FAILED'),
+)(executable, arguments);
+
 void main() {
   group('vmServiceUriPattern', () {
     test('matches "Dart VM service is listening on http://..."', () {
@@ -4757,6 +4767,7 @@ Filesystem       1K-blocks    Used Available Use% Mounted on
       AppLogListener? onLog,
       bool advertise = true,
       bool announceOnConsole = false,
+      FakeProcess? installProcess,
     }) async {
       final devicectl = devicectlProcess ?? FakeProcess();
       final lldb = lldbProcess ?? FakeProcess();
@@ -4794,44 +4805,54 @@ Filesystem       1K-blocks    Used Available Use% Mounted on
         ).call,
       );
 
+      Future<ProcessResult> run(String exe, List<dynamic> args) async {
+        runs.add([exe, ...args.cast<String>()]);
+        onRun?.call(exe, args.cast<String>());
+        final out = args.contains('--json-output')
+            ? args[args.indexOf('--json-output') + 1] as String
+            : null;
+        // What the app's Info.plist declares under NSBonjourServices; a key
+        // that is not there is plutil's exit 1.
+        if (exe == 'plutil') {
+          return bonjourServices == null
+              ? ProcessResult(0, 1, '', 'No value at that key path.')
+              : ProcessResult(0, 0, json.encode(bonjourServices), '');
+        }
+        // `list devices`, `install app` and `info processes` all write their
+        // answer to the file named by --json-output.
+        if (args.contains('devices') && out != null) {
+          File(out).writeAsStringSync(devicesJson(transportType));
+        } else if (args.contains('install') && out != null) {
+          if (installJson != null) File(out).writeAsStringSync(installJson);
+        } else if (args.contains('processes') && out != null) {
+          File(out).writeAsStringSync(
+            json.encode({
+              'result': {
+                'runningProcesses':
+                    runningProcesses ?? [runningProcess(pid: 4242)],
+              },
+            }),
+          );
+        }
+        return ProcessResult(0, 0, '', '');
+      }
+
       final device = IOSDevice(
         udid: 'TEST-UDID',
         bundleId: 'com.example.test',
         mdns: mdns,
         forwardProbe: forwardProbe,
         locateIproxy: () => (executable: 'iproxy', environment: const {}),
-        runProcess: (exe, args) async {
-          runs.add([exe, ...args.cast<String>()]);
-          onRun?.call(exe, args.cast<String>());
-          final out = args.contains('--json-output')
-              ? args[args.indexOf('--json-output') + 1]
-              : null;
-          // What the app's Info.plist declares under NSBonjourServices; a key
-          // that is not there is plutil's exit 1.
-          if (exe == 'plutil') {
-            return bonjourServices == null
-                ? ProcessResult(0, 1, '', 'No value at that key path.')
-                : ProcessResult(0, 0, json.encode(bonjourServices), '');
-          }
-          // `list devices`, `install app` and `info processes` all write their
-          // answer to the file named by --json-output.
-          if (args.contains('devices') && out != null) {
-            File(out).writeAsStringSync(devicesJson(transportType));
-          } else if (args.contains('install') && out != null) {
-            if (installJson != null) File(out).writeAsStringSync(installJson);
-          } else if (args.contains('processes') && out != null) {
-            File(out).writeAsStringSync(
-              json.encode({
-                'result': {
-                  'runningProcesses':
-                      runningProcesses ?? [runningProcess(pid: 4242)],
-                },
-              }),
-            );
-          }
-          return ProcessResult(0, 0, '', '');
-        },
+        runProcess: run,
         startProcess: (exe, args, env) async {
+          // The install is started so that it can be stopped at its bound;
+          // it answers as the commands run to completion do, unless the test
+          // holds it with [installProcess].
+          if (args.contains('install')) {
+            if (installProcess == null) return answeringAs(run)(exe, args);
+            unawaited(run(exe, args));
+            return installProcess;
+          }
           starts.add([exe, ...args.cast<String>()]);
           environments.add(env);
           // A distinct fake per helper: a launch owns three of them at once,
@@ -4943,6 +4964,48 @@ Filesystem       1K-blocks    Used Available Use% Mounted on
         expect(mtimeAtInstall!.isAfter(before), isTrue);
       },
     );
+
+    // devicectl prints nothing while an install waits on the phone (a locked
+    // screen, say). A downstream report had one sit silent for ten minutes, so
+    // the launch has to say it is slow, then stop it and say what to check.
+    test('says a slow install is slow, then stops it at its bound', () async {
+      final install = FakeProcess();
+      final said = <String>[];
+      await expectLater(
+        launchFaked(
+          installProcess: install,
+          onLog: (line) => said.add(line.text),
+          onDevice: (device) => device
+            ..installSlowAfter = const Duration(milliseconds: 10)
+            ..wiredInstallBound = const Duration(milliseconds: 200),
+        ),
+        throwsA(
+          isA<StateError>()
+              .having((e) => e.message, 'message', contains('MyApp.app'))
+              .having(
+                (e) => e.message,
+                'message',
+                contains('did not finish within'),
+              )
+              .having((e) => e.message, 'message', contains('unlock it'))
+              .having(
+                (e) => e.message,
+                'message',
+                contains('Trust This Computer?'),
+              ),
+        ),
+      );
+      expect(
+        said,
+        contains(
+          allOf(
+            startsWith('Still installing MyApp.app on iOS (TEST-UDID)'),
+            contains('unlock it'),
+          ),
+        ),
+      );
+      expect(install.signals, [ProcessSignal.sigkill]);
+    });
 
     // The installationURL is what names the launched process, so a launch
     // that loses it has no way to recognise the app's pid and must fail at
@@ -6102,13 +6165,12 @@ Filesystem       1K-blocks    Used Available Use% Mounted on
               'result': {'devices': devices},
             }),
           );
-          return ProcessResult(0, 0, '', '');
         }
-        // Selection is what these tests are about, so stop the launch at
-        // the next step rather than driving the whole device dance.
-        return ProcessResult(0, 1, '', 'INSTALL_FAILED');
+        return ProcessResult(0, 0, '', '');
       },
-      startProcess: (exe, args, env) async => FakeProcess(),
+      // Selection is what these tests are about, so stop the launch at the
+      // next step rather than driving the whole device dance.
+      startProcess: installFails,
     );
 
     test(
@@ -6230,9 +6292,6 @@ Filesystem       1K-blocks    Used Available Use% Mounted on
         udid: 'TEST-UDID',
         bundleId: 'com.example.test',
         runProcess: (exe, args) async {
-          if ((args as List).contains('install')) {
-            return ProcessResult(0, 1, '', 'INSTALL_FAILED');
-          }
           if (args.contains('devices') && args.contains('--json-output')) {
             File(args[args.indexOf('--json-output') + 1]).writeAsStringSync(
               json.encode({
@@ -6250,10 +6309,19 @@ Filesystem       1K-blocks    Used Available Use% Mounted on
           }
           return ProcessResult(0, 0, '', '');
         },
-        startProcess: (exe, args, env) async => FakeProcess(),
+        startProcess: installFails,
       );
 
-      expect(() => device.launch('/path/to/MyApp.app'), throwsStateError);
+      await expectLater(
+        device.launch('/path/to/MyApp.app'),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            contains('INSTALL_FAILED'),
+          ),
+        ),
+      );
     });
 
     test('stop kills iproxy and devicectl', () async {
@@ -6299,7 +6367,7 @@ Filesystem       1K-blocks    Used Available Use% Mounted on
           }
           return ProcessResult(0, 1, '', 'INSTALL_FAILED');
         },
-        startProcess: (exe, args, env) async => FakeProcess(),
+        startProcess: installFails,
       );
       // Resolution happens on the way to the faked install failure.
       await expectLater(device.launch('/path/to/MyApp.app'), throwsStateError);
@@ -6355,7 +6423,7 @@ Filesystem       1K-blocks    Used Available Use% Mounted on
             }
             return ProcessResult(0, 1, '', 'INSTALL_FAILED');
           },
-          startProcess: (exe, args, env) async => FakeProcess(),
+          startProcess: installFails,
         );
 
         expect(device.udid, 'CORE-1', reason: 'nothing resolved yet');

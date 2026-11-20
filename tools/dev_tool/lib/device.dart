@@ -3599,6 +3599,10 @@ class IOSDevice extends Device {
   /// devicectl --console process for stdout capture (killed on stop).
   Process? _consoleLauncherProcess;
 
+  /// The `devicectl device install app` in flight, stopped if the launch is
+  /// abandoned while it runs.
+  Process? _installProcess;
+
   /// lldb process for debugger attachment (killed on stop).
   Process? _lldbProcess;
 
@@ -3624,6 +3628,20 @@ class IOSDevice extends Device {
   /// Settable so a test can drive the expiry.
   Duration wiredVmServiceBudget = const Duration(minutes: 5);
   Duration wirelessVmServiceBudget = const Duration(minutes: 15);
+
+  /// How long `devicectl device install app` may run, over a cable and over
+  /// the network, before the launch stops it and says what may hold it up.
+  ///
+  /// An install takes seconds: a 132 MB debug app copied in full over a cable
+  /// took 4 s. One that has not finished in a minute is waiting on the phone,
+  /// not copying, and devicectl says nothing while it waits. The network gets
+  /// longer for a slower link. Settable so a test can drive the expiry.
+  Duration wiredInstallBound = const Duration(seconds: 60);
+  Duration wirelessInstallBound = const Duration(minutes: 2);
+
+  /// When an install still running is said to be slow, with what to check on
+  /// the phone. Settable so a test does not wait it out.
+  Duration installSlowAfter = const Duration(seconds: 10);
 
   IOSDevice({
     String? udid,
@@ -3901,28 +3919,17 @@ class IOSDevice extends Device {
       _scratch.hold(extracted.dir);
     }
 
+    // Created before the install, so that a slow install says so where the
+    // rest of the launch's progress goes.
+    final logs = _newAppLogs(onLog);
+
     // Install with JSON output to capture installationURL — the only handle on
     // the process this launch goes on to attach a debugger to.
     final installationUrl = await withTempDir('flutter_install_', (
       installJsonDir,
     ) async {
       final installJsonPath = p.join(installJsonDir.path, 'install.json');
-
-      final installResult = await _runProcess('xcrun', [
-        'devicectl',
-        'device',
-        'install',
-        'app',
-        '--device',
-        info.udid,
-        '--json-output',
-        installJsonPath,
-        installPath,
-      ]);
-      if (installResult.exitCode != 0) {
-        throw StateError('devicectl install failed: ${installResult.stderr}');
-      }
-
+      await _install(info, installPath, installJsonPath, logs);
       return _readInstallationUrl(installJsonPath, installPath);
     });
 
@@ -3945,8 +3952,6 @@ class IOSDevice extends Device {
     //      logs or its mDNS advertisement, whichever comes first; wirelessly
     //      by the advertisement
     final debug = buildMode == BuildMode.debug;
-
-    final logs = _newAppLogs(onLog);
 
     // Step 1: Launch with --console to capture the app's output.
     //
@@ -4641,6 +4646,73 @@ if not error.Success():
     }
   }
 
+  /// Install [installPath] on the device, writing devicectl's JSON answer to
+  /// [jsonPath].
+  ///
+  /// devicectl prints nothing while an install waits on the phone, so the wait
+  /// is bounded like the launch's other steps on the device: [logs] is told
+  /// after [installSlowAfter] what to check, and at the transport's bound the
+  /// install is stopped and the launch fails naming the likely causes.
+  Future<void> _install(
+    IOSDeviceInfo info,
+    String installPath,
+    String jsonPath,
+    AppLogStream logs,
+  ) async {
+    final bound = info.transport == IOSDeviceTransport.wireless
+        ? wirelessInstallBound
+        : wiredInstallBound;
+    final app = p.basename(installPath);
+    final slow = Timer(installSlowAfter, () {
+      logs.add(
+        'Still installing $app on $name after ${installSlowAfter.inSeconds}s; '
+        'an install takes seconds. $_installWaitsOnPhone',
+      );
+    });
+    final ProcessResult result;
+    try {
+      result = await runProcessBounded(
+        (exe, args, environment) async => _installProcess = await _startHelper(
+          exe,
+          args,
+          environment: environment,
+        ),
+        'xcrun',
+        [
+          'devicectl',
+          'device',
+          'install',
+          'app',
+          '--device',
+          info.udid,
+          '--json-output',
+          jsonPath,
+          installPath,
+        ],
+        environment: const {},
+        bound: bound,
+        what: 'devicectl device install app',
+      );
+    } on HelperTimedOut catch (e) {
+      throw StateError(
+        'Installing $app on $name did not finish within ${bound.inSeconds}s, '
+        'so it was stopped. $_installWaitsOnPhone Then run again.\n'
+        '${e.message}',
+      );
+    } finally {
+      slow.cancel();
+      _installProcess = null;
+    }
+    if (result.exitCode != 0) {
+      throw StateError('devicectl install failed: ${result.stderr}');
+    }
+  }
+
+  /// What holds an install up at the phone's end.
+  static const _installWaitsOnPhone =
+      'One that does not finish is usually waiting on the phone: unlock it, '
+      'and answer a "Trust This Computer?" prompt if one is showing.';
+
   /// The `installationURL` `devicectl install` reported, from its JSON output.
   ///
   /// Fatal when it is not there, because it is the *only* thing that can name
@@ -4782,6 +4854,11 @@ if not error.Success():
   /// readily as its target, and would in any case take out a concurrent
   /// session's forward.
   Future<void> _reapLaunchHelpers() async {
+    final install = _installProcess;
+    if (install != null) {
+      await _stopProcess('devicectl install', install, teardownBound);
+      _installProcess = null;
+    }
     final iproxy = _iproxyProcess;
     if (iproxy != null) {
       await _stopProcess('iproxy', iproxy, teardownBound);
