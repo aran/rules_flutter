@@ -406,84 +406,118 @@ void main() {
     /// macOS cannot catch this. Its wrapper transitions too, but only over
     /// Apple bundling flags, so both trees hold identical bytes and watching
     /// the wrong one is invisible. iOS is where the contents actually differ.
-    test(
-      'an edited asset reaches a running iOS simulator app',
-      () async {
-        final ws = await editableWorkspace(_iosExample);
-        final asset = ws.file('assets/message.txt');
-        final original = asset.readAsStringSync();
-        expect(
-          original.trim(),
-          'asset v1',
-          reason: 'fixture marker present in ios_example assets',
-        );
+    ///
+    /// Run for `:app_sibling_reach` too: a launch target whose graph reaches a
+    /// second application of its package, so the build lists two
+    /// `_dev_config.json` in the one configuration, and the reload is of the
+    /// application that runs.
+    for (final target in [':app', ':app_sibling_reach'])
+      test(
+        'an edited asset reaches a running iOS simulator app ($target)',
+        () async {
+          final ws = await editableWorkspace(_iosExample);
+          final asset = ws.file('assets/message.txt');
+          final original = asset.readAsStringSync();
+          expect(
+            original.trim(),
+            'asset v1',
+            reason: 'fixture marker present in ios_example assets',
+          );
 
-        final dt = await startDevTool(
-          workspace: ws.root,
-          target: ':app',
-          device: 'ios-simulator',
-        );
-        final start = await dt.waitForEvent(
-          'app.start',
-          timeout: const Duration(seconds: 300),
-        );
-        final appId = start['params']?['appId'] as String? ?? dt.appId!;
-        await dt.waitForHttpControl(timeout: const Duration(seconds: 60));
+          final dt = await startDevTool(
+            workspace: ws.root,
+            target: target,
+            device: 'ios-simulator',
+          );
+          final start = await dt.waitForEvent(
+            'app.start',
+            timeout: const Duration(seconds: 300),
+          );
+          final appId = start['params']?['appId'] as String? ?? dt.appId!;
+          await dt.waitForHttpControl(timeout: const Duration(seconds: 60));
 
-        final ready = await dt.httpCommand('app.waitFor', {
-          'appId': appId,
-          'key': 'e2e_asset_label',
-          'timeoutMs': '30000',
-        });
-        expect(
-          ready['error'],
-          isNull,
-          reason: 'e2e_asset_label: ${ready['error']}',
-        );
+          final ready = await dt.httpCommand('app.waitFor', {
+            'appId': appId,
+            'key': 'e2e_asset_label',
+            'timeoutMs': '30000',
+          });
+          expect(
+            ready['error'],
+            isNull,
+            reason: 'e2e_asset_label: ${ready['error']}',
+          );
 
-        var label = await dt.httpCommand('app.getText', {
-          'appId': appId,
-          'key': 'e2e_asset_label',
-        });
-        expect(
-          label['result']?['text'],
-          'asset v1',
-          reason: 'the installed bundle must carry the asset',
-        );
+          var label = await dt.httpCommand('app.getText', {
+            'appId': appId,
+            'key': 'e2e_asset_label',
+          });
+          expect(
+            label['result']?['text'],
+            'asset v1',
+            reason: 'the installed bundle must carry the asset',
+          );
 
-        asset.writeAsStringSync('asset v2\n');
-        final reload = await dt.sendCommand(
-          1,
-          'app.hotReload',
-          params: {'appId': appId},
-        );
-        expect(
-          reload['error'],
-          isNull,
-          reason: 'app.hotReload: ${reload['error']}',
-        );
-        // Under a tree mismatch the rebuild still succeeds and the reload still
-        // returns cleanly — it just reports nothing changed, because the
-        // directory it diffed is not the one the rebuild wrote.
-        expect(
-          reload['result']?['assetsChanged'],
-          1,
-          reason: 'the reload must report it delivered the edited asset',
-        );
+          asset.writeAsStringSync('asset v2\n');
+          final reload = await dt.sendCommand(
+            1,
+            'app.hotReload',
+            params: {'appId': appId},
+          );
+          expect(
+            reload['error'],
+            isNull,
+            reason: 'app.hotReload: ${reload['error']}',
+          );
+          // Under a tree mismatch the rebuild still succeeds and the reload still
+          // returns cleanly — it just reports nothing changed, because the
+          // directory it diffed is not the one the rebuild wrote.
+          expect(
+            reload['result']?['assetsChanged'],
+            1,
+            reason: 'the reload must report it delivered the edited asset',
+          );
 
-        label = await dt.httpCommand('app.getText', {
-          'appId': appId,
-          'key': 'e2e_asset_label',
-        });
-        expect(
-          label['result']?['text'],
-          'asset v2',
-          reason: 'the simulator app must be showing the edited asset',
-        );
-      },
-      timeout: const Timeout(Duration(minutes: 8)),
-      skip: !Platform.isMacOS ? 'macOS only (needs Xcode Simulator)' : null,
-      tags: 'ios_sim',
-    );
+          label = await dt.httpCommand('app.getText', {
+            'appId': appId,
+            'key': 'e2e_asset_label',
+          });
+          expect(
+            label['result']?['text'],
+            'asset v2',
+            reason: 'the simulator app must be showing the edited asset',
+          );
+
+          // A hot restart picks its dev config the same way, and the app
+          // keeps what the reload delivered.
+          final restart = await dt.sendCommand(
+            2,
+            'app.restart',
+            params: {'appId': appId, 'fullRestart': true},
+          );
+          expect(
+            restart['error'],
+            isNull,
+            reason: 'app.restart: ${restart['error']}',
+          );
+          final ready2 = await dt.httpCommand('app.waitFor', {
+            'appId': appId,
+            'key': 'e2e_asset_label',
+            'timeoutMs': '30000',
+          });
+          expect(ready2['error'], isNull, reason: '${ready2['error']}');
+          label = await dt.httpCommand('app.getText', {
+            'appId': appId,
+            'key': 'e2e_asset_label',
+          });
+          expect(
+            label['result']?['text'],
+            'asset v2',
+            reason: 'the restarted app must still show the edited asset',
+          );
+        },
+        timeout: const Timeout(Duration(minutes: 8)),
+        skip: !Platform.isMacOS ? 'macOS only (needs Xcode Simulator)' : null,
+        tags: 'ios_sim',
+      );
   });
 }

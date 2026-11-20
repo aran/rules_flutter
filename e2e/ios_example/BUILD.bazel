@@ -1006,3 +1006,24 @@ dart_test(
     target_compatible_with = ["@platforms//os:macos"],
     deps = ["@rules_flutter//tools/e2e_testing"],
 )
+
+# An app whose launch graph reaches a second application of its package, as an
+# app does that carries another Flutter application's output (a bundled data
+# dependency, say). `flutter_dev_files_aspect` follows every attribute, so the
+# build of this launch target lists both applications' `_dev_config.json` in one
+# configuration, and the dev tool must pick the running application's.
+# `flutter_bazel run -t //:app_sibling_reach` is the check that hot reload works.
+swift_library(
+    name = "sibling_reach",
+    srcs = ["sibling_reach/Reach.swift"],
+    data = [":app_flutter_second"],
+    module_name = "SiblingReach",
+    tags = ["manual"],
+)
+
+flutter_ios_app(
+    name = "app_sibling_reach",
+    application = ":app_flutter",
+    bundle_id = "com.rulesflutter.ios.example.siblingreach",
+    runner_deps = [":sibling_reach"],
+)

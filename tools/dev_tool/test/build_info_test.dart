@@ -46,7 +46,7 @@ void main() {
           'bazel-out/darwin_arm64-dbg-ST-ec0/bin/app_flutter_flutter_assets',
           'bazel-out/darwin_arm64-dbg-android-ST-a6b/bin/app_flutter_flutter_assets',
         ],
-        queriedLabel: '//:app_flutter',
+        queriedLabels: ['//:app_flutter'],
         target: '//:app',
         appliedArgs: const [],
       );
@@ -66,7 +66,7 @@ void main() {
           'bazel-out/ios_sim_arm64-dbg-ST-abc/bin/app_flutter_flutter_assets',
           'bazel-out/ios_sim_arm64-dbg-ST-abc/bin/app_flutter.native_assets.json',
         ],
-        queriedLabel: '//:app_flutter',
+        queriedLabels: ['//:app_flutter'],
         target: '//:app',
         appliedArgs: const [],
       );
@@ -89,7 +89,7 @@ void main() {
             candidates: const [
               'bazel-out/darwin_arm64-dbg/bin/app_flutter_flutter_assets',
             ],
-            queriedLabel: '//:app_flutter',
+            queriedLabels: ['//:app_flutter'],
             target: '//:app',
             appliedArgs: const ['--ios_multi_cpus=sim_arm64'],
           ),
@@ -108,6 +108,29 @@ void main() {
       },
     );
 
+    test('accepts the app among several applications the target reaches', () {
+      // A launch target that reaches a sibling application: cquery lists
+      // both, in no order that says which one launches.
+      for (final labels in [
+        ['//:app_flutter_second', '//:app_flutter'],
+        ['//:app_flutter', '//:app_flutter_second'],
+      ]) {
+        expect(
+          resolveAssetsDir(
+            info: info(label: '@@//:app_flutter'),
+            candidates: const [
+              'bazel-out/ios_sim_arm64-dbg-ST-abc/bin/app_flutter_flutter_assets',
+              'bazel-out/ios_sim_arm64-dbg-ST-abc/bin/app_flutter_second_flutter_assets',
+            ],
+            queriedLabels: labels,
+            target: '//:app_sibling_reach',
+            appliedArgs: const [],
+          ),
+          info().assetsDir,
+        );
+      }
+    });
+
     test('refuses a target that builds a different application', () {
       expect(
         () => resolveAssetsDir(
@@ -115,7 +138,7 @@ void main() {
           candidates: const [
             'bazel-out/ios_sim_arm64-dbg-ST-abc/bin/app_flutter_flutter_assets',
           ],
-          queriedLabel: '//:other_flutter',
+          queriedLabels: ['//:other_flutter'],
           target: '//:other',
           appliedArgs: const [],
         ),
@@ -139,7 +162,7 @@ void main() {
           candidates: const [
             'bazel-out/ios_sim_arm64-dbg-ST-abc/bin/app_flutter_flutter_assets',
           ],
-          queriedLabel: '//:app_flutter',
+          queriedLabels: ['//:app_flutter'],
           target: '//:app',
           appliedArgs: const [],
         ),
@@ -157,7 +180,7 @@ void main() {
           candidates: const [
             'bazel-out/ios_sim_arm64-dbg-ST-abc/bin/app_flutter_flutter_assets',
           ],
-          queriedLabel: null,
+          queriedLabels: const [],
           target: '//:app',
           appliedArgs: const [],
         ),

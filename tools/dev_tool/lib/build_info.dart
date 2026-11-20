@@ -260,8 +260,8 @@ Future<BuildInfo?> readBuildInfo(VmServiceClient client) async {
 ///   info: what the running app reports about its own build.
 ///   candidates: workspace-relative outputs of the `flutter_application`
 ///     reached through [target], in [target]'s configuration.
-///   queriedLabel: the configured label of that application, or null when the
-///     query could not answer.
+///   queriedLabels: the labels of the applications [target] reaches, or empty
+///     when the query could not answer.
 ///   target: the launch target the user named, for error messages.
 ///   appliedArgs: the flags used for the query, for error messages.
 ///
@@ -271,7 +271,7 @@ Future<BuildInfo?> readBuildInfo(VmServiceClient client) async {
 String resolveAssetsDir({
   required BuildInfo info,
   required List<String> candidates,
-  required String? queriedLabel,
+  required List<String> queriedLabels,
   required String target,
   required List<String> appliedArgs,
 }) {
@@ -290,11 +290,13 @@ String resolveAssetsDir({
   // A `-t` naming the wrong wrapper can still produce a plausible-looking
   // tree, and finding out by name beats finding out by rebuilding into
   // someone else's directory.
-  if (queriedLabel != null &&
-      canonicalizeLabel(queriedLabel) != canonicalizeLabel(info.label)) {
+  // The target may reach several applications (a sibling beside the one it
+  // launches), so the app's own label need only be among them.
+  final queried = [for (final l in queriedLabels) canonicalizeLabel(l)];
+  if (queried.isNotEmpty && !queried.contains(canonicalizeLabel(info.label))) {
     throw DevToolException(
       'the app reports itself as ${info.label}, but $target contains '
-      '${canonicalizeLabel(queriedLabel)}. The target named does not build '
+      '${queried.join(', ')}. The target named does not build '
       'the app that is running.',
     );
   }

@@ -523,25 +523,84 @@ void main() {
   group('devConfigOfApp', () {
     const transitioned = 'darwin_arm64-dbg-android-ST-a6b';
 
-    test('takes the dev config of the configuration the app reports', () {
+    late Directory tmp;
+
+    setUp(() => tmp = Directory.systemTemp.createTempSync('dev_cfg_of_app_'));
+    tearDown(() => tmp.deleteSync(recursive: true));
+
+    /// A dev config in [dir] under [tmp] recording [assetsDir] (none when
+    /// null), as the build of an application writes it.
+    String devConfig(String dir, String name, String? assetsDir) {
+      final file = File(p.join(tmp.path, dir, '${name}_dev_config.json'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync(
+          jsonEncode({if (assetsDir != null) 'assetsDir': assetsDir}),
+        );
+      return file.path;
+    }
+
+    test('takes the dev config that records the assets the app reports', () {
       // An Android app reaches its application once per ABI.
+      final x86 = devConfig(
+        'x86',
+        'a',
+        'bazel-out/darwin_arm64-dbg-android-ST-x86/bin/a_flutter_assets',
+      );
+      final arm = devConfig(
+        'arm',
+        'a',
+        'bazel-out/$transitioned/bin/a_flutter_assets',
+      );
       expect(
-        devConfigOfApp(
-          [
-            '/root/bazel-out/darwin_arm64-dbg-android-ST-x86/bin/a_dev_config.json',
-            '/root/bazel-out/$transitioned/bin/a_dev_config.json',
-            '/root/bazel-out/$transitioned/bin/a_dev_package_config.json',
-          ],
-          assetsDir: 'bazel-out/$transitioned/bin/a_flutter_assets',
-        ),
-        '/root/bazel-out/$transitioned/bin/a_dev_config.json',
+        devConfigOfApp([
+          x86,
+          arm,
+          '${tmp.path}/arm/a_dev_package_config.json',
+        ], assetsDir: 'bazel-out/$transitioned/bin/a_flutter_assets'),
+        arm,
       );
     });
 
-    test('refuses a single dev config of another configuration', () {
+    test(
+      'picks the running application among siblings of one configuration',
+      () {
+        // A launch target whose graph reaches a sibling application of its
+        // package: two dev configs in one configuration.
+        final ssh = devConfig(
+          'bin',
+          'ssh_flutter',
+          'bazel-out/$transitioned/bin/ssh_flutter_flutter_assets',
+        );
+        final app = devConfig(
+          'bin2',
+          'app_flutter',
+          'bazel-out/$transitioned/bin/app_flutter_flutter_assets',
+        );
+        for (final files in [
+          [ssh, app],
+          [app, ssh],
+        ]) {
+          expect(
+            devConfigOfApp(
+              files,
+              assetsDir:
+                  'bazel-out/$transitioned/bin/ssh_flutter_flutter_assets',
+            ),
+            ssh,
+          );
+        }
+      },
+    );
+
+    test('refuses when none records the assets, naming the candidates', () {
+      final other = devConfig(
+        'bin',
+        'a',
+        'bazel-out/darwin_arm64-dbg/bin/a_flutter_assets',
+      );
       expect(
         () => devConfigOfApp(
-          ['/root/bazel-out/darwin_arm64-dbg/bin/a_dev_config.json'],
+          [other],
           assetsDir: 'bazel-out/$transitioned/bin/a_flutter_assets',
         ),
         throwsA(
@@ -550,11 +609,40 @@ void main() {
             'message',
             allOf(
               contains('no _dev_config.json'),
-              contains(transitioned),
-              contains('darwin_arm64-dbg/bin/a_dev_config.json'),
+              contains('bazel-out/$transitioned/bin/a_flutter_assets'),
+              contains(other),
+              contains('darwin_arm64-dbg/bin/a_flutter_assets'),
             ),
           ),
         ),
+      );
+    });
+
+    test('refuses when more than one records the same assets', () {
+      const assets = 'bazel-out/$transitioned/bin/a_flutter_assets';
+      final one = devConfig('one', 'a', assets);
+      final two = devConfig('two', 'a', assets);
+      expect(
+        () => devConfigOfApp([one, two], assetsDir: assets),
+        throwsA(
+          isA<DevToolException>().having(
+            (e) => e.message,
+            'message',
+            allOf(
+              contains('more than one _dev_config.json'),
+              contains(one),
+              contains(two),
+            ),
+          ),
+        ),
+      );
+    });
+
+    test('does not take a dev config that records no assets directory', () {
+      final none = devConfig('bin', 'a', null);
+      expect(
+        () => devConfigOfApp([none], assetsDir: 'bazel-out/x/bin/a_assets'),
+        throwsA(isA<DevToolException>()),
       );
     });
   });

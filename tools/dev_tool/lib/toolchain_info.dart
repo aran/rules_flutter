@@ -567,42 +567,48 @@ String? findDevConfig(List<String> files) {
   return candidates.firstOrNull;
 }
 
-/// The `_dev_config.json` of the configuration the running app was built in.
+/// The `_dev_config.json` of the application that is running.
 ///
 /// [files] are the dev files the launch target's aspect collected (see
-/// `devFilesAspect`): the application's outputs in every configuration the
-/// launch target reaches it in. An Android app reaches it in one per ABI, so
-/// the dev config is the one in the output directory of the app's own
-/// [assetsDir], which the app reports and nothing here guesses.
+/// `devFilesAspect`): the outputs of every application its graph reaches, in
+/// every configuration it reaches them in. An Android app reaches its
+/// application once per ABI, and a launch target can reach a sibling
+/// application of its package beside its own, in the same configuration.
+/// A dev config records the assets directory it describes (`assetsDir`) and
+/// the app reports its own, so the dev config is the one that records
+/// [assetsDir].
 ///
-/// Throws [DevToolException] when that configuration has no dev config among
-/// [files], naming the ones there are.
+/// Throws [DevToolException] when no dev config among [files] records it, or
+/// more than one does, naming the ones there are.
 String devConfigOfApp(List<String> files, {required String assetsDir}) {
   final candidates = [
     for (final f in files)
       if (f.endsWith('_dev_config.json')) f,
   ];
-  final configuration = _outputDirectory(assetsDir);
   final matching = [
     for (final c in candidates)
-      if (configuration != null && _outputDirectory(c) == configuration) c,
+      if (_recordedAssetsDir(c) == assetsDir) c,
   ];
   if (matching.length != 1) {
+    final listed = [
+      for (final c in candidates) '  $c (assets: ${_recordedAssetsDir(c)})',
+    ];
     throw DevToolException(
       'The app reports its assets at "$assetsDir", and the build of its launch '
       'target has ${matching.isEmpty ? 'no' : 'more than one'} _dev_config.json '
-      'in that configuration${configuration == null ? '' : ' ($configuration)'}.'
-      '${candidates.isEmpty ? '' : '\nDev configs it has:\n  ${candidates.join('\n  ')}'}',
+      'recording that assets directory.'
+      '${listed.isEmpty ? '' : '\nDev configs it has:\n${listed.join('\n')}'}',
     );
   }
   return matching.single;
 }
 
-/// The configuration directory of a path under `bazel-out/`
-/// (`darwin_arm64-dbg-macos-arm64-min12.0-ST-<hash>`), or null for a path
-/// outside it.
-String? _outputDirectory(String path) =>
-    RegExp(r'(?:^|/)bazel-out/([^/]+)/').firstMatch(path)?.group(1);
+/// The `assetsDir` a `_dev_config.json` records, or null for one that
+/// records none.
+String? _recordedAssetsDir(String devConfigPath) {
+  final json = jsonDecode(File(devConfigPath).readAsStringSync());
+  return json is Map ? json['assetsDir'] as String? : null;
+}
 
 /// Parse dev config JSON from a file path, resolving symlinks.
 ///

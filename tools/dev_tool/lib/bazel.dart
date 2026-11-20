@@ -940,8 +940,9 @@ class Bazel {
     return (exitCode: exitCode, tail: err.tail);
   }
 
-  /// Returns the label of the `flutter_application` target within [target]'s
-  /// dependency tree (e.g. `//:app`), or null if none is found.
+  /// Returns the labels of the `flutter_application` targets within [target]'s
+  /// dependency tree (e.g. `//:app`), empty if none is found. More than one
+  /// when the target reaches a sibling application beside the one it launches.
   ///
   /// The dev tool builds this label directly to materialize the
   /// `flutter_application`'s `DefaultInfo` outputs (the hot-reload
@@ -954,7 +955,7 @@ class Bazel {
   /// with a typo in it must not be reported as "No flutter_application found in
   /// deps of $target", which describes a target wired the wrong way and sends
   /// the reader to rewrite a dependency list that is fine.
-  Future<String?> cqueryFlutterAppLabel(
+  Future<List<String>> cqueryFlutterAppLabels(
     String target, {
     required String workspace,
     String? compilationMode,
@@ -976,15 +977,13 @@ class Bazel {
         diagnostics: (result.stderr as String).trim(),
       );
     }
-    for (final line in LineSplitter.split(result.stdout as String)) {
-      final t = line.trim();
-      if (t.startsWith('//') || t.startsWith('@')) {
+    return [
+      for (final line in LineSplitter.split(result.stdout as String))
         // cquery --output=label prints "<label> (<config hash>)"; keep the
         // label.
-        return t.split(' ').first;
-      }
-    }
-    return null;
+        if (line.trim().startsWith('//') || line.trim().startsWith('@'))
+          line.trim().split(' ').first,
+    ];
   }
 
   /// Every output file of the `flutter_application` inside [target]'s deps, in

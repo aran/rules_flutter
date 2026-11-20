@@ -435,6 +435,11 @@ def flutter_application_build(ctx, inputs):
                 "frontendServer": flutter_sdk_info.frontend_server,
                 "patchedSdkRoot": dev_source_dir(platform_dill, platform_dill.dirname),
                 "appEntrypoint": compilation.app_entrypoint_uri,
+                # The assets directory this config describes, which the running
+                # app reports as `build_info.assetsDir`. A launch target's build
+                # can list the dev configs of several applications in one
+                # configuration; the dev tool picks the app's by this.
+                "assetsDir": flutter_assets,
                 # Merged user defines (attr + extra_dart_defines flag), the
                 # flavor's `FLUTTER_APP_FLAVOR`, and the app's version and the
                 # SDK's (`FLUTTER_BUILD_NAME`, `FLUTTER_VERSION`, ...). The dev

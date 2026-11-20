@@ -788,7 +788,7 @@ class NativePipelineAssembler {
       compilationMode: 'dbg',
       extraArgs: _launchArgs,
     );
-    final queried = await host.bazel.cqueryFlutterAppLabel(
+    final queried = await host.bazel.cqueryFlutterAppLabels(
       target,
       workspace: workspace,
       compilationMode: 'dbg',
@@ -797,7 +797,7 @@ class NativePipelineAssembler {
     final resolved = resolveAssetsDir(
       info: _info,
       candidates: candidates,
-      queriedLabel: queried,
+      queriedLabels: queried,
       target: target,
       appliedArgs: _launchArgs,
     );
