@@ -32,7 +32,7 @@ load("//flutter/private:flutter_unsupported_package.bzl", "flutter_unsupported_p
 load("//flutter/private:lock_entry_kind.bzl", "ENGINE_PROVIDED", "FLUTTER_FRAMEWORK", "FLUTTER_SOURCE", "GIT", "HOSTED", "IGNORED", "LOCAL", "PATH", "UNSUPPORTED", "lock_entry_kind")
 load("//flutter/private:pub_cycles.bzl", "module_cycles", "plan_cycles")
 load("//flutter/private:pub_reconcile.bzl", "PUB_RUNNER", "reconcile_package", "unsupported_locks")
-load("//flutter/private:pub_resolve.bzl", "mapping_conflicts", "published_here_targets", "resolved_targets")
+load("//flutter/private:pub_resolve.bzl", "counting", "mapping_conflicts", "published_here_targets", "resolved_targets", "root_decided")
 load("//flutter/private:pub_settings.bzl", "root_annotations", "root_only_settings", "unknown_annotation")
 load("//flutter/private:swift_packages.bzl", "SWIFT_PACKAGES_FILE", "SWIFT_PACKAGES_REPO", "declare_swift_packages")
 load("//flutter/private:versions.bzl", "flutter_sdk_packages", "flutter_source_sha256")
@@ -399,7 +399,8 @@ def pub_extension(module_ctx):
     # SDK support. Every tag of every module is read first, because a package is
     # one repository for the whole build: the locks that list it must agree on
     # it (`reconcile_package`), the highest version of a hosted package any
-    # lock records is built, and a package any tag maps with `resolve` is
+    # lock records is built, a `git`, `sdk` or `path` package the root's lock
+    # lists is what the root says, and a package any tag maps with `resolve` is
     # that target for every hub.
     # How a raised root lock is reported, and which hooks do not matter, are
     # the root's to say: another module's statement of either fails.
@@ -507,13 +508,17 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
     """
     ignore_hooks = settings.ignore_hooks
 
-    mapped = resolved_targets([struct(lock = t.tag.lock, hub = t.tag.name, resolve = t.tag.resolve) for t in tags])
+    # A `git`, `sdk` or `path` package the root's lock lists is the root's:
+    # another module's entry for it, and how that module's tag maps it, do
+    # not count. The other module's hub still lists it, as the root builds it.
+    decided = root_decided(tags)
+    all_tags = tags
+    tags = [counting(t, decided) for t in all_tags]
+
+    mapped = resolved_targets(tags)
     if mapped.errors:
         fail("\n\n".join(mapped.errors))
-    conflicts = mapping_conflicts(
-        [struct(lock = t.tag.lock, hub = t.tag.name, build_from_pubspec = t.tag.build_from_pubspec, ignored = t.tag.ignored) for t in tags],
-        mapped.targets,
-    )
+    conflicts = mapping_conflicts(tags, mapped.targets)
     if conflicts:
         fail("\n\n".join(conflicts))
 
@@ -530,7 +535,7 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
 
     # The pins each hub's `swift:packages` checks the plugins against.
     hub_resolved = {}
-    for t in tags:
+    for t in all_tags:
         if t.tag.swift_package_resolved:
             hub_resolved.setdefault(t.tag.name, t.tag.swift_package_resolved)
     unreadable = []
@@ -571,6 +576,14 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
 
     if unreadable:
         fail("\n\n".join(unreadable))
+
+    # A package another module's lock lists that the root decides is in that
+    # module's hub when it is in a root hub: the root's entry builds it.
+    root_listed = {name: True for t in tags if t.module.is_root for name in hub_packages[t.tag.name]}
+    for t in tags:
+        for name in t.dropped:
+            if name in root_listed:
+                hub_packages[t.tag.name][name] = True
 
     chosen = {}
     problems = []

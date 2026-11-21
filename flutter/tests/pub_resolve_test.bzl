@@ -10,7 +10,7 @@ the fix.
 
 load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
 load("//flutter/private:flutter_unsupported_package.bzl", "ignored_package_message")
-load("//flutter/private:pub_resolve.bzl", "lock_directory", "mapping_conflicts", "published_here_targets", "resolved_targets")
+load("//flutter/private:pub_resolve.bzl", "counting", "lock_directory", "mapping_conflicts", "published_here_targets", "resolved_targets", "root_decided")
 
 def _mentions(env, text, fragments):
     for fragment in fragments:
@@ -51,8 +51,24 @@ def _an_ignored_package_fails_with_its_reason_test_impl(ctx):
 
     return unittest.end(env)
 
-def _map(lock, hub, resolve):
-    return struct(lock = Label(lock), hub = hub, resolve = {k: Label(v) for k, v in resolve.items()})
+def _tag(lock, hub, resolve = {}, build_from_pubspec = [], ignored = {}, module = "", packages = None):
+    """A tag as the extension reads it; `module` names a module other than the root."""
+    names = list(resolve.keys()) + build_from_pubspec + ignored.keys()
+    return struct(
+        module = struct(name = module or "app", is_root = not module),
+        tag = struct(
+            name = hub,
+            lock = Label(lock),
+            resolve = {k: Label(v) for k, v in resolve.items()},
+            build_from_pubspec = build_from_pubspec,
+            ignored = ignored,
+        ),
+        packages = packages if packages != None else {n: {"source": "path"} for n in names},
+        flutter_constraint = "",
+    )
+
+def _map(lock, hub, resolve, module = ""):
+    return _tag(lock, hub, resolve = resolve, module = module)
 
 def _a_package_mapped_to_one_target_is_one_mapping_test_impl(ctx):
     """Two tags may map a package to the same target: it is one repository."""
@@ -93,8 +109,8 @@ def _a_package_mapped_to_two_targets_is_refused_test_impl(ctx):
 
 a_package_mapped_to_two_targets_is_refused_test = unittest.make(_a_package_mapped_to_two_targets_is_refused_test_impl)
 
-def _naming(lock, hub, build_from_pubspec = [], ignored = {}):
-    return struct(lock = Label(lock), hub = hub, build_from_pubspec = build_from_pubspec, ignored = ignored)
+def _naming(lock, hub, build_from_pubspec = [], ignored = {}, module = ""):
+    return _tag(lock, hub, build_from_pubspec = build_from_pubspec, ignored = ignored, module = module)
 
 def _a_resolve_and_another_lock_s_build_or_ignore_is_refused_test_impl(ctx):
     """One lock's `resolve` does not silently win over another's `build_from_pubspec` or `ignored`."""
@@ -129,6 +145,80 @@ def _a_resolve_and_another_lock_s_build_or_ignore_is_refused_test_impl(ctx):
     return unittest.end(env)
 
 a_resolve_and_another_lock_s_build_or_ignore_is_refused_test = unittest.make(_a_resolve_and_another_lock_s_build_or_ignore_is_refused_test_impl)
+
+def _counted(tags):
+    decided = root_decided(tags)
+    return [counting(t, decided) for t in tags]
+
+def _the_root_s_lock_decides_its_path_packages_test_impl(ctx):
+    """Another module's word on a package the root's lock lists from `path` does not count."""
+    env = unittest.begin(ctx)
+
+    # The root maps it; a dependency's lock ignores it, builds it or maps it
+    # elsewhere. The root's target is the package for every hub.
+    tags = _counted([
+        _map("//:pubspec.lock", "app", {"shared": "//shared"}),
+        _naming("//:pubspec.lock", "dep_a", ignored = {"shared": "a tool"}, module = "dep_a"),
+        _naming("//:pubspec.lock", "dep_b", build_from_pubspec = ["shared"], module = "dep_b"),
+        _map("//:pubspec.lock", "dep_c", {"shared": "//elsewhere"}, module = "dep_c"),
+    ])
+    mapped = resolved_targets(tags)
+    asserts.equals(env, [], mapped.errors)
+    asserts.equals(env, str(Label("//shared")), mapped.targets["shared"].target)
+    asserts.equals(env, [], mapping_conflicts(tags, mapped.targets))
+    asserts.equals(env, [[], ["shared"], ["shared"], ["shared"]], [t.dropped for t in tags])
+
+    # The root ignores it, and a dependency maps it: the dependency's target
+    # does not replace the root's statement.
+    tags = _counted([
+        _naming("//:pubspec.lock", "app", ignored = {"shared": "a tool"}),
+        _map("//:pubspec.lock", "dep", {"shared": "//shared"}, module = "dep"),
+    ])
+    asserts.equals(env, {}, resolved_targets(tags).targets)
+
+    # A hosted package of the root's lock has a version order: another
+    # module's mapping of it still counts.
+    tags = _counted([
+        _tag("//:pubspec.lock", "app", packages = {"shared": {"source": "hosted"}}),
+        _map("//:pubspec.lock", "dep", {"shared": "//shared"}, module = "dep"),
+    ])
+    asserts.equals(env, ["shared"], resolved_targets(tags).targets.keys())
+
+    return unittest.end(env)
+
+the_root_s_lock_decides_its_path_packages_test = unittest.make(_the_root_s_lock_decides_its_path_packages_test_impl)
+
+def _a_conflict_in_other_modules_says_what_the_root_can_do_test_impl(ctx):
+    """When another module's lock is in a conflict, the message names it and tells the root how to settle it."""
+    env = unittest.begin(ctx)
+
+    tags = _counted([
+        _tag("//:pubspec.lock", "app", packages = {"shared": {"source": "hosted"}}),
+        _map("//:pubspec.lock", "dep_a", {"shared": "//shared"}, module = "dep_a"),
+        _naming("//lib:pubspec.lock", "dep_b", ignored = {"shared": "a tool"}, module = "dep_b"),
+        _map("//:pubspec.lock", "dep_c", {"shared": "//other"}, module = "dep_c"),
+    ])
+    mapped = resolved_targets(tags)
+    asserts.equals(env, 1, len(mapped.errors), mapped.errors)
+    _mentions(env, mapped.errors[0], [
+        "in module `dep_a`",
+        "in module `dep_c`",
+        "list \"shared\" in a lock of the root module",
+    ])
+    errors = mapping_conflicts(tags, mapped.targets)
+    asserts.equals(env, 1, len(errors), errors)
+    _mentions(env, errors[0], [
+        "\"shared\"",
+        "//lib:pubspec.lock (hub \"dep_b\", in module `dep_b`)",
+        "(hub \"dep_a\", in module `dep_a`)",
+        "`ignored`",
+        "list \"shared\" in a lock of the root module",
+    ])
+    asserts.true(env, "in every lock that names it" not in errors[0], errors[0])
+
+    return unittest.end(env)
+
+a_conflict_in_other_modules_says_what_the_root_can_do_test = unittest.make(_a_conflict_in_other_modules_says_what_the_root_can_do_test_impl)
 
 _a_lock_in_a_subdirectory_of_its_package_test = unittest.make(_a_lock_in_a_subdirectory_of_its_package_test_impl)
 
@@ -204,6 +294,8 @@ def pub_resolve_test_suite(name):
         a_package_mapped_to_one_target_is_one_mapping_test,
         a_package_mapped_to_two_targets_is_refused_test,
         a_resolve_and_another_lock_s_build_or_ignore_is_refused_test,
+        the_root_s_lock_decides_its_path_packages_test,
+        a_conflict_in_other_modules_says_what_the_root_can_do_test,
         _pub_dev_runfiles_is_rules_dart_s_test,
         _a_resolve_of_runfiles_wins_test,
         _runfiles_from_elsewhere_stays_separate_test,

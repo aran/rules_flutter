@@ -20,6 +20,11 @@
 ///  4. A hosted package mapped to a workspace target replaces it for the whole
 ///     graph and is never fetched; a target that declares another package name
 ///     than its key fails analysis, naming both.
+///  5. A `path` package the root's lock lists is the root's for the whole
+///     build: a dependency module whose lock ignores it or builds it from its
+///     pubspec gets the root's target from its own hub, and loads. Another
+///     module's lock that disagrees on a package the root does not list so is
+///     refused, naming that module and saying what the root can do.
 @Tags(['e2e'])
 library;
 
@@ -93,7 +98,9 @@ PubInputsFixture greetingFixture({
   Map<String, String>? resolve,
   List<HostedPackage> hosted = const [],
   String extraLockEntries = '',
+  List<FixtureModule> modules = const [],
 }) => PubInputsFixture(
+  modules: modules,
   hosted: hosted,
   lockPackage: _app,
   spokes: ['greeting'],
@@ -460,5 +467,89 @@ void main() {
         expect(result.output, contains('"other"'), reason: '$result');
       },
     );
+  });
+
+  group('another module\'s lock', () {
+    const depModule = 'depmod';
+
+    /// A module whose lock lists `greeting` from `path`, mapped as [hub]
+    /// says, and whose `//use:greeting` is its hub's label.
+    FixtureModule dependency(FixtureHub hub) => FixtureModule(
+      depModule,
+      hubs: [hub],
+      files: {
+        'use/BUILD.bazel':
+            'alias(name = "greeting", actual = "@${hub.name}//:greeting", '
+            'visibility = ["//visibility:public"])\n',
+      },
+    );
+
+    for (final (how, buildFromPubspec, ignored) in [
+      ('ignores', const <String>[], const {'greeting': 'a release tool'}),
+      ('builds from its pubspec', const ['greeting'], const <String, String>{}),
+    ]) {
+      test('$how a path package the root maps: its hub has the root\'s '
+          'target', () async {
+        final ws = await greetingFixture(
+          modules: [
+            dependency(
+              FixtureHub(
+                name: 'dephub',
+                lockPackage: '',
+                extraLockEntries: pathEntry('greeting', '../packages/greeting'),
+                buildFromPubspec: buildFromPubspec,
+                ignored: ignored,
+              ),
+            ),
+          ],
+        ).materialize();
+
+        final deps = await ws.bazel([
+          'query',
+          '--output=label',
+          'deps(@$depModule//use:greeting)',
+        ]);
+        expect(deps.succeeded, isTrue, reason: '$deps');
+        expect(
+          deps.stdout,
+          contains('//packages/greeting:greeting'),
+          reason: '$deps',
+        );
+      });
+    }
+
+    test('ignoring a package the root maps from its hosted entry is refused, '
+        'naming the module', () async {
+      final ws = await PubInputsFixture(
+        hosted: [HostedPackage('greeting')],
+        lockPackage: _app,
+        resolve: {'greeting': '//packages/greeting'},
+        files: pathPackage('greeting'),
+        modules: [
+          dependency(
+            FixtureHub(
+              name: 'dephub',
+              lockPackage: '',
+              extraLockEntries: pathEntry('greeting', '../packages/greeting'),
+              ignored: const {'greeting': 'a release tool'},
+            ),
+          ),
+        ],
+      ).materialize();
+
+      final result = await ws.query('@pubhub//:greeting');
+      expect(result.succeeded, isFalse, reason: '$result');
+      expect(
+        result.output,
+        allOf(
+          contains('"greeting" is mapped to'),
+          contains('`ignored`'),
+          contains('(hub "dephub", in module `$depModule`)'),
+          contains('list "greeting" in a lock of the root module'),
+          isNot(contains('in every lock that names it')),
+        ),
+        reason: '$result',
+      );
+    });
   });
 }

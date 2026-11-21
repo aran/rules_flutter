@@ -43,7 +43,85 @@ def lock_directory(lock):
     parts = [p for p in [lock.package, lock.name.rpartition("/")[0]] if p]
     return "/".join(parts)
 
-def resolved_targets(maps):
+def root_decided(locks):
+    """The packages the root module's locks list from a source with no version order.
+
+    Only a hosted package has a version order, so only its entries can be
+    weighed against each other across modules (the highest wins). A `git`,
+    `sdk` or `path` package the root's lock lists is the build's as the root
+    says, over another module's entry for it and over how that module's tag
+    maps it, as a root `git_override` is over a `bazel_dep`. rules_dart's
+    `pub` decides the same way. Its `sdk` rule is narrower: the root decides an
+    `sdk` entry only when the rule set supplies that package itself, or a
+    dependency's `resolve` would be cancelled with nothing left to build the
+    package. Every `sdk` entry here is a Flutter SDK package rules_flutter
+    supplies (`lock_entry_kind`), so all of them qualify.
+
+    Args:
+        locks: One `struct(module, tag, packages)` per tag, `module` having
+            `is_root`.
+
+    Returns:
+        A dict of package name to its `source` in the first root lock listing it.
+    """
+    found = {}
+    for lock in locks:
+        if lock.module.is_root:
+            for name, info in lock.packages.items():
+                if info.get("source") in ("git", "sdk", "path"):
+                    found.setdefault(name, info.get("source"))
+    return found
+
+def counting(lock, decided):
+    """What counts of a tag: without another module's word on a package the root decides.
+
+    Args:
+        lock: A `struct(module, tag, packages, flutter_constraint)`, as the
+            extension reads each tag.
+        decided: `root_decided`'s packages.
+
+    Returns:
+        `lock` with the same fields, and `dropped`: the names it lists that
+        do not count. Its `tag` has only `name`, `lock`, `resolve`,
+        `build_from_pubspec` and `ignored` when any do not.
+    """
+    dropped = [] if lock.module.is_root else sorted([n for n in lock.packages if n in decided])
+    if not dropped:
+        return struct(module = lock.module, tag = lock.tag, packages = lock.packages, flutter_constraint = lock.flutter_constraint, dropped = [])
+    tag = lock.tag
+    return struct(
+        module = lock.module,
+        tag = struct(
+            name = tag.name,
+            lock = tag.lock,
+            resolve = {n: t for n, t in tag.resolve.items() if n not in decided},
+            build_from_pubspec = [n for n in tag.build_from_pubspec if n not in decided],
+            ignored = {n: r for n, r in tag.ignored.items() if n not in decided},
+        ),
+        packages = {n: info for n, info in lock.packages.items() if n not in decided},
+        flutter_constraint = lock.flutter_constraint,
+        dropped = dropped,
+    )
+
+def _where(lock):
+    """The tag of a lock, for messages: its label within its module, and the module unless it is the root."""
+    label = lock.tag.lock
+    where = "the flutter_pub.from_lock() for //{}:{} (hub \"{}\"".format(label.package, label.name, lock.tag.name)
+    if not lock.module.is_root:
+        where += ", in module `{}`".format(lock.module.name)
+    return where + ")"
+
+def _choose(name, locks, root_advice):
+    """How to settle a disagreement over a package, which only the root can when another module's lock is in it."""
+    if not [lock for lock in locks if not lock.module.is_root]:
+        return root_advice
+    return (
+        "The root module's lock decides a `path`, `git` or `sdk` package it lists, over every other " +
+        "module's lock: list \"{}\" in a lock of the root module (as a `path` dependency override, " +
+        "say) and say there how it is built."
+    ).format(name)
+
+def resolved_targets(locks):
     """The packages mapped to workspace targets, over every `flutter_pub.from_lock()` tag.
 
     A mapped package is that target for the whole build: there is one
@@ -51,18 +129,19 @@ def resolved_targets(maps):
     mapped to two different targets cannot be one repository.
 
     Args:
-        maps: One `struct(lock, hub, resolve)` per tag: the lock's `Label`, the
-            hub's name, and the tag's `resolve` (package name to target `Label`).
+        locks: The tags that count (`counting`), each a `struct(module, tag)`:
+            the module's `name` and `is_root`, and the tag's `name`, `lock`
+            and `resolve` (package name to target `Label`).
 
     Returns:
         `struct(targets, errors)`: `targets`, a dict of package name to
-        `struct(target, lock, hub)` for the first tag that mapped it; `errors`,
-        the messages, in a stable order.
+        `struct(target, lock, hub, by)` for the first tag that mapped it, `by`
+        being that tag's struct; `errors`, the messages, in a stable order.
     """
     mapped = {}
-    for m in maps:
-        for name, target in m.resolve.items():
-            mapped.setdefault(name, []).append(struct(target = str(target), lock = str(m.lock), hub = m.hub))
+    for lock in locks:
+        for name, target in lock.tag.resolve.items():
+            mapped.setdefault(name, []).append(struct(target = str(target), lock = str(lock.tag.lock), hub = lock.tag.name, by = lock))
     targets = {}
     errors = []
     for name in sorted(mapped.keys()):
@@ -72,21 +151,18 @@ def resolved_targets(maps):
             errors.append((
                 "Package \"{name}\" is mapped to different targets:\n" +
                 "{lines}\n" +
-                "rules_flutter builds one copy of each package; map it to one target."
+                "rules_flutter builds one copy of each package. {choose}"
             ).format(
                 name = name,
                 lines = "\n".join([
-                    "  - {target} (by the `resolve` of the flutter_pub.from_lock() for {lock}, hub \"{hub}\")".format(
-                        target = x.target,
-                        lock = x.lock,
-                        hub = x.hub,
-                    )
+                    "  - {} (by the `resolve` of {})".format(x.target, _where(x.by))
                     for x in mappings
                 ]),
+                choose = _choose(name, [x.by for x in mappings], "Map it to one target."),
             ))
     return struct(targets = targets, errors = errors)
 
-def mapping_conflicts(maps, targets):
+def mapping_conflicts(locks, targets):
     """The packages one tag maps with `resolve` and another builds from its pubspec or ignores.
 
     A mapped package is the target for the whole build, so it cannot also be
@@ -94,36 +170,39 @@ def mapping_conflicts(maps, targets):
     Saying so, rather than taking the target, is what rules_dart's `pub` does.
     One tag naming a package twice is `pub_lock_mapping_error`'s to refuse.
 
+    Only the tags that count are compared (`counting`): a package the root's
+    lock lists from `path`, `git` or `sdk` is the root's to map, and another
+    module's word on it is dropped, not refused. What is left involving
+    another module's lock the root settles by listing the package itself.
+
     Args:
-        maps: One `struct(lock, hub, build_from_pubspec, ignored)` per tag: the
-            lock's `Label`, the hub's name, and the tag's attributes of those names.
+        locks: The tags that count, each a `struct(module, tag)` as
+            `resolved_targets` takes them, the tag also having
+            `build_from_pubspec` and `ignored`.
         targets: `resolved_targets`'s targets: the packages a tag maps.
 
     Returns:
-        The messages, by package name and then by the order of `maps`.
+        The messages, by package name and then by the order of `locks`.
     """
     found = []
-    for m in maps:
-        for attr_name, names in (("build_from_pubspec", m.build_from_pubspec), ("ignored", m.ignored.keys())):
+    for lock in locks:
+        for attr_name, names in (("build_from_pubspec", lock.tag.build_from_pubspec), ("ignored", lock.tag.ignored.keys())):
             for name in names:
                 if name in targets:
-                    found.append((name, attr_name, m))
+                    found.append((name, attr_name, lock))
     return [
         (
-            "Package \"{name}\" is mapped to {target} by the `resolve` of the flutter_pub.from_lock() " +
-            "for {resolve_lock} (hub \"{resolve_hub}\") and named by `{attr}` in the one for {lock} " +
-            "(hub \"{hub}\"). rules_flutter builds one copy of each package; map it with `resolve` " +
-            "in every lock that names it, or in none."
+            "Package \"{name}\" is mapped to {target} by the `resolve` of {resolver} and named by " +
+            "`{attr}` in {namer}. rules_flutter builds one copy of each package. {choose}"
         ).format(
             name = name,
             target = targets[name].target,
-            resolve_lock = targets[name].lock,
-            resolve_hub = targets[name].hub,
+            resolver = _where(targets[name].by),
             attr = attr_name,
-            lock = m.lock,
-            hub = m.hub,
+            namer = _where(lock),
+            choose = _choose(name, [targets[name].by, lock], "Map it with `resolve` in every lock that names it, or in none."),
         )
-        for name, attr_name, m in sorted(found, key = lambda f: f[0])
+        for name, attr_name, lock in sorted(found, key = lambda f: f[0])
     ]
 
 def published_here_targets(locks, targets):

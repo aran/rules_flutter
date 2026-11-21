@@ -256,6 +256,8 @@ class FixtureHub {
     this.hosted = const [],
     this.extraLockEntries = '',
     this.resolve = const {},
+    this.buildFromPubspec = const [],
+    this.ignored = const {},
     this.ignoreHooks = const [],
   });
 
@@ -270,6 +272,10 @@ class FixtureHub {
   final String extraLockEntries;
   final Map<String, String> resolve;
 
+  /// The tag's `build_from_pubspec` and `ignored`.
+  final List<String> buildFromPubspec;
+  final Map<String, String> ignored;
+
   /// The tag's `ignore_hooks`.
   final List<String> ignoreHooks;
 }
@@ -278,12 +284,14 @@ class FixtureHub {
 /// `local_path_override`), in the directory of its [name], with
 /// `flutter_pub.from_lock()` tags of its own. A [FixtureHub]'s `lockPackage`
 /// is relative to the module, and its packages are served by the fixture's
-/// registry.
+/// registry. The module's `use_repo` names its hubs, so [files] (relative to
+/// the module) may use them.
 class FixtureModule {
-  FixtureModule(this.name, {this.hubs = const []});
+  FixtureModule(this.name, {this.hubs = const [], this.files = const {}});
 
   final String name;
   final List<FixtureHub> hubs;
+  final Map<String, String> files;
 }
 
 /// What goes into a [PubInputsWorkspace].
@@ -449,6 +457,8 @@ class PubInputsFixture {
     hub.name,
     hub.lockPackage,
     hub.resolve,
+    buildFromPubspec: hub.buildFromPubspec,
+    ignored: hub.ignored,
     ignoreHooks: hub.ignoreHooks,
   );
 
@@ -458,6 +468,8 @@ class PubInputsFixture {
     'bazel_dep(name = "rules_flutter", version = "0.0.0")',
     'flutter_pub = use_extension("@rules_flutter//flutter/pub:extensions.bzl", "pub")',
     ...module.hubs.map(_hubTag),
+    if (module.hubs.isNotEmpty)
+      'use_repo(flutter_pub, ${{for (final h in module.hubs) h.name}.map(jsonEncode).join(', ')})',
     '',
   ].join('\n');
 
@@ -645,6 +657,8 @@ use_repo(flutter_pub, ${{pubHub, for (final h in otherHubs) h.name}.map((n) => '
         p.posix.join(module.name, 'BUILD.bazel'): '',
         for (final hub in module.hubs)
           ..._hubFiles(module.name, hub, serverUrl),
+        for (final entry in module.files.entries)
+          p.posix.join(module.name, entry.key): entry.value,
       },
       for (final entry in files.entries)
         entry.key: entry.value.replaceAll('{{SERVER}}', serverUrl),
