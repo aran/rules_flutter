@@ -47,7 +47,13 @@ const fakeFlutterVersion = '0.0.0';
 
 /// One repository to declare in the generated workspace.
 class ProbeRepo {
-  const ProbeRepo(this.name, this.rule, this.attrs, {this.bzl});
+  const ProbeRepo(
+    this.name,
+    this.rule,
+    this.attrs, {
+    this.bzl,
+    this.loads = const {},
+  });
 
   /// The apparent name, as given to `--repo=@name`.
   final String name;
@@ -67,6 +73,10 @@ class ProbeRepo {
 
   /// Starlark source of each attribute's value.
   final Map<String, String> attrs;
+
+  /// The functions [attrs] call, by the label of the file that defines them,
+  /// so a value is computed as the extension it stands in for computes it.
+  final Map<String, List<String>> loads;
 }
 
 /// A hosted pub package's source repository [name] and the repository its
@@ -91,27 +101,21 @@ List<ProbeRepo> hostedPubPackage(
     },
     bzl: '@rules_dart//dart/pub:pub_lock_package.bzl',
   ),
-  ProbeRepo(name, 'flutter_pub_package', {
-    'files': str('@${name}_files//:BUILD.bazel'),
-    'files_identity': str(
-      'pkg:pub/$package@$version?checksum=${_purlEncode('sha256:$sha256')}'
-      '&repository_url=${_purlEncode(baseUrl.replaceFirst(RegExp(r'/+$'), ''))}',
-    ),
-    'package_name': str(package),
-  }),
+  ProbeRepo(
+    name,
+    'flutter_pub_package',
+    {
+      'files': str('@${name}_files//:BUILD.bazel'),
+      'files_identity':
+          'pub_hosted_purl(${str(package)}, ${str(version)}, '
+          '${str(sha256)}, ${str(baseUrl)})',
+      'package_name': str(package),
+    },
+    loads: {
+      '@rules_dart//dart/pub:pub_lock_package.bzl': ['pub_hosted_purl'],
+    },
+  ),
 ];
-
-/// [value] percent-encoded as the `package_metadata` module's purl builder
-/// encodes a qualifier value: every byte but ASCII letters, digits and
-/// `-._~:`.
-String _purlEncode(String value) => utf8
-    .encode(value)
-    .map(
-      (b) => RegExp(r'[A-Za-z0-9\-._~:]').hasMatch(String.fromCharCode(b))
-          ? String.fromCharCode(b)
-          : '%${b.toRadixString(16).toUpperCase().padLeft(2, '0')}',
-    )
-    .join();
 
 /// The repository [name] that `packages/` of the Flutter source tarball of
 /// [fakeFlutterVersion] is extracted into, checked against [sha256], as
@@ -142,13 +146,24 @@ List<ProbeRepo> sdkSourcePackage(
     'source': str('@$source//:BUILD.bazel'),
     'packages': '[${packages.map(str).join(', ')}]',
   }),
-  ProbeRepo(name, 'flutter_pub_package', {
-    'files': str('@${name}_files//:BUILD.bazel'),
-    'files_identity': str('flutter $fakeFlutterVersion sha256:$sha256'),
-    'package_name': str(package),
-    'version': str('0.0.0'),
-    ...attrs,
-  }),
+  ProbeRepo(
+    name,
+    'flutter_pub_package',
+    {
+      'files': str('@${name}_files//:BUILD.bazel'),
+      'files_identity':
+          'flutter_sdk_files_identity(${str(fakeFlutterVersion)}, '
+          '${str(sha256)})',
+      'package_name': str(package),
+      'version': str('0.0.0'),
+      ...attrs,
+    },
+    loads: {
+      '@rules_flutter//flutter/private:generated_repos.bzl': [
+        'flutter_sdk_files_identity',
+      ],
+    },
+  ),
 ];
 
 /// A Starlark string literal.
@@ -247,9 +262,18 @@ Future<Probe> probe({
   // Declared by an extension of the probe's own, which can call both a
   // repository rule and a function that declares one, as rules_flutter's own
   // extensions do.
+  final symbols = <String, Set<String>>{};
+  for (final repo in repos) {
+    symbols.putIfAbsent(repo.bzlLabel, () => {}).add(repo.rule);
+    for (final MapEntry(key: label, value: names) in repo.loads.entries) {
+      symbols.putIfAbsent(label, () => {}).addAll(names);
+    }
+  }
   final declarations = StringBuffer();
-  for (final repo in {for (final r in repos) r.rule: r}.values) {
-    declarations.writeln('load("${repo.bzlLabel}", "${repo.rule}")');
+  for (final MapEntry(key: label, value: names) in symbols.entries) {
+    declarations.writeln(
+      'load(${str(label)}, ${(names.toList()..sort()).map(str).join(', ')})',
+    );
   }
   declarations
     ..writeln('\ndef _declare(module_ctx):')

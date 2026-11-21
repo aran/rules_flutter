@@ -50,7 +50,6 @@ void main() {
         ProbeRepo('path_reserved', 'flutter_pub_package', {
           'package_name': str('reserved'),
           'version': str('1.0.0'),
-          'directory': str(package.path),
           'lock': str('@@//:pubspec.lock'),
           'path': str(package.path),
         }),
