@@ -29,6 +29,14 @@ rules_flutter compiles Dart to kernel or AOT native code, bundles assets, and pa
    engine would draw boxes in place of the glyphs. Set
    `use_local_fonts = False` on the test to fetch fonts from the CDN as
    before.
+4. A package that one `flutter_pub.from_lock()` maps with `resolve` while
+   another names it in `build_from_pubspec` or `ignored` fails every Bazel
+   command, naming both locks; the `resolve` target used to win without a
+   word. Map the package the same way in each of your locks. If the other
+   lock is another module's, list the package in your own lock (as a `path`
+   dependency override, say) and map it there: the root's lock decides a
+   `path`, `git` or `sdk` package it lists. See
+   [Several locks in one build](#several-locks-in-one-build).
 
 ## Road to 1.0
 
@@ -709,7 +717,9 @@ flutter_pub.settings(check_direct_dependencies = "error")  # "off", "warning" (t
 
 At `"error"` the message fails every build that uses a hub. The toolchain comes from the other extension, so the `bazel run` fix still works.
 
-Beyond versions, the locks must agree. A package that comes from different sources, registries or digests, from different git commits, or from different `build_from_pubspec` directories always fails. `resolve` applies to the whole build. Only the root module may use `flutter_pub.settings` and `ignore_hooks`. If another module uses them, the build fails.
+Only hosted packages have a version order. If the root's lock lists a package as `git`, `sdk` or `path`, the whole build uses what that lock says, over any other module's lock entry for it and over how that module's `flutter_pub.from_lock()` maps it with `resolve`, `build_from_pubspec` or `ignored`. This works like a root `git_override` taking precedence over a `bazel_dep`, and rules_dart's `pub` decides the same way.
+
+Beyond that, the locks must agree. A package that comes from different sources, registries or digests, from different git commits, or from different `build_from_pubspec` directories always fails, as does one that a lock maps with `resolve` and another names in `build_from_pubspec` or `ignored`. `resolve` applies to the whole build. When another module's lock is in the disagreement, the message names that module; settle it by listing the package in your own lock, as a `path` dependency override say, and mapping it there. Only the root module may use `flutter_pub.settings` and `ignore_hooks`. If another module uses them, the build fails.
 
 ### Plugins' Maven dependencies
 
