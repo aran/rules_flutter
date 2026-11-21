@@ -5399,6 +5399,92 @@ Filesystem       1K-blocks    Used Available Use% Mounted on
       });
     });
 
+    // Nothing else can end the wait for the VM service before its budget,
+    // minutes long: an app that died before announcing it, or a run that is
+    // ending, has to end it at once and say which.
+    group('the wait for the VM service ends at once when', () {
+      // Each launch below would otherwise wait out this budget.
+      void longBudget(IOSDevice d) => d
+        ..wiredVmServiceBudget = const Duration(minutes: 5)
+        ..teardownBound = const Duration(milliseconds: 20);
+
+      // Once lldb has resumed the app, the launch is waiting for the service.
+      bool afterResume(FakeProcess lldb, String line, void Function() then) {
+        if (!line.startsWith('process continue')) return false;
+        lldb.emitStdout('Process 4242 resuming');
+        scheduleMicrotask(then);
+        return true;
+      }
+
+      test('the app exits before announcing its VM service', () async {
+        final devicectl = FakeProcess();
+        await expectLater(
+          launchFaked(
+            advertise: false,
+            devicectlProcess: devicectl,
+            onDevice: longBudget,
+            // The app dies as it starts: lldb reports the exit and quits.
+            lldbResponder: (lldb, line) => afterResume(lldb, line, () {
+              devicectl.emitStdout('Fatal error: no main isolate');
+              lldb.emitStdout('Process 4242 exited with status = 1');
+              lldb.complete(0);
+            }),
+          ).timeout(const Duration(seconds: 10)),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              allOf(
+                contains('exited before'),
+                contains('Dart VM service'),
+                contains('Fatal error: no main isolate'),
+              ),
+            ),
+          ),
+        );
+      });
+
+      // The app's last words may arrive with its exit: an announcement among
+      // them is still taken.
+      test('but not before an announcement it printed as it exited', () async {
+        final devicectl = FakeProcess();
+        final r = await launchFaked(
+          advertise: false,
+          devicectlProcess: devicectl,
+          onDevice: longBudget,
+          lldbResponder: (lldb, line) => afterResume(lldb, line, () {
+            devicectl.emitStdout(
+              'flutter: The Dart VM service is listening on '
+              'http://127.0.0.1:1/last=/',
+            );
+            lldb.emitStdout('Process 4242 exited with status = 1');
+            lldb.complete(0);
+          }),
+          forwardProbe: (port) async {},
+        ).timeout(const Duration(seconds: 10));
+        expect(r.instance.vmServiceUri!.path, '/last=/');
+      });
+
+      test('the launch is abandoned', () async {
+        late IOSDevice device;
+        await expectLater(
+          launchFaked(
+            advertise: false,
+            onDevice: (d) => longBudget(device = d),
+            lldbResponder: (lldb, line) =>
+                afterResume(lldb, line, () => device.abandonLaunch()),
+          ).timeout(const Duration(seconds: 10)),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              contains('abandoned'),
+            ),
+          ),
+        );
+      });
+    });
+
     // Wired: the VM service binds to the device's loopback, so it is only
     // reachable through a forward.
     test('port-forwards the advertised port when wired', () async {

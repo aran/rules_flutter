@@ -3629,6 +3629,10 @@ class IOSDevice extends Device {
   /// Set by [abandonLaunch]: the launch in flight must start nothing more.
   bool _launchAbandoned = false;
 
+  /// Completed by [abandonLaunch], for a launch step that waits on the device
+  /// rather than on a helper the abandonment reaps.
+  Completer<void> _abandoned = Completer<void>();
+
   /// How long a launch looks for the VM service, over a cable and over the
   /// network. A backstop for a launch that will never succeed, not an
   /// estimate: see [applyTimeout] for why a debug launch here is this slow.
@@ -3871,6 +3875,7 @@ class IOSDevice extends Device {
   @override
   Future<void> abandonLaunch() async {
     _launchAbandoned = true;
+    if (!_abandoned.isCompleted) _abandoned.complete();
     await _abandonLaunch();
   }
 
@@ -3916,6 +3921,7 @@ class IOSDevice extends Device {
     AppLogListener? onLog,
   }) async {
     _launchAbandoned = false;
+    _abandoned = Completer<void>();
     final info = await _resolveInfo();
 
     // Extract .app from .ipa if needed — devicectl install requires .app.
@@ -4046,16 +4052,24 @@ class IOSDevice extends Device {
     // Step 3: In debug, attach lldb. Otherwise devicectl, which runs until the
     // app exits, is both the log source and the process the run watches.
     final Process process;
+    // Ends when the app does. Under the debugger that is lldb's to say: it
+    // quits once it has reported the app's exit or a stop it cannot resume,
+    // while devicectl's console can end with the app still up. Without one,
+    // devicectl runs exactly as long as the app.
+    final Future<void> appGone;
     if (debug) {
-      process = await _attachDebugger(
+      final (:lldb, :done) = await _attachDebugger(
         info: info,
         processId: processId,
         logs: logs,
         consoleDone: consolePump.done,
       );
+      process = lldb;
+      appGone = done;
     } else {
       logs.closeWhen([consolePump.done]);
       process = _consoleLauncherProcess!;
+      appGone = consolePump.done;
     }
 
     // Step 4: Find the VM service.
@@ -4064,6 +4078,7 @@ class IOSDevice extends Device {
       bundleId: bundleId,
       installPath: installPath,
       logs: logs,
+      appGone: appGone,
     );
 
     return AppInstance(
@@ -4078,7 +4093,10 @@ class IOSDevice extends Device {
   ///
   /// Matches flutter_tools LLDB._selectDevice, _setBreakpoint,
   /// _attachToAppProcess, _resumeProcess.
-  Future<Process> _attachDebugger({
+  ///
+  /// Returns lldb, and when it has finished feeding [logs]: after it has
+  /// reported the app's exit, or a stop it cannot resume, and quit.
+  Future<({Process lldb, Future<void> done})> _attachDebugger({
     required IOSDeviceInfo info,
     required int processId,
     required AppLogStream logs,
@@ -4143,7 +4161,7 @@ class IOSDevice extends Device {
       'process continue',
       waitFor: RegExp(r'location added to breakpoint|Process \d+ resuming'),
     );
-    return lldb;
+    return (lldb: lldb, done: lldbDone);
   }
 
   /// The app's VM service, found and made reachable from here; or null for an
@@ -4157,11 +4175,15 @@ class IOSDevice extends Device {
   /// the release engine and leaves the declaration out
   /// (`flutter_ios_info_plist`), so without this check a run built that way
   /// would wait out the whole discovery budget.
+  ///
+  /// The wait ends early, with the reason, when [appGone] completes before
+  /// the app has announced the service, or when the launch is abandoned.
   Future<Uri?> _findVmService({
     required IOSDeviceInfo info,
     required String bundleId,
     required String installPath,
     required AppLogStream logs,
+    required Future<void> appGone,
   }) async {
     switch (buildMode) {
       case BuildMode.debug:
@@ -4218,7 +4240,27 @@ class IOSDevice extends Device {
     // Said plainly rather than left to the timeout, unless the log has already
     // found the service, when the refusal costs this run nothing.
     var refused = false;
+
+    // The app is gone before announcing the service once [watch] has read
+    // every line written up to its exit, none of them the announcement. The
+    // log hands a line to a listener a turn after it holds it, so the exit
+    // can arrive before the app's last words have been read.
+    int? goneAt;
+    var seen = 0;
+    void endIfGone() {
+      final at = goneAt;
+      if (at == null || seen < at || found.isCompleted) return;
+      final said = logs.read(-20).lines.map((l) => '  ${l.text}').join('\n');
+      found.completeError(
+        StateError(
+          'The app on $name exited before its Dart VM service appeared, so '
+          'there is nothing to attach to. What it last printed:\n$said',
+        ),
+      );
+    }
+
     final watch = logs.lines.listen((line) {
+      seen = line.index + 1;
       if (found.isCompleted) return;
       if (wired) {
         final match = vmServiceUriPattern.firstMatch(line.text);
@@ -4231,7 +4273,24 @@ class IOSDevice extends Device {
         refused = true;
         logs.add(_localNetworkRefused(bundleId));
       }
+      endIfGone();
     });
+    unawaited(
+      appGone.then((_) {
+        goneAt = logs.nextCursor;
+        endIfGone();
+      }),
+    );
+    unawaited(
+      _abandoned.future.then((_) {
+        if (found.isCompleted) return;
+        found.completeError(
+          StateError(
+            'The launch on $name was abandoned because the run is ending.',
+          ),
+        );
+      }),
+    );
 
     // Over a cable an mDNS failure on this host does not end the wait: the
     // console and the forward go through devicectl, lldb and usbmuxd, none of
