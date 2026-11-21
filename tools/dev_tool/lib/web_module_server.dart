@@ -763,6 +763,15 @@ class WebModuleServer implements AssetReader {
   /// DWDS instance for VM service protocol bridge.
   Dwds? _dwds;
 
+  /// Set by the first [stop], and what every later one returns.
+  ///
+  /// One-way: a stopped server refuses to bind or start DWDS again. The run
+  /// stops it from two places (the browser session's stop and the run's
+  /// teardown), and setup can still be going when the second of them lands, so
+  /// a server that could be started again after either would hold a socket
+  /// nothing is left to release.
+  Future<void>? _stopped;
+
   WebModuleServer({
     required this.webToolchain,
     required this.buildOutputDir,
@@ -1254,6 +1263,7 @@ class WebModuleServer implements AssetReader {
     Uri? serverUri,
     ExpressionCompiler? expressionCompiler,
   }) async {
+    _refuseOnceStopped('start the web debugger');
     // Build the package URI mapper for DWDS module resolution.
     final configPath = packageConfigPath;
     if (configPath == null) {
@@ -1293,7 +1303,7 @@ class WebModuleServer implements AssetReader {
             ),
     );
 
-    _dwds = await Dwds.start(
+    final dwds = await Dwds.start(
       assetReader: this,
       buildResults: const Stream.empty(),
       chromeConnection: chromeConnection,
@@ -1341,6 +1351,12 @@ class WebModuleServer implements AssetReader {
         appMetadata: AppMetadata(hostname: options.displayHost),
       ),
     );
+    // Stopped while DWDS was starting: nothing else will stop this one.
+    if (_stopped != null) {
+      await dwds.stop();
+      _refuseOnceStopped('start the web debugger');
+    }
+    _dwds = dwds;
 
     // Swap the active handler to include DWDS middleware.
     // Match Flutter's web_asset_server.dart:387-393 composition:
@@ -1379,23 +1395,49 @@ class WebModuleServer implements AssetReader {
     if (!File(_flutterJsPath).existsSync()) {
       throw DevToolException(_noFlutterJs('$_flutterJsPath does not exist'));
     }
+    _refuseOnceStopped('serve');
     _basePath = basePathOf(buildOutputDir);
 
     // Use an indirection so we can swap the handler after DWDS init.
-    _server = await bindWebServer(
+    final server = await bindWebServer(
       options,
       (request) => _activeHandler(request),
       bundleDir: buildOutputDir,
     );
+    // Stopped while the bind was in flight: the stop found no server to close.
+    if (_stopped != null) {
+      await server.close();
+      _refuseOnceStopped('serve');
+    }
+    _server = server;
     return uri!;
   }
 
-  /// Stop the HTTP server and DWDS.
-  Future<void> stop() async {
-    await _dwds?.stop();
-    _dwds = null;
-    await _server?.close();
+  /// Stop the HTTP server and DWDS, for good. Idempotent: every call after
+  /// the first returns the first one's future.
+  ///
+  /// The listening socket goes first. A listening socket keeps the process
+  /// alive, and `Dwds.stop()` waits on peers this process does not control (a
+  /// DDS shutdown, a VM-service client's dispose), so a run that gives up
+  /// waiting on DWDS must not be left holding the port as well.
+  Future<void> stop() => _stopped ??= _stop();
+
+  Future<void> _stop() async {
+    final server = _server;
     _server = null;
+    final dwds = _dwds;
+    _dwds = null;
+    await server?.close();
+    await dwds?.stop();
+  }
+
+  void _refuseOnceStopped(String what) {
+    if (_stopped != null) {
+      throw StateError(
+        'The web module server has been stopped, so it cannot $what again: '
+        'the run is ending.',
+      );
+    }
   }
 
   /// Where `flutter.js` lives in the build output.

@@ -332,5 +332,39 @@ void main() {
       );
       expect(code, 0);
     });
+
+    // The same guard, with the shutdown landing between the DDC dev loop's
+    // assembly and the browser's launch. The module server is bound by then
+    // and the launch the shutdown abandons never returns an app, so nothing the
+    // launched app owns is what releases it. A web-server port left listening
+    // on `localhost` keeps the process up after it has answered.
+    test(
+      'daemon.shutdown before the browser is up ends the process too',
+      () async {
+        final dt = await startDevTool(
+          workspace: workspace,
+          target: ':app_js',
+          device: 'chrome',
+        );
+
+        // The last thing assembly says before the launch begins.
+        await dt.waitForStderr(
+          'frontend_server_ready',
+          timeout: const Duration(minutes: 6),
+        );
+        final response = await dt.sendCommand(1, 'daemon.shutdown');
+        expect(response['result']?['message'], 'shutdown');
+
+        final code = await dt.exitCodeWithin(
+          const Duration(seconds: 20),
+          stillRunning:
+              'daemon.shutdown landed before the browser was up and was '
+              'answered, but the process did not exit. Something the run '
+              'bound before the launch is still holding the VM open',
+        );
+        expect(code, 0);
+      },
+      timeout: const Timeout(Duration(minutes: 10)),
+    );
   });
 }

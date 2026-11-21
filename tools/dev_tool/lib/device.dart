@@ -5757,6 +5757,14 @@ class WebDevice extends Device {
     final settled = Completer<void>();
     _launching = settled.future;
     try {
+      // Abandoned before it began: the teardown that abandoned it has stopped
+      // the module server too, and nothing is worth starting for a run that is
+      // ending. A `StateError`, as an abandonment mid-launch is.
+      if (_abandoned.isCompleted) {
+        throw StateError(
+          'The Chrome launch was abandoned because the run is ending.',
+        );
+      }
       await _reapAbandonedProfiles();
       if (_moduleServer != null) {
         return await _launchWithModuleServer(onLog);
@@ -5830,7 +5838,14 @@ class WebDevice extends Device {
     // `--web-launch-url` if given, the server's own URL otherwise — and
     // checked against the server that actually bound, which is the first
     // moment its port is known.
-    final url = options.launchUrlFor(_moduleServer!.uri!).toString();
+    final serverUri = _moduleServer!.uri;
+    if (serverUri == null) {
+      throw StateError(
+        'The web module server has stopped, so there is no page to launch the '
+        'browser on.',
+      );
+    }
+    final url = options.launchUrlFor(serverUri).toString();
     _appUrl = url;
 
     final session = await ChromeSession.launch(

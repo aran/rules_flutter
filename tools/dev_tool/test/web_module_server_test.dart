@@ -391,6 +391,58 @@ void main() {
     return records;
   }
 
+  // A run stops its module server from more than one place: the browser
+  // session's stop, and the run's teardown, which owns it from the moment it
+  // is bound because a launch the shutdown abandons hands no session over.
+  // Whatever the order, the port is let go once and stays let go: a listening
+  // socket keeps the process alive after it has answered `daemon.shutdown`.
+  group('WebModuleServer.stop', () {
+    test('releases the port, and stopping again is a no-op', () async {
+      final dir = tempDir();
+      writeBootFiles(dir.path);
+      final server = serverWith(buildOutputDir: dir.path);
+      final port = (await server.start()).port;
+
+      await server.stop();
+      await server.stop();
+
+      expect(server.uri, isNull);
+      // Free on both loopbacks again: the default bind takes both.
+      final rebound = await HttpMultiServer.loopback(port);
+      await rebound.close();
+    });
+
+    test('refuses to bind again once stopped', () async {
+      final dir = tempDir();
+      writeBootFiles(dir.path);
+      final server = serverWith(buildOutputDir: dir.path);
+      await server.start();
+      await server.stop();
+
+      await expectLater(server.start(), throwsStateError);
+      expect(server.uri, isNull, reason: 'a refused start bound nothing');
+    });
+
+    test('refuses to start DWDS once stopped', () async {
+      final dir = tempDir();
+      writeBootFiles(dir.path);
+      final config = File('${dir.path}/package_config.json')
+        ..writeAsStringSync('{"configVersion": 2, "packages": []}');
+      final server = serverWith(
+        buildOutputDir: dir.path,
+        packageConfigPath: config.path,
+      );
+      await server.start();
+      await server.stop();
+
+      await expectLater(
+        server.initDwds(chromeConnection: noChrome),
+        throwsStateError,
+      );
+      expect(server.connectedApps, isNull);
+    });
+  });
+
   group('WebModuleServer.initDwds', () {
     test('refuses to start with no package config', () {
       expect(

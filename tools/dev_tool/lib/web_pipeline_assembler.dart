@@ -42,6 +42,7 @@ import 'reload_strategy.dart';
 import 'run_plan.dart';
 import 'session.dart';
 import 'session_host.dart';
+import 'teardown.dart';
 import 'temp_dir.dart';
 import 'tool_services.dart';
 import 'toolchain_info.dart';
@@ -264,6 +265,8 @@ class WebPipelineAssembler {
 
       pipeline.entrypoint = 'org-dartlang-app:/web_entrypoint.dart';
 
+      final webDevice = plan.devices.first as WebDevice;
+
       // Create the module server with workspace root and package config
       // for DWDS source resolution. Held in a non-null local as well: the
       // browser-connection listener wired below outlives this block, and the
@@ -293,6 +296,19 @@ class WebPipelineAssembler {
 
       // Start HTTP server first (without DWDS) to get the server URI.
       final serverUri = await moduleServer.start();
+      // The run's from here on, not the browser session's alone. The session
+      // that also stops it exists only once the launch has returned, and a
+      // shutdown landing before then (during the rest of this assembly, or
+      // while Chrome starts) abandons the launch: no session is ever built, and
+      // a port left listening keeps the process alive after it has answered.
+      // Registered after the bind, so a teardown already past stops it now.
+      await host.teardown.add(
+        () => boundedTeardownStep(
+          'the web module server to shut down',
+          moduleServer.stop(),
+          webDevice.teardownBound,
+        ),
+      );
 
       // Set up frontend server with web compiler config + filesystem roots.
       // For a source-assembled (codegen) app, add the dev multi-root dirs
@@ -365,7 +381,6 @@ class WebPipelineAssembler {
       // compiled anything yet, and nothing in the compiler needs DWDS.
       //
       // Chrome has not launched either — the connection callback is lazy.
-      final webDevice = plan.devices.first as WebDevice;
       await moduleServer.initDwds(
         chromeConnection: () async {
           final cdpPort = webDevice.cdpPort;
@@ -818,6 +833,17 @@ class WebPipelineAssembler {
       moduleServer = null;
       await pipeline.frontendServer?.shutdown();
       pipeline.frontendServer = null;
+      // A `daemon.shutdown` is answered the moment it lands, and the teardown
+      // it runs stops what this is in the middle of using: the compiler, the
+      // module server. The failure that produces describes the shutdown, not
+      // the dev loop, as on native (`NativePipelineAssembler.assemble`). The
+      // launch that follows is abandoned by the same teardown.
+      if (host.teardown.hasRun) {
+        pipeline.ready.signalUnavailable(
+          'The session shut down before the web dev loop was assembled.',
+        );
+        return;
+      }
       if (!plan.allowNoVmService) rethrow;
       plan.logger.warning({
         'message': 'web_dev_server_failed',
