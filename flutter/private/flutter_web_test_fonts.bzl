@@ -57,6 +57,8 @@ FlutterWebTestFontsInfo = provider(
 def _flutter_web_test_fonts_impl(ctx):
     fallbacks = ctx.files.fallback_fonts
     roboto = ctx.file.roboto
+    if not fallbacks:
+        fail("%s: `fallback_fonts` (%s) has no fonts, and the test's server serves the fonts the engine falls back to from them." % (ctx.label, ctx.attr.fallback_fonts.label))
 
     # The directory the fallback fonts are in, from the path of one: the
     # runfiles tree holds each file, and the server serves the directory. The

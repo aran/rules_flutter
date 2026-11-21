@@ -9,6 +9,7 @@ load("//flutter/private:engine_labels.bzl", "contract_slices", "native_target")
 load("//flutter/private:engine_out_dirs.bzl", "dict_text", "effective_cpu", "first_existing", "link_files_into", "link_into", "machine_of", "out_dir_provenance", "parse_args_gn", "parse_out_dir_name", "select_out_dir", "unread_machine_message")
 load("//flutter/private:failing_targets.bzl", "FAILING_TARGETS_LOAD", "failing_targets")
 load("//flutter/private:flutter_sky_engine_repo.bzl", "SKY_ENGINE_PACKAGE_BUILD")
+load("//flutter/private:font_fallback_table.bzl", "FONT_FALLBACK_TABLE", "fallback_font_paths")
 load("//flutter/private:out_dir_desktop.bzl", "desktop_slices")
 load("//flutter/private:out_dir_mobile.bzl", "mobile_slices")
 load("//flutter/private:out_dir_web.bzl", "web_slices")
@@ -431,26 +432,64 @@ alias(
                 ))
         repository_ctx.file(package + "/BUILD.bazel", content)
 
+def _unsynced_fallback_fonts(repository_ctx, fonts, table):
+    """What the checkout's fallback fonts lack, or None when `fonts` holds every font `table` names.
+
+    Args:
+        repository_ctx: The repository's context.
+        fonts: The checkout's `google_fonts_for_unit_tests` directory.
+        table: The engine's `font_fallback_data.dart`.
+
+    Returns:
+        None, or what is missing, to begin the message of the failing target.
+    """
+    if not fonts.exists:
+        return "{} does not exist".format(fonts)
+    if not table.exists:
+        return "{} does not exist, so which fonts {} should hold is unknown".format(table, fonts)
+    wanted = fallback_font_paths(repository_ctx.read(table))
+    if not wanted:
+        return "{} names no font, so which fonts {} should hold is unknown".format(table, fonts)
+    repository_ctx.watch_tree(fonts)
+    missing = [path for path in wanted if not fonts.get_child(path).exists]
+    if not missing:
+        return None
+    return "{dir} lacks {count} of the {total} fonts {table} names ({paths}{more})".format(
+        dir = fonts,
+        count = len(missing),
+        total = len(wanted),
+        table = table,
+        paths = ", ".join(missing[:3]),
+        more = ", ..." if len(missing) > 3 else "",
+    )
+
 def _write_web_test_fonts(repository_ctx, engine_src, stock):
     """Writes the `web_test_fonts` package: the fallback fonts the engine source's own web tests read.
 
     They are the checkout's `flutter/third_party/google_fonts_for_unit_tests`
     (the CIPD package `flutter/flutter_font_fallbacks`, which `gclient sync`
     fetches), laid out under the paths the web engine requests the fonts by.
-    A web integration test serves them in place of Google's font CDN. Without
-    the directory the package's `fallback_fonts` fails when a build uses it,
-    saying what is missing, as the repository's other parts do: the fonts of
-    the engine the checkout builds are the ones it expects, and another set
-    would be a different engine's. Its `roboto` is the stock one. `stock` is
-    the label prefix of the stock fonts.
+    A web integration test serves them in place of Google's font CDN. Unless
+    the directory holds every font the engine's own table of fallback fonts
+    (`font_fallback_data.dart`) names, the package's `fallback_fonts` fails
+    when a build uses it, saying what is missing, as the repository's other
+    parts do: the fonts of the engine the checkout builds are the ones it
+    expects, and another set would be a different engine's. A directory that
+    is there and lacks fonts is a sync that did not finish, or one from before
+    the table last changed. Its `roboto` is the stock one. `stock` is the
+    label prefix of the stock fonts.
     """
     fonts = None
     if engine_src:
-        fonts = repository_ctx.path(engine_src).get_child("flutter").get_child("third_party").get_child("google_fonts_for_unit_tests")
+        flutter = repository_ctx.path(engine_src).get_child("flutter")
+        fonts = flutter.get_child("third_party").get_child("google_fonts_for_unit_tests")
+        table = flutter.get_child(FONT_FALLBACK_TABLE)
         repository_ctx.watch(fonts)
-    found = fonts != None and fonts.exists
-    if found:
-        repository_ctx.watch_tree(fonts)
+        repository_ctx.watch(table)
+        unsynced = _unsynced_fallback_fonts(repository_ctx, fonts, table)
+    else:
+        unsynced = "engine/src/flutter/third_party/google_fonts_for_unit_tests does not exist (the checkout is not set, so there is no engine source)"
+    if unsynced == None:
         repository_ctx.symlink(fonts, "web_test_fonts/fallback_fonts")
         fallback = """
 filegroup(
@@ -461,10 +500,10 @@ filegroup(
 """
     else:
         fallback = failing_targets(["fallback_fonts"], (
-            "{} does not exist: the fallback fonts a web integration test serves are the checkout's " +
+            "{}: the fallback fonts a web integration test serves are the checkout's " +
             "engine/src/flutter/third_party/google_fonts_for_unit_tests, which `gclient sync` in the checkout fetches. " +
             "Run it, or set `use_local_fonts = False` on the test to have the engine fetch its fonts from the network."
-        ).format(fonts if fonts != None else "engine/src/flutter/third_party/google_fonts_for_unit_tests (the checkout is not set, so there is no engine source)"))
+        ).format(unsynced))
     repository_ctx.file("web_test_fonts/BUILD.bazel", "# Generated by local_engine.bzl\n" + FAILING_TARGETS_LOAD + fallback + """
 alias(
     name = "roboto",

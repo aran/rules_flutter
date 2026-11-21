@@ -576,6 +576,60 @@ void main() {
     );
   });
 
+  test('a web test on a checkout whose fallback fonts lack one its engine '
+      'names fails analysis, naming the font and `gclient sync`', () async {
+    // A sync that did not finish: the directory is there, with one of the
+    // two fonts the engine's table names.
+    final checkout = await _unbuiltCheckout();
+    final engine = p.join(checkout, 'engine', 'src', 'flutter');
+    File(
+        p.join(
+          engine,
+          'third_party',
+          'google_fonts_for_unit_tests',
+          'notosans',
+          'v42',
+          'synced.woff2',
+        ),
+      )
+      ..createSync(recursive: true)
+      ..writeAsStringSync('A stand-in for a Noto font.\n');
+    File(
+        p.join(
+          engine,
+          'lib',
+          'web_ui',
+          'lib',
+          'src',
+          'engine',
+          'font_fallback_data.dart',
+        ),
+      )
+      ..createSync(recursive: true)
+      ..writeAsStringSync(
+        "final fallbackFonts = [NotoFont('Noto Sans', "
+        "'notosans/v42/synced.woff2'), NotoFont('Noto Sans Symbols', "
+        "'notosanssymbols/v40/unsynced.woff2')];\n",
+      );
+    final analyses = await _bazel([
+      'build',
+      '@rules_flutter//flutter/integration_test:web_fonts',
+      '${_sdkFlag}env_checkout',
+      '--repo_env=FLUTTER_CHECKOUT=$checkout',
+      '--repo_env=FLUTTER_ENGINE=$checkout/engine/src',
+    ]);
+    expect(analyses.exitCode, isNot(0));
+    expect(
+      '${analyses.stderr}',
+      allOf(
+        contains('lacks 1 of the 2 fonts'),
+        contains('notosanssymbols/v40/unsynced.woff2'),
+        contains('gclient sync'),
+        contains('use_local_fonts = False'),
+      ),
+    );
+  });
+
   test('a flutter_test runs under the checkout\'s SDK', () async {
     final test = await _bazel([
       'test',

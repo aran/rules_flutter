@@ -1335,6 +1335,12 @@ bzl_library(
 )
 
 bzl_library(
+    name = "font_fallback_table",
+    srcs = ["font_fallback_table.bzl"],
+    visibility = ["//flutter:__subpackages__"],
+)
+
+bzl_library(
     name = "flutter_web_test_fonts_repo",
     srcs = ["flutter_web_test_fonts_repo.bzl"],
     visibility = ["//flutter:__subpackages__"],
@@ -2063,6 +2069,7 @@ bzl_library(
         ":engine_out_dirs",
         ":failing_targets",
         ":flutter_sky_engine_repo",
+        ":font_fallback_table",
         ":out_dir_desktop",
         ":out_dir_mobile",
         ":out_dir_web",

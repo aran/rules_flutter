@@ -229,8 +229,15 @@ def _fake_checkout_impl(rctx):
 
     # The fallback fonts the engine's own web tests read, which `gclient sync`
     # fetches: here one font, in the layout of the real package, which a web
-    # integration test serves in place of Google's font CDN.
+    # integration test serves in place of Google's font CDN. The engine's
+    # table of fallback fonts names it: a checkout's fonts must hold every
+    # font its table names.
     rctx.file("checkout/engine/src/flutter/third_party/google_fonts_for_unit_tests/notosans/v42/stand_in.woff2", "A stand-in for a Noto font.\n")
+    rctx.file(
+        "checkout/engine/src/flutter/lib/web_ui/lib/src/engine/font_fallback_data.dart",
+        "// A stand-in for the web engine's table of fallback fonts.\n" +
+        "final fallbackFonts = [NotoFont('Noto Sans', 'notosans/v42/stand_in.woff2')];\n",
+    )
     _dart_source(path, link)
 
     # The release gen_snapshot, or one of another VM.

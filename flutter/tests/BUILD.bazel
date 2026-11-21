@@ -54,6 +54,7 @@ load(":flutter_test_bootstrap_test.bzl", "flutter_test_bootstrap_test_suite")
 load(":flutter_test_flavor_test.bzl", "flutter_test_flavor_test_suite")
 load(":flutter_test_runfiles_test.bzl", "flutter_test_runfiles_test_suite")
 load(":flutter_test_tags_test.bzl", "flutter_test_tags_test_suite")
+load(":font_fallback_table_test.bzl", "font_fallback_table_test_suite")
 load(":framework_source_test.bzl", "framework_source_test_suite")
 load(":gradle_dependency_forms_test.bzl", "gradle_dependency_forms_test_suite")
 load(":gradle_dependency_gaps_test.bzl", "gradle_dependency_gaps_test_suite")
@@ -376,6 +377,8 @@ widget_creation_flag_test_suite(name = "widget_creation_flag_test")
 recorded_uses_test_suite(name = "recorded_uses_test")
 
 engine_out_dirs_test_suite(name = "engine_out_dirs_test")
+
+font_fallback_table_test_suite(name = "font_fallback_table_test")
 
 shader_compile_test_suite(name = "shader_compile_test")
 

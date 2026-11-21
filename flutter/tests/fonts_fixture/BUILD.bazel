@@ -253,6 +253,28 @@ flutter_web_test_fonts(
     visibility = ["//flutter/tests:__pkg__"],
 )
 
+# Fallback fonts that are no files, as a glob of a directory with no fonts in
+# it is, fail the target rather than leave the server nothing to serve.
+filegroup(
+    name = "no_fallback_fonts",
+    srcs = [],
+)
+
+flutter_web_test_fonts(
+    name = "web_test_fonts_without_fallbacks",
+    testonly = True,
+    fallback_fonts = ":no_fallback_fonts",
+    roboto = "fonts/Bold.ttf",
+    tags = ["manual"],
+)
+
+analysis_fails_test(
+    name = "web_test_fonts_without_fallbacks_test",
+    size = "small",
+    message = "fonts_fixture:no_fallback_fonts) has no fonts",
+    target_under_test = ":web_test_fonts_without_fallbacks",
+)
+
 fonts_bundled_test(
     name = "web_test_fonts_test",
     size = "small",
