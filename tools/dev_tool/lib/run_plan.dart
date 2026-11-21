@@ -16,6 +16,7 @@ import 'package:args/args.dart';
 
 import 'android_sdk.dart';
 import 'bazel.dart';
+import 'bazel_run_options.dart';
 import 'dev_tool_exception.dart';
 import 'device.dart';
 import 'device_id.dart';
@@ -346,6 +347,13 @@ class RunPlan {
     // redundant `bazel info` spawns and gives every consumer the same answer.
     // Under `bazel run` it spawns nothing.
     final workspace = await bazel.findWorkspaceRoot();
+    // Read before the devices are resolved, whose Android tools build would
+    // replace the run's options on the Bazel server. Checked once the device
+    // has said what it builds with.
+    final runOptions = await BazelRunOptions.read(
+      bazel: bazel.run,
+      workspace: workspace,
+    );
     final bazelFlags = devToolBazelFlags(
       configs: results['config'] as List<String>,
       buildArgs: results['build-arg'] as List<String>,
@@ -392,6 +400,10 @@ class RunPlan {
     // target: see [resolveToolchainPaths]. The profile flag is among them, so
     // the toolchain is resolved in the configuration the build will use.
     final extraArgs = [...runFlags, ...devices.first.buildArgs];
+    await runOptions?.requireReach([
+      if (compilationMode != null) ...['-c', compilationMode],
+      ...extraArgs,
+    ], compilationModeFlag: true);
     final toolchain = await resolveToolchainPaths(
       target,
       workspace: workspace,

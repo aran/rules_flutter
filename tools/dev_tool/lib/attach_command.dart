@@ -14,6 +14,7 @@ import 'package:args/args.dart';
 
 import 'app_log_sink.dart';
 import 'bazel.dart';
+import 'bazel_run_options.dart';
 import 'device.dart';
 import 'hot_reload/file_clock.dart';
 import 'hot_reload/source_watcher.dart';
@@ -182,6 +183,16 @@ class AttachCommand {
       // Resolve workspace once. Used both for inner `bazel` spawns
       // (workingDirectory) and for the interactive session below.
       final workspace = await host.bazel.findWorkspaceRoot();
+      // Before anything below runs bazel, which replaces the run's options.
+      final runOptions = await BazelRunOptions.read(
+        bazel: host.bazel.run,
+        workspace: workspace,
+      );
+      await runOptions?.requireReach([
+        '-c',
+        'dbg',
+        ...sessionBuildArgs,
+      ], compilationModeFlag: false);
 
       // Watching starts here, before anything connects and before `app.started`
       // is emitted, for the same reason it does in `run`: a watcher created

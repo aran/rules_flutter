@@ -16,6 +16,7 @@ import 'package:args/args.dart';
 
 import 'android_sdk.dart';
 import 'bazel.dart';
+import 'bazel_run_options.dart';
 import 'dev_tool_exception.dart';
 import 'device_discovery.dart';
 import 'shutdown_signals.dart';
@@ -100,22 +101,28 @@ class DevicesCommand {
     final String report;
     try {
       final workspace = await bazel.findWorkspaceRoot();
+      // The options a `flutter_bazel run` with hot reload builds in but its
+      // own flags, so that listing devices between two runs does not throw
+      // away the analysis the next run's build reuses.
+      final buildFlags = [
+        '-c',
+        'dbg',
+        ...devToolBazelFlags(
+          configs: configs,
+          buildArgs: _results['build-arg'] as List<String>,
+        ),
+      ];
+      final runOptions = await BazelRunOptions.read(
+        bazel: bazel.run,
+        workspace: workspace,
+      );
+      await runOptions?.requireReach(buildFlags, compilationModeFlag: false);
       final discovery = DeviceDiscovery(
         androidSdk: WorkspaceAndroidSdk(
           workspace: workspace,
           runBazel: bazel.run,
           configFlags: bazelConfigFlags(configs),
-          // The options a `flutter_bazel run` with hot reload builds in but
-          // its own flags, so that listing devices between two runs does not
-          // throw away the analysis the next run's build reuses.
-          buildFlags: [
-            '-c',
-            'dbg',
-            ...devToolBazelFlags(
-              configs: configs,
-              buildArgs: _results['build-arg'] as List<String>,
-            ),
-          ],
+          buildFlags: buildFlags,
         ),
         bound: seconds == null ? deviceLookupBound : Duration(seconds: seconds),
       );

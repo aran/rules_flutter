@@ -4390,6 +4390,20 @@ On the web, with neither `--wasm` nor `--no-wasm`, the target decides. A `flutte
 
 `flutter_bazel build` builds without running. `flutter_bazel attach --debug-url <uri>` attaches to an app that is already running. `--help` on each command lists every flag.
 
+**Bazel options go after `--`.** In `bazel run <options> @rules_flutter//tools/dev_tool:flutter_bazel -- run …`, the options before `--` configure the build of `flutter_bazel` itself. The tool builds your app with a `bazel build` of its own, which gets only `--config` and `--build-arg`. So that your app never builds without an option you gave, a tool started by `bazel run` compares the configuration `bazel run` built with against the one its own build gets, and refuses an option that would not reach it, naming the option and its `--build-arg`:
+
+```console
+$ bazel run --//:flavor=paid @rules_flutter//tools/dev_tool:flutter_bazel -- run -t //:my_app_macos
+Error: Options given to `bazel run` do not reach the builds flutter_bazel runs:
+  --//:flavor: `bazel run` set paid, the app build would get its default
+...
+  --build-arg=--//:flavor=paid
+```
+
+Pass `--build-arg=--//:flavor=paid` after `--` instead. A compilation mode goes to the tool's own `-c`, as in `-- run -c opt`. An option in a `run:` line of a `.bazelrc` counts as given to `bazel run`; `--run_under` is about running the tool and is left alone. Options that are not part of the build configuration, such as `--jobs` or the remote cache settings, can't be compared and aren't checked. The comparison adds two or three short Bazel commands to the start of each command.
+
+The tool reads the configuration the Bazel server holds right after `bazel run`, and knows it is the run's from the profile Bazel writes to its output base for each command. When another Bazel command used the server in between, it can't be sure, so it refuses and says why; run the command again. It refuses the same way when Bazel writes no profiles there (`--profile`, `--nogenerate_json_trace_profile`). A tool started by [bazel_env](#shorter-commands-with-bazel_env) is given no Bazel options and checks nothing.
+
 ### Shorter commands with bazel_env
 
 [bazel_env.bzl](https://github.com/buildbuddy-io/bazel_env.bzl) puts Bazel-built tools on your `PATH` under names you choose, so the dev tool becomes a two-letter command. Add it to `MODULE.bazel` and declare the tool:

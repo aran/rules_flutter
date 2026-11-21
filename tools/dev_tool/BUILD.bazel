@@ -211,6 +211,10 @@ _UNIT_TESTS = {
             "@dev_tool_deps//:watcher",
         ],
     },
+    "bazel_run_options_test": {
+        "data": glob(["test/fixtures/bazel_config/*.json"]),
+        "deps": _PATH_DEP,
+    },
     "bazel_test": {
         "fakes": True,
         "deps": ["@dev_tool_deps//:logging"],
