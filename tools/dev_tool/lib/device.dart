@@ -153,12 +153,19 @@ Future<ProcessResult> runProcessBounded(
   required Map<String, String> environment,
   required Duration bound,
   required String what,
+
+  /// Given everything the helper has written on stdout so far, each time it
+  /// writes more: for a caller that tells its progress from what it says.
+  void Function(String stdoutSoFar)? onStdout,
 }) async {
   final process = await start(executable, arguments, environment);
   final out = StringBuffer();
   final err = StringBuffer();
   final drained = Future.wait([
-    process.stdout.transform(utf8.decoder).forEach(out.write),
+    process.stdout.transform(utf8.decoder).forEach((chunk) {
+      out.write(chunk);
+      onStdout?.call('$out');
+    }),
     process.stderr.transform(utf8.decoder).forEach(err.write),
   ]);
   final int exitCode;
@@ -3641,14 +3648,21 @@ class IOSDevice extends Device {
   Duration wirelessVmServiceBudget = const Duration(minutes: 15);
 
   /// How long `devicectl device install app` may run, over a cable and over
-  /// the network, before the launch stops it and says what may hold it up.
+  /// the network, before the launch stops it and says what may hold it up:
+  /// this much, plus the bundle's size at the matching rate below.
   ///
-  /// An install takes seconds: a 132 MB debug app copied in full over a cable
-  /// took 4 s. One that has not finished in a minute is waiting on the phone,
-  /// not copying, and devicectl says nothing while it waits. The network gets
-  /// longer for a slower link. Settable so a test can drive the expiry.
+  /// devicectl reports no progress while it waits on the phone (a locked
+  /// one, say) or while it copies, so the bound has to cover both from what
+  /// is known up front. Reaching the phone takes a fraction of a second once
+  /// it is unlocked, and a 132 MB debug app then copied over a cable in 3 to
+  /// 5 s, about 30-45 MB/s. The rates are about a tenth of that, so a bound
+  /// is reached by an install that is stuck, not by one that is big. The
+  /// network gets longer for a slower link. Settable so a test can drive the
+  /// expiry.
   Duration wiredInstallBound = const Duration(seconds: 60);
   Duration wirelessInstallBound = const Duration(minutes: 2);
+  int wiredInstallBytesPerSecond = 4 << 20;
+  int wirelessInstallBytesPerSecond = 1 << 20;
 
   /// When an install still running is said to be slow, with what to check on
   /// the phone. Settable so a test does not wait it out.
@@ -4715,24 +4729,46 @@ if not error.Success():
   /// Install [installPath] on the device, writing devicectl's JSON answer to
   /// [jsonPath].
   ///
-  /// devicectl prints nothing while an install waits on the phone, so the wait
-  /// is bounded like the launch's other steps on the device: [logs] is told
-  /// after [installSlowAfter] what to check, and at the transport's bound the
-  /// install is stopped and the launch fails naming the likely causes.
+  /// devicectl reports no progress while an install waits on the phone or
+  /// copies, so the wait is bounded like the launch's other steps on the
+  /// device, by the bundle's size (see [wiredInstallBound]): [logs] is told
+  /// after [installSlowAfter] what the install is doing and what to check, and
+  /// at the bound the install is stopped and the launch fails saying the same.
+  ///
+  /// What the install is doing comes from devicectl's `--verbose` lines: it
+  /// says when it has the phone's developer services, after which it copies.
+  /// Before that it is waiting on the phone. Stopping devicectl part-way
+  /// leaves nothing in the way of the next install.
   Future<void> _install(
     IOSDeviceInfo info,
     String installPath,
     String jsonPath,
     AppLogStream logs,
   ) async {
-    final bound = info.transport == IOSDeviceTransport.wireless
-        ? wirelessInstallBound
-        : wiredInstallBound;
+    final wireless = info.transport == IOSDeviceTransport.wireless;
+    final bytes = await _bundleBytes(installPath);
+    final perSecond = wireless
+        ? wirelessInstallBytesPerSecond
+        : wiredInstallBytesPerSecond;
+    final bound =
+        (wireless ? wirelessInstallBound : wiredInstallBound) +
+        Duration(
+          microseconds: bytes * Duration.microsecondsPerSecond ~/ perSecond,
+        );
     final app = p.basename(installPath);
+    final size = '${(bytes / (1 << 20)).toStringAsFixed(0)} MB';
+    var copying = false;
+    String waiting() =>
+        'devicectl has not yet reached the phone\'s developer services. '
+        '$_installWaitsOnPhone';
+    String copyStalled() =>
+        'devicectl had reached the phone and was copying it ($size). '
+        '$_installCopyStalls';
     final slow = Timer(installSlowAfter, () {
       logs.add(
-        'Still installing $app on $name after ${installSlowAfter.inSeconds}s; '
-        'an install takes seconds. $_installWaitsOnPhone',
+        'Still installing $app ($size) on $name after '
+        '${installSlowAfter.inSeconds}s: '
+        '${copying ? 'devicectl is copying it.' : waiting()}',
       );
     });
     final ProcessResult result;
@@ -4749,6 +4785,7 @@ if not error.Success():
           'device',
           'install',
           'app',
+          '--verbose',
           '--device',
           info.udid,
           '--json-output',
@@ -4758,11 +4795,13 @@ if not error.Success():
         environment: const {},
         bound: bound,
         what: 'devicectl device install app',
+        onStdout: (said) => copying = said.contains(_installReachedPhone),
       );
     } on HelperTimedOut catch (e) {
       throw StateError(
         'Installing $app on $name did not finish within ${bound.inSeconds}s, '
-        'so it was stopped. $_installWaitsOnPhone Then run again.\n'
+        'so it was stopped: ${copying ? copyStalled() : waiting()} '
+        'Then run again.\n'
         '${e.message}',
       );
     } finally {
@@ -4774,10 +4813,36 @@ if not error.Success():
     }
   }
 
+  /// What `devicectl --verbose` prints once it holds the phone's developer
+  /// services, the last line before it copies.
+  static const _installReachedPhone = 'Acquired usage assertion';
+
   /// What holds an install up at the phone's end.
   static const _installWaitsOnPhone =
-      'One that does not finish is usually waiting on the phone: unlock it, '
-      'and answer a "Trust This Computer?" prompt if one is showing.';
+      'That is usually the phone waiting on someone: unlock it, and answer a '
+      '"Trust This Computer?" prompt if one is showing. The first install '
+      'after a phone restart or an Xcode update also mounts its developer '
+      'disk image, which takes longer.';
+
+  /// What holds up a copy already under way.
+  static const _installCopyStalls =
+      'A copy this slow has usually lost the connection, or the phone has '
+      'locked: check the cable (the network, for a wireless device), and '
+      'unlock the phone.';
+
+  /// The size of the bundle at [path], which is what an install copies.
+  ///
+  /// A path that is not there measures nothing: devicectl refuses it at once
+  /// and says why, which a bound cannot improve on.
+  static Future<int> _bundleBytes(String path) async {
+    final dir = Directory(path);
+    if (!dir.existsSync()) return 0;
+    var bytes = 0;
+    await for (final entry in dir.list(recursive: true, followLinks: false)) {
+      if (entry is File) bytes += await entry.length();
+    }
+    return bytes;
+  }
 
   /// The `installationURL` `devicectl install` reported, from its JSON output.
   ///

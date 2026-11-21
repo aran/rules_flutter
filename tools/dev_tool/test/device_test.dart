@@ -5033,12 +5033,85 @@ Filesystem       1K-blocks    Used Available Use% Mounted on
         said,
         contains(
           allOf(
-            startsWith('Still installing MyApp.app on iOS (TEST-UDID)'),
+            startsWith('Still installing MyApp.app (0 MB) on iOS (TEST-UDID)'),
             contains('unlock it'),
           ),
         ),
       );
       expect(install.signals, [ProcessSignal.sigkill]);
+    });
+
+    // devicectl says nothing while it copies, so a big app's copy is told
+    // from a stuck one only by its size: the bound grows with the bundle.
+    test('gives a bigger app longer to install', () async {
+      final bundle = Directory.systemTemp.createTempSync('big_app_');
+      addTearDown(() => bundle.deleteSync(recursive: true));
+      final app = Directory(p.join(bundle.path, 'Big.app'))..createSync();
+      File(p.join(app.path, 'Big')).writeAsBytesSync(List.filled(4096, 0));
+
+      final install = FakeProcess();
+      final r = launchFaked(
+        appPath: app.path,
+        installProcess: install,
+        onDevice: (device) => device
+          ..installSlowAfter = const Duration(seconds: 10)
+          ..wiredInstallBound = const Duration(milliseconds: 100)
+          // A second for the bundle's 4096 bytes.
+          ..wiredInstallBytesPerSecond = 4096,
+      );
+      // Past the size-blind bound, well within the bundle's share.
+      Timer(const Duration(milliseconds: 400), () => install.complete(0));
+      final launched = await r;
+      expect(install.signals, isEmpty);
+      expect(launched.instance.vmServiceUri, isNotNull);
+    });
+
+    // Once devicectl has the phone's developer services it is copying, and a
+    // copy that stalls is not the phone waiting to be unlocked.
+    test('says a stalled copy was copying', () async {
+      final install = FakeProcess();
+      final said = <String>[];
+      late List<String> installArgs;
+      final launching = launchFaked(
+        installProcess: install,
+        onLog: (line) => said.add(line.text),
+        onRun: (exe, args) {
+          if (args.contains('install')) installArgs = args;
+        },
+        onDevice: (device) => device
+          ..installSlowAfter = const Duration(milliseconds: 100)
+          ..wiredInstallBound = const Duration(milliseconds: 300),
+      );
+      await install.outputAttached;
+      install
+        ..emitStdout('Using verbose logging.')
+        ..emitStdout(
+          '2026-11-20 21:38:45.250-0800  Enabling developer disk image '
+          'services.',
+        )
+        ..emitStdout('2026-11-20 21:38:45.258-0800  Acquired usage assertion.');
+      await expectLater(
+        launching,
+        throwsA(
+          isA<StateError>()
+              .having((e) => e.message, 'message', contains('was copying it'))
+              .having(
+                (e) => e.message,
+                'message',
+                isNot(contains('Trust This Computer?')),
+              ),
+        ),
+      );
+      expect(installArgs, contains('--verbose'));
+      expect(
+        said,
+        contains(
+          allOf(
+            startsWith('Still installing MyApp.app'),
+            contains('devicectl is copying it'),
+          ),
+        ),
+      );
     });
 
     // The installationURL is what names the launched process, so a launch
