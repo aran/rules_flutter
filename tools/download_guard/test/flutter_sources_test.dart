@@ -71,9 +71,8 @@ void main() {
     // `pinned` (flutter/private/pinned.bzl) refuses a missing or malformed
     // digest before any request is made. A site that hands an attribute or a
     // table lookup straight to the download would fetch unchecked whenever
-    // that value happens to be unset. A call to rules_dart's
-    // `fetch_pub_archive`, which refuses a missing digest itself, counts as
-    // pinned when it is loaded from rules_dart and given a `sha256`.
+    // that value happens to be unset. (A hosted pub package is fetched by
+    // rules_dart's `pub_archive_files`, which refuses a missing digest itself.)
     final unchecked = [
       for (final s in sites)
         if (!s.isPinned) '${s.where}: ${s.digest ?? 'no sha256'}',
@@ -84,8 +83,8 @@ void main() {
       reason:
           'Wrap the digest: sha256 = pinned("<artifact>", <digest>), so a '
           'missing one fails the fetch naming the artifact. (A hosted pub '
-          'package goes through fetch_pub_archive from '
-          '@rules_dart//dart/pub:pub_lock_package.bzl, with a sha256.)',
+          "package is fetched by rules_dart's pub_archive_files, which has "
+          'its own check.)',
     );
   });
 }
