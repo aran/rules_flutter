@@ -16,6 +16,7 @@ import 'command_runner.dart';
 import 'device.dart';
 import 'logging.dart';
 import 'machine_protocol.dart';
+import 'phase_log.dart';
 import 'screen.dart';
 import 'session.dart';
 
@@ -28,8 +29,14 @@ class HttpControlChannel {
   final DeviceSession? Function(String appId) _findSession;
   final String _token;
   HttpServer? _server;
-  int _inFlight = 0;
+
+  /// Every request whose handler has not returned yet, and what it is.
+  final Map<HttpRequest, _InFlightRequest> _inFlight = {};
   Completer<void>? _drained;
+
+  /// How long [stop] waits for requests still in flight before it closes
+  /// their connections. See [stop].
+  final Duration drainBound;
 
   /// Distinguishes screenshot temp files taken within the same millisecond,
   /// which concurrent requests otherwise name identically.
@@ -39,6 +46,7 @@ class HttpControlChannel {
     required CommandRunner commandRunner,
     required DeviceSession? Function(String appId) findSession,
     String? token,
+    this.drainBound = const Duration(seconds: 10),
   }) : _commandRunner = commandRunner,
        _findSession = findSession,
        _token = token ?? _generateToken();
@@ -99,6 +107,16 @@ class HttpControlChannel {
   /// the session down and this channel is closed on the way out of the run —
   /// while the request that triggered it is still awaiting its response. A
   /// force-close here would sever that connection mid-response.
+  ///
+  /// The wait is bounded by [drainBound], because what it waits on is any
+  /// handler at all, and one that never returns held a run that had answered
+  /// `daemon.shutdown` for 22 hours. By the time the run stops this channel
+  /// its teardown has finished: queued and running commands have been answered
+  /// "shutting down", and the shutdown commands' own answers flush in
+  /// milliseconds. A handler still going after the bound is waiting on
+  /// something the run's end did not reach. Its connection is closed, so its
+  /// client is told the run has gone rather than left waiting, and the record
+  /// names the request so the handler that would not end can be found.
   Future<void> stop() async {
     final server = _server;
     _server = null;
@@ -106,20 +124,37 @@ class HttpControlChannel {
     // force: false stops the listener and closes idle connections but lets
     // active ones complete.
     await server.close();
-    if (_inFlight > 0) {
-      _drained ??= Completer<void>();
-      await _drained!.future;
+    if (_inFlight.isEmpty) return;
+    final drained = _drained = Completer<void>();
+    try {
+      await drained.future.timeout(drainBound);
+    } on TimeoutException {
+      final stuck = [for (final r in _inFlight.values) r.describe()];
+      _logger.warning({
+        'message': 'http_drain_timed_out',
+        'text':
+            'Stopped waiting after ${drainBound.inMilliseconds}ms for '
+            '${stuck.length == 1 ? 'an HTTP request' : '${stuck.length} HTTP requests'} '
+            'still in flight when the run ended (${stuck.join('; ')}) and '
+            'closed ${stuck.length == 1 ? 'its connection' : 'their connections'}, '
+            'so the run could exit. A handler that outlives the run\'s '
+            'teardown is waiting on something the teardown did not end.',
+        'requests': stuck,
+        'timeoutMs': drainBound.inMilliseconds,
+      });
+      await server.close(force: true);
     }
   }
 
   Future<void> _handleRequest(HttpRequest request) async {
-    _inFlight++;
+    _inFlight[request] = _InFlightRequest(request.method, request.uri.path);
     try {
       await _dispatchRequest(request);
     } finally {
-      _inFlight--;
-      if (_inFlight == 0 && _drained != null && !_drained!.isCompleted) {
-        _drained!.complete();
+      _inFlight.remove(request);
+      if (_inFlight.isEmpty) {
+        final drained = _drained;
+        if (drained != null && !drained.isCompleted) drained.complete();
       }
     }
   }
@@ -247,6 +282,7 @@ class HttpControlChannel {
     }
 
     final params = (parsed['params'] as Map<String, dynamic>?) ?? {};
+    _inFlight[request]?.command = method;
 
     try {
       final result = await _commandRunner.run(method, params);
@@ -703,6 +739,24 @@ class HttpControlChannel {
     if (match == null) return null;
     return Uri.decodeComponent(match.group(1)!);
   }
+}
+
+/// A request [HttpControlChannel] is still handling, as the drain's expiry
+/// names it.
+class _InFlightRequest {
+  final String method;
+  final String path;
+  final Stopwatch _since = Stopwatch()..start();
+
+  /// The machine-protocol command a `POST /command` carries, once its body
+  /// has been read.
+  String? command;
+
+  _InFlightRequest(this.method, this.path);
+
+  String describe() =>
+      '$method $path${command == null ? '' : ' $command'}, '
+      'in flight for ${formatElapsed(_since.elapsed)}';
 }
 
 class _ScreenshotMatch {

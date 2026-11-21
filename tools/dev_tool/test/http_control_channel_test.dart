@@ -9,6 +9,7 @@ import 'package:flutter_bazel_dev_tool/http_control_channel.dart';
 import 'package:flutter_bazel_dev_tool/screen.dart';
 import 'package:flutter_bazel_dev_tool/session.dart';
 import 'package:flutter_bazel_dev_tool/vm_service_client.dart';
+import 'package:logging/logging.dart';
 import 'package:test/test.dart';
 
 import 'loopbacks.dart';
@@ -700,6 +701,75 @@ void main() {
           expect(parsed['result']['message'], 'stopped');
 
           await stopFuture;
+        },
+      );
+
+      test(
+        'stop ends when a request never finishes, and names the request',
+        () async {
+          // The shape of a run that answered `daemon.shutdown` and then sat
+          // for 22 hours: every transport closed but the drain, which waited
+          // on a request whose handler never returned. Nothing in the channel
+          // can tell such a handler from a slow one, so the drain is bounded
+          // and the expiry says which request it gave up on.
+          final bounded = HttpControlChannel(
+            commandRunner: commandRunner,
+            findSession: (_) => null,
+            token: 'test-token-abc',
+            drainBound: const Duration(milliseconds: 200),
+          );
+          await bounded.start();
+          addTearDown(bounded.stop);
+
+          final entered = Completer<void>();
+          final release = Completer<void>();
+          commandRunner.register('test.forever', (_) async {
+            entered.complete();
+            await release.future;
+            return {'message': 'too late'};
+          });
+
+          final records = <LogRecord>[];
+          final logs = Logger.root.onRecord.listen(records.add);
+          addTearDown(logs.cancel);
+
+          final request = await client.postUrl(
+            bounded.uri.replace(
+              path: '/command',
+              query: 'token=test-token-abc',
+            ),
+          );
+          request.write(json.encode({'method': 'test.forever'}));
+          final answer = request.close().then<Object?>(
+            (response) => response.drain<void>(),
+            onError: (Object e) => e,
+          );
+          await entered.future;
+
+          await bounded.stop().timeout(
+            const Duration(seconds: 10),
+            onTimeout: () => fail('stop() is still waiting on the request'),
+          );
+
+          // The client is told the connection is gone rather than left
+          // waiting on a run that has ended.
+          expect(await answer, isA<HttpException>());
+
+          final expired = records
+              .map((r) => r.object)
+              .whereType<Map>()
+              .where((m) => m['message'] == 'http_drain_timed_out')
+              .toList();
+          expect(expired, hasLength(1));
+          expect(
+            expired.single['text'],
+            contains('POST /command test.forever'),
+          );
+
+          // The handler finishing after its connection was closed is quiet:
+          // it writes to a closed connection and nothing escapes.
+          release.complete();
+          await pumpEventQueue();
         },
       );
 

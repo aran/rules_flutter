@@ -321,7 +321,10 @@ _UNIT_TESTS = {
         "data": glob(["test/*.dart"]),
     },
     "host_tools_test": {"deps": _PATH_DEP},
-    "http_control_channel_test": {"loopbacks": True},
+    "http_control_channel_test": {
+        "loopbacks": True,
+        "deps": ["@dev_tool_deps//:logging"],
+    },
     "logging_test": {},
     "machine_protocol_test": {
         "fakes": True,
