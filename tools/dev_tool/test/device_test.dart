@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:clock/clock.dart';
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter_bazel_dev_tool/child_processes.dart';
 import 'package:flutter_bazel_dev_tool/device.dart';
 import 'package:flutter_bazel_dev_tool/web_bundle_facts.dart';
 import 'package:flutter_bazel_dev_tool/key_press.dart';
@@ -3772,6 +3773,39 @@ Filesystem       1K-blocks    Used Available Use% Mounted on
         expect(started.single.$1, '/bundled/screenshot');
         expect(started.single.$3['RUNFILES_MANIFEST_FILE'], '/manifest');
       },
+    );
+
+    test(
+      'a helper killed at its bound has exited before the caller hears',
+      () async {
+        // Otherwise the tool still holds it as a child at exit, kills it a
+        // second time and reports it as one teardown missed: what
+        // `flutter_bazel devices` said of a `Chrome --version` that a busy Mac
+        // took more than its bound to answer.
+        Object? error;
+        try {
+          await runProcessBounded(
+            (exe, args, env) => startChildProcess(exe, args, environment: env),
+            'sleep',
+            const ['30'],
+            environment: const {},
+            bound: const Duration(milliseconds: 200),
+            what: '`sleep 30`',
+          );
+        } on HelperTimedOut catch (e) {
+          error = e;
+        }
+        expect(
+          error,
+          isA<HelperTimedOut>().having(
+            (e) => e.message,
+            'message',
+            allOf(contains('was killed.'), isNot(contains('had not exited'))),
+          ),
+        );
+        expect(ChildProcesses.livePids, isEmpty);
+      },
+      testOn: '!windows',
     );
 
     test('says so plainly when the helper wedged without a word', () async {

@@ -193,6 +193,121 @@ void main() {
       expect(lookup.androidAbsence, contains('no Android SDK'));
     });
   });
+
+  group('Chrome', () {
+    Future<(String, List<String>)> chromeOf(
+      String executable,
+      Map<String, ProcessResult> answers, {
+      bool windowsHost = false,
+    }) async {
+      final calls = <String>[];
+      final host = await DeviceDiscovery(
+        androidSdk: const _FakeAndroidSdk(null),
+        run: (exe, args) async {
+          final call = [exe, ...args].join(' ');
+          calls.add(call);
+          return answers[call] ?? ProcessResult(0, 1, '', '');
+        },
+        appleHost: false,
+        windowsHost: windowsHost,
+      ).hostDevices(chrome: executable);
+      final chrome = host.singleWhere((d) => d.kind == 'chrome');
+      return (
+        chrome.sdk,
+        [
+          for (final c in calls)
+            if (!c.startsWith('sw_vers')) c,
+        ],
+      );
+    }
+
+    test('in an app bundle, its version is read from Info.plist, '
+        'never by starting it', () async {
+      const exe =
+          '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+      final (version, calls) = await chromeOf(exe, {
+        'plutil -convert json -o - '
+                '/Applications/Google Chrome.app/Contents/Info.plist':
+            ProcessResult(
+              0,
+              0,
+              jsonEncode({
+                'CFBundleExecutable': 'Google Chrome',
+                'CFBundleShortVersionString': '157.0.8103.80',
+              }),
+              '',
+            ),
+      });
+      expect(version, 'Google Chrome 157.0.8103.80');
+      expect(calls, everyElement(isNot(startsWith(exe))));
+    });
+
+    test('on Windows, its version is the registry\'s', () async {
+      final (version, calls) = await chromeOf(
+        r'C:\Program Files\Google\Chrome\Application\chrome.exe',
+        {
+          r'reg query HKEY_CURRENT_USER\Software\Google\Chrome\BLBeacon '
+              '/v version': ProcessResult(
+            0,
+            0,
+            '\r\nHKEY_CURRENT_USER\\Software\\Google\\Chrome\\BLBeacon\r\n'
+                '    version    REG_SZ    157.0.8103.80\r\n\r\n',
+            '',
+          ),
+        },
+        windowsHost: true,
+      );
+      expect(version, 'Google Chrome 157.0.8103.80');
+      expect(calls, everyElement(isNot(contains('chrome.exe'))));
+    });
+
+    test('on Windows, another browser\'s version is not Chrome\'s', () async {
+      final (edge, edgeCalls) = await chromeOf(
+        r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
+        {
+          r'reg query HKEY_CURRENT_USER\Software\Microsoft\Edge\BLBeacon '
+              '/v version': ProcessResult(
+            0,
+            0,
+            '    version    REG_SZ    150.0.1\r\n',
+            '',
+          ),
+        },
+        windowsHost: true,
+      );
+      expect(edge, 'Microsoft Edge 150.0.1');
+      expect(edgeCalls, everyElement(isNot(contains('Google'))));
+
+      final (other, otherCalls) = await chromeOf(
+        r'C:\Tools\chromium\chrome-win\thorium.exe',
+        {},
+        windowsHost: true,
+      );
+      expect(other, 'unknown');
+      expect(otherCalls, isEmpty);
+    });
+
+    test('outside an app bundle on Linux, it says with --version', () async {
+      final (version, calls) = await chromeOf('/usr/bin/google-chrome', {
+        '/usr/bin/google-chrome --version': ProcessResult(
+          0,
+          0,
+          'Google Chrome 157.0.8103.80 \n',
+          '',
+        ),
+      });
+      expect(version, 'Google Chrome 157.0.8103.80');
+      expect(calls, ['/usr/bin/google-chrome --version']);
+    });
+
+    test('is listed when its version cannot be read', () async {
+      final (version, _) = await chromeOf(
+        '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+        {},
+      );
+      expect(version, 'unknown');
+    });
+  });
 }
 
 final _arm64Mac = Abi.current() == Abi.macosArm64;

@@ -166,10 +166,17 @@ Future<ProcessResult> runProcessBounded(
     exitCode = await process.exitCode.timeout(bound);
   } on TimeoutException {
     process.kill(ProcessSignal.sigkill);
+    // Until it has exited it is still a child this tool must not leave
+    // behind, and the tool's exit would kill it again and report it as one
+    // teardown missed. SIGKILL cannot be refused, so the wait is short; one
+    // that is not is reported, not waited out.
+    final exited = await _exitedWithin(process, bound);
     throw HelperTimedOut(
       '$what (pid ${process.pid}) did not answer within '
-      '${bound.inMilliseconds}ms and was killed. What it had written by then, '
-      'on stderr: ${err.isEmpty ? '(nothing)' : err}',
+      '${bound.inMilliseconds}ms and was killed'
+      '${exited ? '' : ', and had not exited ${bound.inMilliseconds}ms later'}'
+      '. What it had written by then, on stderr: '
+      '${err.isEmpty ? '(nothing)' : err}',
     );
   }
   await drained;

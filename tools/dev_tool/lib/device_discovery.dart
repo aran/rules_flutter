@@ -174,13 +174,19 @@ class DeviceDiscovery {
   /// Whether to ask `simctl` and `devicectl`, which exist only on macOS.
   final bool appleHost;
 
+  /// Whether Chrome's version is the registry's to say, as on Windows, where
+  /// `chrome.exe --version` is not supported.
+  final bool windowsHost;
+
   DeviceDiscovery({
     required this.androidSdk,
     ProcessRunSync? run,
     Duration bound = deviceLookupBound,
     bool? appleHost,
+    bool? windowsHost,
   }) : _run = run ?? boundedRunner(bound),
-       appleHost = appleHost ?? Platform.isMacOS;
+       appleHost = appleHost ?? Platform.isMacOS,
+       windowsHost = windowsHost ?? Platform.isWindows;
 
   /// Every simulator, iOS device and Android device the lookups report, in
   /// any state.
@@ -354,8 +360,7 @@ class DeviceDiscovery {
   Future<DiscoveredDevice> _chrome(String executable) async {
     var version = 'unknown';
     try {
-      final result = await _run(executable, ['--version']);
-      if (result.exitCode == 0) version = '${result.stdout}'.trim();
+      version = await _chromeVersion(executable) ?? version;
     } catch (e) {
       // The browser is listed all the same, as upstream lists it; only its
       // version is unknown.
@@ -378,6 +383,64 @@ class DeviceDiscovery {
       available: true,
       state: 'installed',
     );
+  }
+
+  /// What Chrome says it is (`Google Chrome 157.0.8103.80`), asked without
+  /// starting it, or null when the answer has no version.
+  ///
+  /// Listing devices starts no browser. On macOS the app bundle's
+  /// `Info.plist` holds the version that `--version` prints, and `plutil`
+  /// reads it in milliseconds where `--version` loads the browser and took
+  /// over three seconds on a busy Mac. On Windows `chrome.exe --version` is
+  /// not supported, so the version comes from the registry, as upstream reads
+  /// it, for the browser [executable] is. Elsewhere (Linux, or a `CHROME_EXECUTABLE` outside an app bundle)
+  /// `--version` is what there is.
+  Future<String?> _chromeVersion(String executable) async {
+    if (windowsHost) {
+      // Each browser keeps its version under its own key, which upstream
+      // reads for Chrome and Edge alike. Another executable has no key to
+      // read, so its version is unknown rather than Chrome's.
+      final (key, name) = switch (p.windows
+          .basename(executable)
+          .toLowerCase()) {
+        'chrome.exe' => (r'Google\Chrome', 'Google Chrome'),
+        'msedge.exe' => (r'Microsoft\Edge', 'Microsoft Edge'),
+        _ => (null, null),
+      };
+      if (key == null) return null;
+      final result = await _run('reg', [
+        'query',
+        'HKEY_CURRENT_USER\\Software\\$key\\BLBeacon',
+        '/v',
+        'version',
+      ]);
+      if (result.exitCode != 0) return null;
+      final parts = '${result.stdout}'.trim().split(RegExp(r'\s+'));
+      return parts.length > 2 ? '$name ${parts.last}' : null;
+    }
+    final contents = p.dirname(p.dirname(executable));
+    if (p.basename(p.dirname(executable)) == 'MacOS' &&
+        p.basename(contents) == 'Contents' &&
+        p.extension(p.dirname(contents)) == '.app') {
+      final result = await _run('plutil', [
+        '-convert',
+        'json',
+        '-o',
+        '-',
+        p.join(contents, 'Info.plist'),
+      ]);
+      if (result.exitCode != 0) return null;
+      final info = jsonDecode('${result.stdout}');
+      if (info case {
+        'CFBundleExecutable': final String name,
+        'CFBundleShortVersionString': final String version,
+      }) {
+        return '$name $version';
+      }
+      return null;
+    }
+    final result = await _run(executable, ['--version']);
+    return result.exitCode == 0 ? '${result.stdout}'.trim() : null;
   }
 }
 
