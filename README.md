@@ -14,6 +14,21 @@ rules_flutter compiles Dart to kernel or AOT native code, bundles assets, and pa
    starts itself can't be told where. Set `use_local_fonts = False` to keep
    fetching them from Google's font CDN. See
    [Web integration tests](#web-integration-tests).
+2. On a `flutter.checkout` SDK, a `flutter_web_integration_test` fails
+   analysis unless the checkout has the fallback fonts its engine names
+   (`engine/src/flutter/third_party/google_fonts_for_unit_tests`): the test
+   now serves those fonts itself, by the same `use_local_fonts` default. Run
+   `gclient sync` in the checkout, or set `use_local_fonts = False` on the
+   test.
+3. On a `flutter.custom_engine` or `flutter.custom_sdk` whose engine's list
+   of fallback fonts differs from the Flutter release's, a
+   `flutter_web_integration_test` can fail at the end of its run, naming a
+   font the page asked for. The test serves a release's fonts (its
+   `flutter_version`'s, or the default toolchain's for a
+   `flutter.custom_sdk`) and fails on a request it can't answer, where the
+   engine would draw boxes in place of the glyphs. Set
+   `use_local_fonts = False` on the test to fetch fonts from the CDN as
+   before.
 
 ## Road to 1.0
 
