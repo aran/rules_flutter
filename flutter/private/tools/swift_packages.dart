@@ -21,7 +21,7 @@ import 'pub_runfiles.dart';
 const _config = String.fromEnvironment('rules_flutter.swift_packages.config');
 
 /// The rules_swift_package_manager version rules_flutter's own tests build
-/// plugins' Swift packages with (`e2e/ios_example/MODULE.bazel`).
+/// plugins' Swift packages with (`e2e/apps/MODULE.bazel`).
 const rulesSwiftPackageManagerVersion = '1.25.0';
 
 /// What a manifest's `.package(url:, ...)` requires of a package, as

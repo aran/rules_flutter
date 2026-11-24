@@ -1090,11 +1090,11 @@ dart_package_metadata(
 
 Every application that reaches the package bundles each asset at `flutter_assets/packages/<package>/<name>` and lists it in `AssetManifest`, as `flutter build` bundles a hook's data asset. So `rootBundle.load('packages/glyphs/glyphs/index.json')` reads it. The application's own package counts too, whether or not a library in its `deps` names the declaration. Web builds bundle them as well, under the bundle's `assets/`.
 
-A debug build runs no hooks and ships every declared asset. In a release or profile build, native or web, a package with a link hook receives its declared assets and ships only those the hook emits (see [Link hooks](#link-hooks)). `e2e/package_assets/own_assets` loads one in a running app.
+A debug build runs no hooks and ships every declared asset. In a release or profile build, native or web, a package with a link hook receives its declared assets and ships only those the hook emits (see [Link hooks](#link-hooks)). `e2e/packages/package_assets/own_assets` loads one in a running app.
 
 ### Link hooks
 
-A package can choose what it ships from how the app uses it, as with `flutter build`. Mark a `final class` with `@RecordUse()` from `package:meta` (1.19 or later). Then write a `hook/link.dart` that reads the recorded uses with `package:record_use` and emits data assets with `package:data_assets`. The hook may import pure Dart from its own package's `lib/`, but not Flutter. This is [`e2e/package_assets`](e2e/package_assets), where the hook ships only the glyphs the app constructs:
+A package can choose what it ships from how the app uses it, as with `flutter build`. Mark a `final class` with `@RecordUse()` from `package:meta` (1.19 or later). Then write a `hook/link.dart` that reads the recorded uses with `package:record_use` and emits data assets with `package:data_assets`. The hook may import pure Dart from its own package's `lib/`, but not Flutter. This is [`e2e/packages/package_assets`](e2e/packages/package_assets), where the hook ships only the glyphs the app constructs:
 
 ```starlark
 # glyphs/BUILD.bazel
@@ -1156,7 +1156,7 @@ flutter_application(
 
 What a library loads at run time is bundled beside it, as a native build that links it installs it: the libraries a `cc_shared_library` names in `dynamic_deps`, theirs in turn, and a prebuilt shared library (a `cc_import`) its `deps` link against. So `native_deps` needs only the libraries your Dart code opens. A library one of them links by another route, such as a `linkopts` flag, is not found this way: name it in `native_deps` too.
 
-You can instead bind with `@Native(assetId: ...)` and let the Dart VM find the library. Declare it as a code asset with rules_dart's `dart_code_asset`, and name it in the `code_assets` of the package's `dart_package_metadata`, as a pub package's build hook would supply it. Every program that depends on the package then bundles the library, wrapped in a framework of its own on iOS and macOS (`libfoo.dylib` as `foo.framework/foo`, as `flutter build` wraps it) and under its file name elsewhere, and maps the id to it. An application maps it in `flutter_assets/NativeAssetsManifest.json`, which the engine reads at startup, as `flutter build` ships it. [`e2e/ffi_example`](e2e/ffi_example/BUILD.bazel) shows both styles side by side.
+You can instead bind with `@Native(assetId: ...)` and let the Dart VM find the library. Declare it as a code asset with rules_dart's `dart_code_asset`, and name it in the `code_assets` of the package's `dart_package_metadata`, as a pub package's build hook would supply it. Every program that depends on the package then bundles the library, wrapped in a framework of its own on iOS and macOS (`libfoo.dylib` as `foo.framework/foo`, as `flutter build` wraps it) and under its file name elsewhere, and maps the id to it. An application maps it in `flutter_assets/NativeAssetsManifest.json`, which the engine reads at startup, as `flutter build` ships it. [`e2e/packages/ffi_example`](e2e/packages/ffi_example/BUILD.bazel) shows both styles side by side.
 
 #### Choosing the library that serves an asset id
 
@@ -2815,7 +2815,7 @@ The dev tool reads the policy from `<bundle>.serving.json`, which the build writ
 | Windows | Android | Yes | Yes | rules_android handles the transition |
 | Windows | Web | Yes | Yes | |
 
-The gap is from one desktop OS to another. Flutter publishes no `gen_snapshot` that compiles for Linux or Windows on another OS, so build debug bundles across, or build release on the target OS. [`e2e/cross_compile_example`](e2e/cross_compile_example/MODULE.bazel) builds a Linux bundle on a Mac with the `llvm` module's toolchains.
+The gap is from one desktop OS to another. Flutter publishes no `gen_snapshot` that compiles for Linux or Windows on another OS, so build debug bundles across, or build release on the target OS. [`e2e/apps/cross_compile_example`](e2e/apps/cross_compile_example/BUILD.bazel) builds a Linux bundle on a Mac with the `llvm` module's toolchains.
 
 ### Release builds and permissions
 
@@ -5000,7 +5000,7 @@ The `e2e/` directory holds working workspaces, each with its own tests:
 | `e2e/apps/android_example` | An Android APK built three ways, with APK content checks. |
 | `e2e/apps/desktop_example` | One app built for Linux and for Windows, each three ways, with bundle checks. |
 | `e2e/apps/web_example` | WASM-with-JavaScript-fallback, WASM-only and JavaScript web builds with `web_assets`, and a WASM-only app dart2js can't compile. |
-| `e2e/cross_compile_example` | A Linux bundle cross-compiled from macOS. |
+| `e2e/apps/cross_compile_example` | A Linux bundle cross-compiled from macOS. |
 | `e2e/apps/multi_window_example` | Multi-window macOS and multi-scene iOS with `FlutterEngineGroup`. |
 | `e2e/apps/integration_test` | `package:integration_test` suites run in a real app, reported per test. |
 | `e2e/custom_engine` | Builds against a local Flutter checkout and its engine, chosen per build. |

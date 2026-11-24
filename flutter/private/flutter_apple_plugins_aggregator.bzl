@@ -74,7 +74,7 @@ def _flutter_apple_plugins_aggregator_impl(ctx):
     # unconditionally and rejects deps that lack one of those providers
     # ('//:__app_apple_plugins does not have mandatory providers').
     # The zero-plugin case (apps with no pub Apple plugins, e.g.
-    # e2e/macos_example) still needs an aggregator that satisfies the
+    # e2e/apps/macos_example) still needs an aggregator that satisfies the
     # contract. cc_common.merge_cc_infos and SwiftInfo handle empty lists
     # cleanly and produce no-op merged providers.
     providers = [

@@ -422,7 +422,7 @@ def _spokes_state_their_resolved_version_test_impl(ctx):
     it has to hold for the plugin and library shapes as well as the plain
     `dart_library` one rules_dart emits.
 
-    `e2e/dual_hub` is the other half of this: it pins that two spokes stating
+    `e2e/packages/dual_hub` is the other half of this: it pins that two spokes stating
     *different* versions actually fail a build that collects both.
     """
     env = unittest.begin(ctx)

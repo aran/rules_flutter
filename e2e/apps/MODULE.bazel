@@ -1,4 +1,4 @@
-"E2e regression: Flutter apps per platform, what the platform rules make. `//android_example` is an Android APK built three ways, with APK content checks; `//integration_test` is package:integration_test suites run in a real app, reported per test, by `flutter_*_integration_test`; `//macos_example`, `//ios_example` and `//multi_window_example` are full macOS and iOS apps composed with rules_apple and rules_swift (multi-window and multi-scene with FlutterEngineGroup for the last); the root package is hello_world, a minimal app on every platform (kernel, AOT, assets, tests, profile builds, macOS, iOS, Android, Linux, Windows and web), at the module root as `flutter create` lays one out; `//web_example` is web applications (WASM only, WASM with a JS fallback, and JS); `//desktop_example` is Linux and Windows desktop apps, each with the runner flutter create makes, a Bazel-generated runner and (on Windows) a custom cc_binary runner."
+"E2e regression: Flutter apps per platform, what the platform rules make. `//cross_compile_example` is a Linux bundle cross-compiled from macOS with the hermetic LLVM toolchains; `//android_example` is an Android APK built three ways, with APK content checks; `//integration_test` is package:integration_test suites run in a real app, reported per test, by `flutter_*_integration_test`; `//macos_example`, `//ios_example` and `//multi_window_example` are full macOS and iOS apps composed with rules_apple and rules_swift (multi-window and multi-scene with FlutterEngineGroup for the last); the root package is hello_world, a minimal app on every platform (kernel, AOT, assets, tests, profile builds, macOS, iOS, Android, Linux, Windows and web), at the module root as `flutter create` lays one out; `//web_example` is web applications (WASM only, WASM with a JS fallback, and JS); `//desktop_example` is Linux and Windows desktop apps, each with the runner flutter create makes, a Bazel-generated runner and (on Windows) a custom cc_binary runner."
 
 module(name = "rules_flutter_e2e_apps")
 
@@ -38,6 +38,10 @@ flutter_pub = use_extension("@rules_flutter//flutter/pub:extensions.bzl", "pub")
 flutter_pub.from_lock(
     name = "android_deps",
     lock = "//android_example:pubspec.lock",
+)
+flutter_pub.from_lock(
+    name = "cross_compile_deps",
+    lock = "//cross_compile_example:pubspec.lock",
 )
 flutter_pub.from_lock(
     name = "desktop_deps",
@@ -80,7 +84,7 @@ flutter_pub.from_lock(
 
 use_repo(flutter, "flutter_ios_engine", "flutter_macos_engine", "flutter_web_sdk")
 
-use_repo(flutter_pub, "android_deps", "desktop_deps", "hello_world_deps", "integration_test_deps", "ios_deps", "macos_deps", "multi_window_deps", "web_deps")
+use_repo(flutter_pub, "android_deps", "cross_compile_deps", "desktop_deps", "hello_world_deps", "integration_test_deps", "ios_deps", "macos_deps", "multi_window_deps", "web_deps")
 
 # Android, as the README's Android section sets it up.
 bazel_dep(name = "rules_android", version = "0.8.1")
@@ -257,7 +261,14 @@ use_repo(maven, "rules_flutter_maven")
 # example in .bazelrc.user, for builds that run on a Linux arm64 worker):
 # registering it here would make every build fetch llvm-project's sources,
 # which toolchain resolution loads the generated package from.
-bazel_dep(name = "llvm", version = "0.8.26", dev_dependency = True)
+#
+# The same module gives `//cross_compile_example` its LLVM cross toolchains
+# for Linux x86_64, so it is a normal dependency. They are not registered here
+# either: the platform `//cross_compile_example:linux_x64_llvm` names them, so
+# only builds for that platform use them, and every other Linux build of the
+# module, on a Linux host as on a Mac, resolves the toolchain it would without
+# them.
+bazel_dep(name = "llvm", version = "0.8.26")
 
 llvm_tc = use_extension("@llvm//extensions:toolchain.bzl", "toolchain", dev_dependency = True)
 llvm_tc.exec(

@@ -9,7 +9,7 @@ assemble.
 
 A macOS app's engine import carries the engine's dSYM only for a release build
 with `--apple_generate_dsym`: no other build reads the 165 MB xcframework that
-holds it. The release case itself is checked in e2e/macos_example
+holds it. The release case itself is checked in e2e/apps/macos_example
 (`verify_macos_release_dsym_*_test`), which downloads it.
 """
 

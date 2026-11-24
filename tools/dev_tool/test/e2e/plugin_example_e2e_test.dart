@@ -1,5 +1,5 @@
 @Tags(['e2e'])
-/// End-to-end screenshot tests for `e2e/plugin_example`.
+/// End-to-end screenshot tests for `e2e/packages/plugin_example`.
 ///
 /// Validates that the demonstrator app launches and renders a non-blank
 /// frame across every platform `rules_flutter` supports. The screenshot is

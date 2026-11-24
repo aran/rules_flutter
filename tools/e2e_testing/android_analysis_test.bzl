@@ -111,7 +111,7 @@ _SETTINGS = {
     str(Label("@rules_dart//dart:split_debug_info")): True,
 }
 
-# Two ABIs, as `:app_two_abis` in e2e/android_example builds them.
+# Two ABIs, as `//android_example:app_two_abis` in e2e/apps builds them.
 _TWO_ABIS = {str(Label("@rules_android//flags:android_platforms")): [
     str(Label("@rules_android//:arm64-v8a")),
     str(Label("@rules_android//:armeabi-v7a")),

@@ -1,13 +1,13 @@
 load("@rules_flutter//flutter:linux.bzl", "flutter_linux_app", "flutter_linux_engine", "flutter_linux_registrant_gen", "flutter_linux_runner_lib_gen")
 
-package(default_visibility = ["//:__pkg__"])
+package(default_visibility = ["//cross_compile_example:__pkg__"])
 
 # What Flutter's own build (CMake) gives the Linux runner that `flutter create`
 # writes, which the runner relies on without saying so: the engine's headers and
 # library, GTK, and the project's `linux/` directory on the include path (for
 # `flutter/generated_plugin_registrant.h`). The targets here compile and link
 # small programs that use the runner's includes and calls, so each one names the
-# part of that contract it observes. Nothing runs: `//:linux_x64_debug_test`
+# part of that contract it observes. Nothing runs: `//cross_compile_example:linux_x64_debug_test`
 # builds them for Linux. Each is `target_compatible_with` Linux, so `//...` on
 # another host skips it rather than failing to analyse it.
 
@@ -27,7 +27,7 @@ filegroup(
 flutter_linux_runner_lib_gen(
     name = "probe_engine_api",
     srcs = ["probes/engine_api.cc"],
-    application = "//:cross_app",
+    application = "//cross_compile_example:cross_app",
     application_id = "com.example.stock_runner.probe_engine_api",
     engine = ":engine",
     registrant = ":committed_registrant",
@@ -39,7 +39,7 @@ flutter_linux_runner_lib_gen(
 flutter_linux_runner_lib_gen(
     name = "probe_gdk_x11",
     srcs = ["probes/gdk_x11.cc"],
-    application = "//:cross_app",
+    application = "//cross_compile_example:cross_app",
     application_id = "com.example.stock_runner.probe_gdk_x11",
     engine = ":engine",
     registrant = ":committed_registrant",
@@ -51,14 +51,14 @@ flutter_linux_runner_lib_gen(
 # runner includes it under.
 flutter_linux_registrant_gen(
     name = "generated_registrant",
-    application = "//:cross_app",
+    application = "//cross_compile_example:cross_app",
     target_compatible_with = ["@platforms//os:linux"],
 )
 
 flutter_linux_runner_lib_gen(
     name = "probe_generated_registrant",
     srcs = ["probes/generated_registrant.cc"],
-    application = "//:cross_app",
+    application = "//cross_compile_example:cross_app",
     application_id = "com.example.stock_runner.probe_generated_registrant",
     engine = ":engine",
     registrant = ":generated_registrant",
@@ -70,7 +70,7 @@ flutter_linux_runner_lib_gen(
 # CMake defines from the project's GTK application id.
 flutter_linux_app(
     name = "stock_runner_linux",
-    application = "//:cross_app",
+    application = "//cross_compile_example:cross_app",
     application_id = "com.example.stock_runner.stock_runner_linux",
     target_compatible_with = ["@platforms//os:linux"],
 )
@@ -79,7 +79,7 @@ flutter_linux_runner_lib_gen(
     name = "stock_runner_generated_registrant",
     srcs = glob(["linux/runner/*.cc"]),
     hdrs = glob(["linux/runner/*.h"]),
-    application = "//:cross_app",
+    application = "//cross_compile_example:cross_app",
     application_id = "com.example.stock_runner.stock_runner_generated_registrant",
     engine = ":engine",
     registrant = ":generated_registrant",

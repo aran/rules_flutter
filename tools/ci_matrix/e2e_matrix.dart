@@ -345,7 +345,8 @@ const e2eEntries = <E2eEntry>[
     },
   ),
   E2eEntry(
-    'cross_compile_example',
+    'apps',
+    patterns: ['//cross_compile_example/...'],
     runs: {
       Os.macos:
           'the Linux bundle cross-compiled from a Mac: the macOS-to-Linux C++ '

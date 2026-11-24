@@ -498,7 +498,7 @@ class NativePipelineAssembler {
       // compiler starts in. A source-assembled (codegen) app, or one whose
       // `main` sits outside its package's `lib/`, mounts `filesystemRoots`
       // under the `org-dartlang-app` scheme; a plain app has none —
-      // `e2e/macos_example`'s `:app_flutter` dev config carries
+      // `e2e/apps/macos_example`'s `:app_flutter` dev config carries
       // `filesystemRoots: []`, and `NativeCompilerConfig` gates the scheme flag
       // on that list — so a scheme URI would resolve to nothing there. The
       // build's registrant lives under the output directory of the app's own

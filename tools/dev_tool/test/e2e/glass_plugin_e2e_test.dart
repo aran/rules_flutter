@@ -1,7 +1,7 @@
 @Tags(['e2e'])
 /// End-to-end: a plugin written in the workspace that ships fragment shaders.
 ///
-/// `e2e/plugin_example`'s `//glass_app` draws with `//glass_plugin`'s two
+/// `e2e/packages/plugin_example`'s `glass_app` draws with `glass_plugin`'s two
 /// shaders — one as a `Paint.shader`, one as an `ImageFilter.shader` inside a
 /// `BackdropFilter` — reads the pixels back, calls the plugin's Swift or
 /// Kotlin, and prints its verdict as one `glass_results` line. That covers

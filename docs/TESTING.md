@@ -898,16 +898,16 @@ cd e2e/packages && bazel test //package_assets/...   # the link hook tests on an
   SDK build *that workspace's* hooks before the tool's `main` runs at all, so
   the process dies before `daemon.connected`. The hook's actual error is in
   `<workspace>/.dart_tool/hooks_runner/<pkg>/<hash>/stderr.txt`.
-- `cross_compile_example` sets no `--platforms` for the workspace. Its
-  `:linux_x64_debug_test` is a `build_test` of every Linux target built for
+- `cross_compile_example` sets no `--platforms` for the module. Its
+  `//cross_compile_example:linux_x64_debug_test` is a `build_test` of every Linux target built for
   `:linux_x64_llvm` (`linux_x64` with the LLVM toolchains, which only that
   platform names) with `-c dbg` by a transition, so a plain `bazel test //...` on a
   Mac checks the cross build, and the Linux targets themselves, compatible with
   Linux alone, are skipped in the host's configuration. To build the bundle
   itself for a VM, name the platform on the command line:
   ```sh
-  cd e2e/cross_compile_example
-  bazel build --platforms=//:linux_x64_llvm -c dbg :cross_linux
+  cd e2e/apps
+  bazel build --platforms=//cross_compile_example:linux_x64_llvm -c dbg //cross_compile_example:cross_linux
   ```
 
 ### `e2e/apps/integration_test`
@@ -1147,7 +1147,7 @@ finds a gap before a push.
 | `packages` (`//codegen/...`) | macOS, Linux, Windows | Native Assets loaded by each host's `flutter_tester` | |
 | `packages` (`//plugin_example/...`) | macOS, Linux, Windows (the tests tagged `windows_host`) | each platform's implementations of real pub plugins; on Windows also one arm64 APK, whose AAR resources are the longest paths aapt2 opens ("Windows and MAX_PATH") | |
 | `packages` (`//ffi_example/...`) | macOS, Linux, Windows | native libraries in each platform's bundle, and a plugin with a Dart plugin class and `native_deps` (`//ffi_example/plugin_class`) | |
-| `cross_compile_example` | macOS | the Mac-to-Linux cross toolchain | Linux: a native build is `hello_world`'s; Windows: no such pair |
+| `apps` (`//cross_compile_example/...`) | macOS | the Mac-to-Linux cross toolchain | Linux: a native build is `hello_world`'s; Windows: no such pair |
 | `apps` (`//macos_example/...`, `//ios_example/...`, `//multi_window_example/...`) | macOS | Apple-only features | Linux, Windows: Apple-only |
 | `apps` (`//integration_test/...`) | macOS, Linux, Windows | the integration test rules building the app and test of each case, the Android and iOS apps included on macOS; on macOS and Linux the web tests in headless Chrome, and on Linux the Linux ones on the pinned Linux runtime, fetched with every file of it and of the Chrome that loads it checked against the oldest supported host; on Windows the Windows ones building (the Android tests, which run on an emulator pinned for macOS and Linux only, are skipped there). The tests that need a desktop session, a simulator or an emulator are built and not run: CI never runs a test that needs one | |
 | `pub_resolve` | Linux | a monorepo's path pub packages and a fork of a hosted one, built from the workspace targets the lock maps (platform-neutral); its `:render_test` runs the app in the pinned headless Chrome with the pinned Linux runtime | macOS, Windows: the same again |
@@ -1311,7 +1311,7 @@ build does not.
 
 ### Curated code assets (no authoring needed)
 
-A pub package shipping a build hook is first checked against rules_dart's curated registry (`@rules_dart//dart/ext:registry.bzl`). Where rules_dart provides a Bazel replacement — `sqlite3` today — `flutter_pub.from_lock()` attaches it to that package automatically, so an app depending on `drift` gets `libsqlite3` without naming it and without an overlay. `e2e/ffi_example` covers this end to end; its `verify_*_runtime_test` targets assert the library actually loaded.
+A pub package shipping a build hook is first checked against rules_dart's curated registry (`@rules_dart//dart/ext:registry.bzl`). Where rules_dart provides a Bazel replacement — `sqlite3` today — `flutter_pub.from_lock()` attaches it to that package automatically, so an app depending on `drift` gets `libsqlite3` without naming it and without an overlay. `e2e/packages/ffi_example` covers this end to end; its `verify_*_runtime_test` targets assert the library actually loaded.
 
 A package with a hook that *nothing* replaces is recorded, and `flutter_application` fails when it reaches one — the alternative is a clean build whose `*.native_assets.json` is one entry short and which dies at runtime on an unresolved `@Native` symbol. Two ways out: write an overlay (below), or declare the hook irrelevant with `flutter_pub.from_lock(ignore_hooks = ["<pkg>"])` when the package's native code is genuinely unused in this build.
 
@@ -1930,13 +1930,13 @@ Cross-compile a Linux debug bundle from macOS, deploy to a GCP VM, and verify th
 
 ```sh
 # 1. Cross-compile (requires LLVM toolchain — use cross_compile_example)
-cd e2e/cross_compile_example && bazel build --platforms=//:linux_x64_llvm -c dbg :cross_linux
+cd e2e/apps && bazel build --platforms=//cross_compile_example:linux_x64_llvm -c dbg //cross_compile_example:cross_linux
 
 # 2. Create a Linux VM
 bazel run //tools/vm:create_linux_vm -- flutter-linux-test
 
 # 3. Deploy and verify
-bazel run //tools/vm:deploy_bundle -- flutter-linux-test e2e/cross_compile_example/bazel-bin/cross_linux
+bazel run //tools/vm:deploy_bundle -- flutter-linux-test e2e/apps/bazel-bin/cross_compile_example/cross_linux
 
 # 4. Clean up
 gcloud compute instances delete flutter-linux-test --quiet
@@ -2208,11 +2208,11 @@ runner needs both).
 |-------------|-------------------|
 | Starlark rules (`flutter/*.bzl`) | Root `//...` + all e2e workspaces |
 | macOS runner (`flutter/private/runners/macos/`) | `apps`' `//macos_example/...` + manual runtime test |
-| Linux runner / bundle (`flutter/private/*linux*`) | `apps`' `//desktop_example/...` (on Linux), cross_compile_example, GCP VM visual test |
+| Linux runner / bundle (`flutter/private/*linux*`) | `apps`' `//desktop_example/...` (on Linux) and `//cross_compile_example/...`, GCP VM visual test |
 | Windows runner / bundle (`flutter/private/*windows*`) | `apps`' `//desktop_example/...` (on Windows), GCP VM visual test |
 | Windows integration tests (`flutter_windows_integration_test`, `WindowsDevice`) | `e2e/apps/integration_test`'s Windows targets on the GCP VM (§ Windows integration tests), `apps`' `//desktop_example/...` on Windows, and the platform-neutral integration row |
 | Linux integration tests and the Linux runtime (`flutter_linux_integration_test`, `LinuxDevice`, `flutter_linux_runtime*`, `linux_runtime_pins.bzl`, `tools/update_linux_runtime`) | `e2e/apps/integration_test`'s `:linux_*` and `:web_*` targets and web_example's `:render_test` on the x86_64 and arm64 GCP VMs (§ Linux integration tests), desktop_example `//...` on Linux, and the platform-neutral integration row |
-| Desktop engine selection (debug/profile/release) | cross_compile_example `bazel test //...` + verify on VM |
+| Desktop engine selection (debug/profile/release) | `apps`' `//cross_compile_example/...` + verify on VM |
 | Profile mode (`flutter:profile` selects, profile engine repos) | Root `//...`, macOS and a device by hand, hello_world `//...` on Linux and Windows (CI does this), and the profile run on the Linux and Windows VMs (§ Profile mode on Linux and Windows) |
 | Integration tests (`flutter/integration_test.bzl`, `flutter/private/flutter_integration_*.bzl`, `flutter/private/integration_test/support/`, `tools/dev_tool/lib/integration/`, `bin/integration_test_runner.dart`) | `e2e/apps/integration_test` `//...` on each platform the change touches (macOS, with an unlocked screen, for macOS desktop; the Windows VM for Windows; macOS for web; for Android, the emulator tests on macOS, and on the attached phone with `--@rules_flutter//flutter/integration_test:android_device=attached` and `ANDROID_SERIAL` when the Android runner changed), dev_tool unit, plus the platform's row; for web, `e2e/apps` `//web_example:render_test` and the Web support row |
 | The `flutter_test` runner and its suite protocol (`flutter/private/tools/flutter_test_runner.dart`, `flutter/private/tools/lib/`: tag selection, `--test_filter`, shards, the no-tests failure) | Root `//...`, `e2e/apps/integration_test` `//...` (its `tags_*` and `no_tests_test` outcome tests, and `web_*`), dev_tool unit |
@@ -2231,7 +2231,7 @@ runner needs both).
 | Android add-to-app (`flutter_android_aar`, `flutter_android_aar.bzl`, `android_aar.dart`, `android_maven_repo.dart`, `maven_repo.dart`, `zip_archive.dart`, `android_aar_install.dart`, `flutter_plugin_platform.group`, and the pub spokes' reading of it in `android_plugin_maven.bzl`) | Root `//...` (`android_aar_test`, `android_maven_repo_test`, `android_aar_install_test`, `android_plugin_maven_test`), `packages`' `//plugin_example/...` (`verify_android_aar_test` checks the layout, POMs and AARs in release and debug, each plugin's native libraries in its own AAR and every library stripped, and a workspace plugin under its declared `group` (`//plugin_example/glass_app:glass_module_aar`); `//plugin_example/glass_app:no_group_aar_test` checks the failure when `group` is missing; custom_engine's `//:aar_carries_local_engine_test` checks that the repository carries the checkout engine's embedding and `libflutter.so` jars at the engine's version, which the module's POM names, and `//:aar_of_release_names_google_engine_test` that under the release it carries none; `verify_android_aar_resolves_test` resolves every coordinate against the repository, the engine POMs MODULE.bazel pins and `@rules_flutter_maven`'s lock), plugin_example `//... --config=deep` (`gradle_host_test` builds the Gradle host app of `add_to_app_host/android` offline against the debug, profile and release repositories, with Gradle, the Android Gradle plugin and its Maven artifacts pinned by MODULE.bazel and the lock `bazel run --config=deep //:record_gradle_host_repository` writes, and checks the repositories' AARs (every native library stripped, `libdartjni.so` in package:jni's AAR and not the module's), then each APK's native libraries per ABI, all stripped by the NDK the host is given, dexed plugin classes and merged manifest), custom_engine `//... --config=deep` (`gradle_host_test` builds a Gradle host offline against the stand-in engine's module, from a pinned repository with no `io.flutter` artifact, and checks that the APK's `libflutter.so` is the one the module's repository carries; `//:record_gradle_host_repository` writes its lock), **and** `bazel run` of `//:plugin_module_aar` in `-c dbg`, profile and `-c opt` into one repository: the three modes' `maven-metadata.xml` and the printed host steps |
 | Android ABI selection (`flutter_android_engine`, `flutter_android_bundle`, `flutter_android_build`, `AndroidDevice` ABI in `device.dart`) | Root `//...`, android_example, hello_world and `packages`' `//plugin_example/...` (force-run `verify_android_apk_test`), dev_tool unit **and** `flutter_bazel run` on the attached phone (arm64-v8a) and on an x86_64 emulator, which must each launch the app |
 | Toolchain / SDK, or any action's inputs from the Dart SDK | smoke, hello_world, and `//flutter/tests:sdk_inputs_test` with `//flutter/tests/sdk_sets:sdk_sets_test` (see § "SDK inputs") |
-| Reconciling several locks, or which extension makes which repository (rules_dart's `plan_pub_locks`, `supplied_by_flutter` in `lock_entry_kind.bzl`, the `flutter` extension in `flutter/extensions.bzl` and the `pub` extension in `flutter/pub/extensions.bzl`) | Root `//flutter/tests:pub_plan_test`, `bazel run //tools/dev_tool:e2e -- test/e2e/pub_versions_e2e_test.dart` (its fix-command case shows `bazel run @rules_flutter//flutter/pub` running while the locks disagree, which needs every repository the runner reaches to come from `flutter`), `e2e/dual_hub` `//...`, and `bazel run @overhead//locks:check` |
+| Reconciling several locks, or which extension makes which repository (rules_dart's `plan_pub_locks`, `supplied_by_flutter` in `lock_entry_kind.bzl`, the `flutter` extension in `flutter/extensions.bzl` and the `pub` extension in `flutter/pub/extensions.bzl`) | Root `//flutter/tests:pub_plan_test`, `bazel run //tools/dev_tool:e2e -- test/e2e/pub_versions_e2e_test.dart` (its fix-command case shows `bazel run @rules_flutter//flutter/pub` running while the locks disagree, which needs every repository the runner reaches to come from `flutter`), `e2e/packages` `//dual_hub/...`, and `bazel run @overhead//locks:check` |
 | Naming a lock's `path` packages (rules_dart's `plan_pub_locks`, `flutter_resolved_package.bzl`, `resolved_package.bzl`, `resolve`, `build_from_pubspec` and `ignored` in `flutter/private/pub_extension.bzl`, `fetch_local_package` in `flutter_pub_package.bzl`) | Root `//flutter/tests:pub_plan_test`, `bazel run //tools/dev_tool:e2e -- test/e2e/pub_resolve_e2e_test.dart test/e2e/pub_path_package_e2e_test.dart test/e2e/pub_inputs_properties_e2e_test.dart`, `e2e/pub_resolve` `//...` (its `:render_test` is the render check), and plugin_example's `//plugin_example:verify_android_registrant_test`, `//plugin_example:verify_android_apk_test` and `//plugin_example:ignored_package_test` (a Kotlin-only `path` plugin built from its pubspec into the APK, and an ignored one) |
 | `flutter_pub.annotation` (`pub_settings.bzl`, `annotated_requirements` in `android_plugin_maven.bzl`, `android_deps` in `flutter_pub_package.bzl`) | Root `//flutter/tests:pub_settings_test`, `:android_plugin_maven_test` and `:flutter_pub_package_test`, `bazel run //tools/dev_tool:e2e -- test/e2e/pub_inputs_e2e_test.dart` (the refusals and the spoke it writes), and plugin_example `//plugin_example:annotated_android_build_test` (the Kotlin compiles against the annotated artifact) and `//plugin_example:verify_android_maven_artifacts_test` (the app's report lists it) |
 | Reading a pubspec (`flutter_pubspec.bzl`, a `read_pubspec` call in `flutter_pub_package.bzl` or `flutter_framework_package.bzl`) | Root `//flutter/tests:flutter_pubspec_test` and `:flutter_framework_package_test` (the projection of `fields`, on dict inputs), hello_world and `packages`' `//plugin_example/...`, **and** `bazel run //tools/dev_tool:e2e -- test/e2e/pubspec_reading_e2e_test.dart test/e2e/framework_pubspec_e2e_test.dart test/e2e/pub_inputs_e2e_test.dart test/e2e/pub_inputs_properties_e2e_test.dart test/e2e/pub_cycle_e2e_test.dart test/e2e/sdk_source_e2e_test.dart` (what the repository rules do with the pubspecs they read, which no Starlark unit test can run) |

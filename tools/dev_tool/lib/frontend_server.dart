@@ -163,7 +163,7 @@ class FrontendServer {
   /// on the list the catch block deliberately reports nothing for, so the seed
   /// is discarded whole and the compile restarts from the SDK summary.
   ///
-  /// Measured on `e2e/macos_example` (5 interleaved runs each, medians): cold
+  /// Measured on `e2e/apps/macos_example` (5 interleaved runs each, medians): cold
   /// 4.3s, seeded from the Bazel kernel 5.0s — slower by the cost of reading
   /// and discarding a 53MB dill, with output byte-identical to the cold
   /// compile. A seed the front end *accepts* — the compiler's own previous

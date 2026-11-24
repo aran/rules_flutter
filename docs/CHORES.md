@@ -181,7 +181,7 @@ first.
   snapshot.debian.org timestamp such as `20261104T000000Z`. It writes
   `linux_runtime_pins.bzl`.
 
-**Verification**: the web and Linux integration tests in `e2e/integration_test`
+**Verification**: the web and Linux integration tests in `e2e/apps/integration_test`
 (docs/TESTING.md).
 
 ---

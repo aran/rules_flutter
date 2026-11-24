@@ -904,6 +904,7 @@ dart_analysis_config(
     options = [
         ":options",
         "//android_example:options",
+        "//cross_compile_example:options",
         "//desktop_example:options",
         "//integration_test:options",
         "//ios_example:options",
