@@ -12,6 +12,6 @@ flutter_library(
     srcs = [],
     package = ":pubspec-metadata",
     shaders = ["shaders/indexed.frag"],
-    visibility = ["//impeller_shader:__pkg__"],
-    deps = ["@deps//:flutter"],
+    visibility = ["//plugin_example/impeller_shader:__pkg__"],
+    deps = ["@plugin_deps//:flutter"],
 )

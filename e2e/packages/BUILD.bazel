@@ -28,5 +28,6 @@ dart_analysis_config(
         "//dual_hub:options",
         "//ffi_example:options",
         "//package_assets:options",
+        "//plugin_example:options",
     ],
 )

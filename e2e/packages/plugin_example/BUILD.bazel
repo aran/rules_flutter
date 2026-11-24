@@ -1,7 +1,7 @@
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@rules_apple//apple:ios.bzl", "ios_application")
 load("@rules_apple//apple:macos.bzl", "macos_application")
-load("@rules_dart//dart:defs.bzl", "dart_analysis_config", "dart_analysis_options", "dart_analysis_test", "dart_binary", "dart_test")
+load("@rules_dart//dart:defs.bzl", "dart_analysis_options", "dart_analysis_test", "dart_binary", "dart_test")
 load("@rules_flutter//flutter:android.bzl", "flutter_android_aar", "flutter_android_app", "flutter_android_build", "flutter_android_registrant")
 load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata", "flutter_application", "flutter_library")
 load(
@@ -61,16 +61,16 @@ flutter_application(
     main = "lib/main.dart",
     package = ":pubspec-metadata",
     deps = [
-        "//greeting_plugin",
-        "@deps//:audio_session",
-        "@deps//:flutter",
-        "@deps//:kotlin_only_plugin",
-        "@deps//:material_ui",
-        "@deps//:package_info_plus",
-        "@deps//:path_provider",
-        "@deps//:record_android",
-        "@deps//:shared_preferences",
-        "@deps//:url_launcher",
+        "//plugin_example/greeting_plugin",
+        "@plugin_deps//:audio_session",
+        "@plugin_deps//:flutter",
+        "@plugin_deps//:kotlin_only_plugin",
+        "@plugin_deps//:material_ui",
+        "@plugin_deps//:package_info_plus",
+        "@plugin_deps//:path_provider",
+        "@plugin_deps//:record_android",
+        "@plugin_deps//:shared_preferences",
+        "@plugin_deps//:url_launcher",
         "@rules_flutter//flutter:material_icons",
     ],
 )
@@ -83,16 +83,16 @@ flutter_application(
     main = "lib/main.dart",
     package = ":pubspec-metadata",
     deps = [
-        "//greeting_plugin",
-        "@deps//:audio_session",
-        "@deps//:flutter",
-        "@deps//:integration_test",
-        "@deps//:material_ui",
-        "@deps//:package_info_plus",
-        "@deps//:path_provider",
-        "@deps//:record_android",
-        "@deps//:shared_preferences",
-        "@deps//:url_launcher",
+        "//plugin_example/greeting_plugin",
+        "@plugin_deps//:audio_session",
+        "@plugin_deps//:flutter",
+        "@plugin_deps//:integration_test",
+        "@plugin_deps//:material_ui",
+        "@plugin_deps//:package_info_plus",
+        "@plugin_deps//:path_provider",
+        "@plugin_deps//:record_android",
+        "@plugin_deps//:shared_preferences",
+        "@plugin_deps//:url_launcher",
         "@rules_flutter//flutter:material_icons",
     ],
 )
@@ -105,21 +105,21 @@ flutter_application(
     main = "lib/package_info_only.dart",
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:flutter",
-        "@deps//:package_info_plus",
+        "@plugin_deps//:flutter",
+        "@plugin_deps//:package_info_plus",
     ],
 )
 
 # An app over a federated plugin that depends on its second Android
-# implementation (//federated/fed). `:verify_android_federated_test`.
+# implementation (//plugin_example/federated/fed). `:verify_android_federated_test`.
 flutter_application(
     name = "federated_app",
     main = "lib/federated_main.dart",
     package = ":pubspec-metadata",
     deps = [
-        "//federated/fed",
-        "//federated/fed_alt",
-        "@deps//:flutter",
+        "//plugin_example/federated/fed",
+        "//plugin_example/federated/fed_alt",
+        "@plugin_deps//:flutter",
     ],
 )
 
@@ -130,8 +130,8 @@ flutter_application(
     main = "lib/pick_main.dart",
     package = ":pubspec-metadata",
     deps = [
-        "//pick",
-        "@deps//:flutter",
+        "//plugin_example/pick",
+        "@plugin_deps//:flutter",
     ],
 )
 
@@ -145,8 +145,8 @@ flutter_application(
     main = "lib/annotated_only.dart",
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:annotated_plugin",
-        "@deps//:flutter",
+        "@plugin_deps//:annotated_plugin",
+        "@plugin_deps//:flutter",
     ],
 )
 
@@ -159,9 +159,9 @@ flutter_application(
     main = "lib/firebase_only.dart",
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:cloud_firestore",
-        "@deps//:firebase_core",
-        "@deps//:flutter",
+        "@plugin_deps//:cloud_firestore",
+        "@plugin_deps//:firebase_core",
+        "@plugin_deps//:flutter",
     ],
 )
 
@@ -174,8 +174,8 @@ flutter_application(
     main = "lib/image_picker_only.dart",
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:flutter",
-        "@deps//:image_picker_android",
+        "@plugin_deps//:flutter",
+        "@plugin_deps//:image_picker_android",
     ],
 )
 
@@ -209,8 +209,8 @@ flutter_application(
     main = "lib/java17_only.dart",
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:flutter",
-        "@deps//:java17_plugin",
+        "@plugin_deps//:flutter",
+        "@plugin_deps//:java17_plugin",
     ],
 )
 
@@ -356,11 +356,12 @@ ios_application(
 # the simulator's `:plugin_ios` above rather than re-deriving them.
 #
 # Signed with the developer's own profile, which is not in this repository:
-# `//:device_profile` is a flag whose default fails with the setup steps (copy
+# `:device_profile` is a flag whose default fails with the setup steps (copy
 # device.example/ to the git-ignored device/, then set
-# `--//:device_profile=//device:profile` in .bazelrc.user). The flag keeps
-# `bazel query 'deps(//...)'` from following a label into the //device package
-# a fresh clone lacks. The target is `manual`, so `bazel build //...` skips it.
+# `--//plugin_example:device_profile=//plugin_example/device:profile` in the
+# module's .bazelrc.user). The flag keeps `bazel query 'deps(//...)'` from
+# following a label into the device package a fresh clone lacks. The target is
+# `manual`, so `bazel build //...` skips it.
 device_profile()
 
 ios_application(
@@ -602,7 +603,7 @@ build_test(
     name = "plugin_build_test",
     targets = [
         ":plugin_app",
-        "//greeting_plugin",
+        "//plugin_example/greeting_plugin",
     ],
 )
 
@@ -641,12 +642,12 @@ build_test(
 windows_link_libraries_test(
     name = "windows_link_libraries_test",
     tags = ["windows_host"],
-    target_under_test = "@deps//:url_launcher_windows",
+    target_under_test = "@plugin_deps//:url_launcher_windows",
 )
 
 linux_link_libraries_test(
     name = "linux_link_libraries_test",
-    target_under_test = "@deps//:url_launcher_linux",
+    target_under_test = "@plugin_deps//:url_launcher_linux",
 )
 
 build_test(
@@ -690,8 +691,10 @@ build_test(
 
 # What the plugins' generated BuildConfig classes say, read from the dex of an
 # APK of each mode: debug, profile and release (the default configuration;
-# that `-c opt` is release too is //flutter/tests:android_build_config_test's). `identity` checks the classes are there and name their package; `mode` checks
-# they say what Gradle's BuildConfig would for the build mode.
+# that `-c opt` is release too is the repository root's
+# //flutter/tests:android_build_config_test's). `identity` checks the classes
+# are there and name their package; `mode` checks they say what Gradle's
+# BuildConfig would for the build mode.
 [
     dart_test(
         name = "verify_android_build_config_%s_test" % check,
@@ -806,8 +809,8 @@ flutter_application(
     main = "lib/kotlin_plugin_user_main.dart",
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:flutter",
-        "@deps//:kotlin_plugin_user",
+        "@plugin_deps//:flutter",
+        "@plugin_deps//:kotlin_plugin_user",
     ],
 )
 
@@ -831,12 +834,12 @@ flutter_library(
     name = "depends_on_ignored_package",
     srcs = [],
     tags = ["manual"],
-    deps = ["@deps//:pub_only_tool"],
+    deps = ["@plugin_deps//:pub_only_tool"],
 )
 
 ignored_package_test(
     name = "ignored_package_test",
-    message = "package `pub_only_tool` (in @@//:pubspec.lock) is ignored: it is a tool run with `dart run` outside Bazel. Something depends on it",
+    message = "package `pub_only_tool` (in @@//plugin_example:pubspec.lock) is ignored: it is a tool run with `dart run` outside Bazel. Something depends on it",
     target_under_test = ":depends_on_ignored_package",
 )
 
@@ -933,7 +936,7 @@ _REPORT_ARGS = [
 
 # Records the snapshot those reports read, from the live repositories, after a
 # re-pin that changes what @rules_flutter_maven resolves:
-#   bazel run //:record_gradle_module_metadata
+#   bazel run //plugin_example:record_gradle_module_metadata
 dart_binary(
     name = "record_gradle_module_metadata",
     args = ["record"] + _REPORT_ARGS,
@@ -1063,22 +1066,16 @@ dart_analysis_test(
     targets = [":verify_macos_app_test"],
 )
 
-# The workspace's lint ruleset, bundled with the pub package whose YAML its
+# The package's lint ruleset, bundled with the pub package whose YAML its
 # `include:` resolves against. Named here rather than in a library's `deps`: a
 # lint ruleset is not a dependency of the code it lints, and listing it there
-# carries it into the `DartInfo` of every binary and test downstream.
+# carries it into the `DartInfo` of every binary and test downstream. Listed in
+# the module's `//:analysis_config`.
 dart_analysis_options(
     name = "options",
     src = "analysis_options.yaml",
-    deps = ["@deps//:very_good_analysis"],
-)
-
-# Every `analysis_options.yaml` in this workspace, for the `dart_analyze`
-# aspect `.bazelrc` enables: each Dart file is checked against the nearest
-# listed one above it.
-dart_analysis_config(
-    name = "analysis_config",
-    options = [":options"],
+    visibility = ["//:__pkg__"],
+    deps = ["@plugin_deps//:very_good_analysis"],
 )
 
 # Static analysis over this example's Dart. The app rule is a bundle and
@@ -1089,25 +1086,25 @@ flutter_library(
     srcs = glob(["lib/**/*.dart"]),
     package = ":pubspec-metadata",
     deps = [
-        "//federated/fed",
-        "//federated/fed_alt",
-        "//greeting_plugin",
-        "//mixed_plugin",
-        "//pick",
-        "//vendored_plugin",
-        "@deps//:audio_session",
-        "@deps//:cloud_firestore",
-        "@deps//:firebase_core",
-        "@deps//:flutter",
-        "@deps//:geolocator_apple",
-        "@deps//:image_picker_android",
-        "@deps//:kotlin_plugin_user",
-        "@deps//:material_ui",
-        "@deps//:package_info_plus",
-        "@deps//:path_provider",
-        "@deps//:record_android",
-        "@deps//:shared_preferences",
-        "@deps//:url_launcher",
+        "//plugin_example/federated/fed",
+        "//plugin_example/federated/fed_alt",
+        "//plugin_example/greeting_plugin",
+        "//plugin_example/mixed_plugin",
+        "//plugin_example/pick",
+        "//plugin_example/vendored_plugin",
+        "@plugin_deps//:audio_session",
+        "@plugin_deps//:cloud_firestore",
+        "@plugin_deps//:firebase_core",
+        "@plugin_deps//:flutter",
+        "@plugin_deps//:geolocator_apple",
+        "@plugin_deps//:image_picker_android",
+        "@plugin_deps//:kotlin_plugin_user",
+        "@plugin_deps//:material_ui",
+        "@plugin_deps//:package_info_plus",
+        "@plugin_deps//:path_provider",
+        "@plugin_deps//:record_android",
+        "@plugin_deps//:shared_preferences",
+        "@plugin_deps//:url_launcher",
     ],
 )
 
@@ -1117,7 +1114,7 @@ flutter_library(
 # 'No greeting registered', and each platform-channel call lands in `_safe` as
 # a MissingPluginException string — inverting the one property plugin_example
 # exists to prove. The rule's own bootstrap is regression-covered by
-# //e2e/hello_world:widget_test. Plugin registration is verified here against
+# e2e/hello_world's //:widget_test. Plugin registration is verified here against
 # real artifacts instead: the APK and runtime verifiers above.
 
 # =============================================================================
@@ -1132,8 +1129,8 @@ flutter_application(
     main = "lib/location_main.dart",
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:flutter",
-        "@deps//:geolocator_apple",
+        "@plugin_deps//:flutter",
+        "@plugin_deps//:geolocator_apple",
     ],
 )
 
@@ -1170,8 +1167,8 @@ flutter_application(
     main = "lib/audio_session_main.dart",
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:audio_session",
-        "@deps//:flutter",
+        "@plugin_deps//:audio_session",
+        "@plugin_deps//:flutter",
     ],
 )
 
@@ -1229,17 +1226,17 @@ flutter_application(
     main = "lib/add_to_app_main.dart",
     package = ":pubspec-metadata",
     deps = [
-        "//mixed_plugin",
-        "@deps//:audio_session",
-        "@deps//:material_ui",
-        "@deps//:package_info_plus",
-        "@deps//:path_provider",
-        "@deps//:shared_preferences",
-        "@deps//:url_launcher",
+        "//plugin_example/mixed_plugin",
+        "@plugin_deps//:audio_session",
+        "@plugin_deps//:material_ui",
+        "@plugin_deps//:package_info_plus",
+        "@plugin_deps//:path_provider",
+        "@plugin_deps//:shared_preferences",
+        "@plugin_deps//:url_launcher",
     ],
 )
 
-# The Tier 1 targets: `bazel run //:module_ios` writes
+# The Tier 1 targets: `bazel run //plugin_example:module_ios` writes
 # build/ios/framework/<Mode>/, as `flutter build ios-framework` does.
 flutter_ios_xcframeworks(
     name = "module_ios",
@@ -1429,8 +1426,8 @@ flutter_application(
     main = "lib/vendored_module_main.dart",
     package = ":pubspec-metadata",
     deps = [
-        "//vendored_plugin",
-        "@deps//:flutter",
+        "//plugin_example/vendored_plugin",
+        "@plugin_deps//:flutter",
     ],
 )
 
@@ -1464,11 +1461,11 @@ flutter_macos_xcframeworks(
             "--platform=" + platform,
             "--static=StaticGreeting",
             "$(rlocationpath :add_to_app_vendored_%s_release)" % platform,
-            "$(rlocationpaths //vendored_plugin:vendored_greeting_files)",
+            "$(rlocationpaths //plugin_example/vendored_plugin:vendored_greeting_files)",
         ],
         data = [
             ":add_to_app_vendored_%s_release" % platform,
-            "//vendored_plugin:vendored_greeting_files",
+            "//plugin_example/vendored_plugin:vendored_greeting_files",
         ],
         main = "test/add_to_app_vendored_test.dart",
         target_compatible_with = ["@platforms//os:macos"],
@@ -1522,7 +1519,7 @@ dart_analysis_test(
 #
 # `plugin_app` as a Flutter module for a Gradle-built host app: the local Maven
 # repository `flutter build aar` makes, in the configuration's mode.
-# `bazel run //:plugin_module_aar` writes it to build/host/outputs/repo/ and
+# `bazel run //plugin_example:plugin_module_aar` writes it to build/host/outputs/repo/ and
 # prints the host's steps.
 # =============================================================================
 
@@ -1533,7 +1530,7 @@ flutter_android_aar(
 )
 
 # A module of one plugin written in the workspace, `glass_plugin`
-# (//glass_app:glass_module_aar), which publishes under the `group` of its
+# (//plugin_example/glass_app:glass_module_aar), which publishes under the `group` of its
 # Android `flutter_plugin_platform`.
 
 # A module of one plugin, `annotated_plugin`, whose Maven dependency
@@ -1573,7 +1570,7 @@ maven_repo_in_mode(
 
 maven_repo_in_mode(
     name = "glass_module_repo",
-    repo = "//glass_app:glass_module_aar",
+    repo = "//plugin_example/glass_app:glass_module_aar",
     tags = ["android"],
 )
 
@@ -1701,7 +1698,7 @@ dart_test(
 )
 
 # The same build against the remote repositories, which records the lock of
-# `@gradle_host_maven`: `bazel run --config=deep //:record_gradle_host_repository`.
+# `@gradle_host_maven`: `bazel run --config=deep //plugin_example:record_gradle_host_repository`.
 gradle_host_config(
     name = "gradle_host_online",
     module_repositories = _GRADLE_HOST_MODULE_REPOSITORIES,
@@ -1739,9 +1736,9 @@ dart_binary(
 package_metadata_files(
     name = "fetched_package_metadata",
     deps = [
-        "@deps//:audio_session",
-        "@deps//:kotlin_only_plugin",
-        "@deps//:record_android",
+        "@plugin_deps//:audio_session",
+        "@plugin_deps//:kotlin_only_plugin",
+        "@plugin_deps//:record_android",
     ],
 )
 

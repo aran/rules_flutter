@@ -44,7 +44,7 @@ MIRRORED = {
     ],
     "indexed.frag": [
         "e2e/hello_world/shaders/indexed.frag",
-        "e2e/plugin_example/impeller_shader/pkg/shaders/indexed.frag",
+        "e2e/packages/plugin_example/impeller_shader/pkg/shaders/indexed.frag",
     ],
     # Native sources: the dev loop watches a native library's declared sources
     # by their workspace paths, so they stay files of the workspace.

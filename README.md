@@ -873,7 +873,7 @@ maven.artifact(
 )
 ```
 
-Use the version your lock already resolves for `datastore-preferences`. The AAR you list provides the classes `firebase-common` needs. `e2e/plugin_example` builds a Firebase app this way.
+Use the version your lock already resolves for `datastore-preferences`. The AAR you list provides the classes `firebase-common` needs. `e2e/packages/plugin_example` builds a Firebase app this way.
 
 #### Permissions in plugin manifests
 
@@ -2180,7 +2180,7 @@ rules_jvm_external merges your artifacts with rules_flutter's into the one resol
 - `known_contributing_modules` lists the other modules whose artifacts join yours. Without it, rules_jvm_external prints a notice naming them each time it evaluates the extension. With it, only the listed modules contribute, so a module you add later that declares artifacts for `rules_flutter_maven` has to be added to the list.
 - `repositories` replaces the default, which is Maven Central alone and lacks the androidx artifacts.
 
-Run `REPIN=1 bazel run @rules_flutter_maven//:pin` again after you change the artifacts or bump rules_flutter. The build fails until you do. rules_android's own tools resolve in its own repository, `@rules_android_maven`, with the lock it ships, and need nothing from you. [`e2e/plugin_example/MODULE.bazel`](e2e/plugin_example/MODULE.bazel) is a worked example for plugins, and [`e2e/android_example/MODULE.bazel`](e2e/android_example/MODULE.bazel) for an app's own Kotlin code.
+Run `REPIN=1 bazel run @rules_flutter_maven//:pin` again after you change the artifacts or bump rules_flutter. The build fails until you do. rules_android's own tools resolve in its own repository, `@rules_android_maven`, with the lock it ships, and need nothing from you. [`e2e/packages/plugin_example/MODULE.bazel`](e2e/packages/plugin_example/MODULE.bazel) is a worked example for plugins, and [`e2e/android_example/MODULE.bazel`](e2e/android_example/MODULE.bazel) for an app's own Kotlin code.
 
 #### Core library desugaring
 
@@ -3375,7 +3375,7 @@ A font is a file of the package whose `flutter_library` or `flutter_plugin` list
 
 Declares a plugin written in your workspace: its Dart code, and its registration and native code on each platform. Plugins from pub don't need this, because the pub hub declares them.
 
-Each entry of `flutter: plugin: platforms:` is a `flutter_plugin_platform`. This is [`e2e/plugin_example/glass_plugin`](e2e/plugin_example/glass_plugin/BUILD.bazel), whose iOS and macOS code is one Swift library:
+Each entry of `flutter: plugin: platforms:` is a `flutter_plugin_platform`. This is [`e2e/packages/plugin_example/glass_plugin`](e2e/packages/plugin_example/glass_plugin/BUILD.bazel), whose iOS and macOS code is one Swift library:
 
 ```yaml
 # pubspec.yaml
@@ -3514,7 +3514,7 @@ Dart code that imports the plugin goes under the same `select()`, in a `flutter_
 
 A plugin's native code is a target of its own. Swift goes in a `flutter_apple_plugin_library`. Kotlin or Java goes in a `flutter_android_plugin_library`, whose `flutter_engine` is a `flutter_android_engine(neverlink = True)`: the plugin compiles against the engine, and each app ships an engine for its own ABI. An Android app that depends on the plugin packages the library, registers its plugin class, and merges its `manifest` (receivers, services, permissions) into the app's. The library gets a `BuildConfig` in its `java_package`, with `DEBUG` and `BUILD_TYPE` as Gradle would set them for the build's mode.
 
-More plugins in the examples: [`e2e/plugin_example/greeting_plugin`](e2e/plugin_example/greeting_plugin/BUILD.bazel) has a Dart plugin class and no native code. [`e2e/packages/ffi_example`](e2e/packages/ffi_example) has plugins built on Native Assets, and [`multiply_plugin`](e2e/packages/ffi_example/multiply_plugin/BUILD.bazel) there has a Dart plugin class with `native_deps`.
+More plugins in the examples: [`e2e/packages/plugin_example/greeting_plugin`](e2e/packages/plugin_example/greeting_plugin/BUILD.bazel) has a Dart plugin class and no native code. [`e2e/packages/ffi_example`](e2e/packages/ffi_example) has plugins built on Native Assets, and [`multiply_plugin`](e2e/packages/ffi_example/multiply_plugin/BUILD.bazel) there has a Dart plugin class with `native_deps`.
 
 ### flutter_application_variant
 
@@ -4016,7 +4016,7 @@ flutter_android_build(
 | `android_platforms` | The platforms to build for, such as `@rules_android//:armeabi-v7a`, `@rules_android//:arm64-v8a` and `@rules_android//:x86_64`. One platform builds an APK for that ABI, several build one APK with all of them. Naming them in a BUILD file needs a `bazel_dep` on `rules_android`. Required. |
 | `targets` | The targets to build, such as a `flutter_android_app`. Required. |
 
-The rule passes on the files of `targets`, so a test lists it in `data` and finds the APK in its runfiles. Two builds of one APK have the same file name, so a test that reads more than one needs each under its own name. `e2e/plugin_example/android_apk.bzl` gives them one with a symlink.
+The rule passes on the files of `targets`, so a test lists it in `data` and finds the APK in its runfiles. Two builds of one APK have the same file name, so a test that reads more than one needs each under its own name. `e2e/packages/plugin_example/android_apk.bzl` gives them one with a symlink.
 
 ### flutter_android_release
 
@@ -4992,7 +4992,7 @@ The `e2e/` directory holds working workspaces, each with its own tests:
 | `e2e/packages/asset_bundle` | Every asset a pubspec declares reaching the bundle under the key, variants and platforms `flutter build` gives it. |
 | `e2e/packages/codegen` | Per-file and aggregate code generation, generated code in dependency packages, and hot reload over generated sources. |
 | `e2e/packages/ffi_example` | Every way a Flutter app carries native code: Dart Native Assets, `native_deps`, and a `flutter_plugin` with a Dart plugin class and `native_deps` (`plugin_class`), plus native hot patching. |
-| `e2e/plugin_example` | Pub plugins from the hub, plugins that register a Dart class or a native one, and Android plugin Maven dependencies. |
+| `e2e/packages/plugin_example` | Pub plugins from the hub, plugins that register a Dart class or a native one, and Android plugin Maven dependencies. |
 | `e2e/pub_resolve` | A monorepo app whose `path:` packages, and a fork of a hosted one, are workspace targets mapped with `resolve`. |
 | `e2e/packages/dual_hub` | Two pub hubs in one module that differ on a package version: one repository per package, at the higher version. |
 | `e2e/macos_example` | A full macOS app with bundle structure checks. |

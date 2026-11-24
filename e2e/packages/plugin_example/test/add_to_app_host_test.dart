@@ -5,8 +5,9 @@
 /// `TARGET` is the `$(rlocationpath)` of the `flutter_ios_xcframeworks` or
 /// `flutter_macos_xcframeworks` whose `bazel run` program the test runs, and
 /// `HOST` the `$(rlocationpath)` of the `project.pbxproj` in the host's
-/// `HostApp.xcodeproj` (`_main/add_to_app_host/ios/HostApp.xcodeproj/
-/// project.pbxproj`), which names the host's Xcode project directory. The test:
+/// `HostApp.xcodeproj` (`_main/plugin_example/add_to_app_host/ios/
+/// HostApp.xcodeproj/project.pbxproj`), which names the host's Xcode project
+/// directory. The test:
 ///
 /// 1. writes the module into the host's `Flutter/`, as `bazel run` does;
 /// 2. builds the host with `xcodebuild` in configuration `C`, the host taking

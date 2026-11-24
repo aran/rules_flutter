@@ -26,7 +26,7 @@ import 'dev_tool_e2e_harness.dart';
 import 'editable_workspace.dart';
 
 /// The app under test.
-const _app = E2eApp('plugin_example');
+const _app = E2eApp('packages', 'plugin_example');
 
 /// PNG signature: 89 50 4E 47 0D 0A 1A 0A.
 const _pngHeader = <int>[0x89, 0x50, 0x4E, 0x47];
@@ -95,7 +95,7 @@ void main() {
         final ws = await editableWorkspace(_app);
         await _runScreenshotTest(
           workspace: ws.root,
-          target: ':plugin_macos',
+          target: '//plugin_example:plugin_macos',
           device: 'macos',
           outputBasename: 'plugin_macos_e2e',
         );
@@ -120,7 +120,7 @@ void main() {
           // is printed by the same code with the same values, frames or not.
           final dt = await startDevTool(
             workspace: ws.root,
-            target: ':plugin_macos',
+            target: '//plugin_example:plugin_macos',
             device: 'macos',
           );
           await dt.waitForEvent('app.started');
@@ -172,7 +172,7 @@ void main() {
           final ws = await editableWorkspace(_app);
           final dt = await startDevTool(
             workspace: ws.root,
-            target: ':plugin_macos',
+            target: '//plugin_example:plugin_macos',
             device: 'macos',
           );
           await dt.waitForEvent('app.started');
@@ -260,7 +260,7 @@ void main() {
           // tool. The compiled binary is also what users actually run.
           final dt = await startDevTool(
             workspace: ws.root,
-            target: ':plugin_macos',
+            target: '//plugin_example:plugin_macos',
             device: 'macos',
           );
           await dt.waitForEvent('app.started');
@@ -293,7 +293,7 @@ void main() {
           final ws = await editableWorkspace(_app);
           final dt = await startDevTool(
             workspace: ws.root,
-            target: ':plugin_macos',
+            target: '//plugin_example:plugin_macos',
             device: 'macos',
           );
           await dt.waitForEvent('app.started');
@@ -368,7 +368,7 @@ void main() {
         // toolchain fetch into a fresh output base for no benefit.
         final dt = await startDevTool(
           workspace: _app.moduleRoot,
-          target: ':plugin_web',
+          target: '//plugin_example:plugin_web',
           device: 'chrome',
         );
         await dt.waitForEvent(
@@ -426,7 +426,7 @@ void main() {
         final ws = await editableWorkspace(_app);
         await _runScreenshotTest(
           workspace: ws.root,
-          target: ':plugin_ios',
+          target: '//plugin_example:plugin_ios',
           device: 'ios-simulator',
           outputBasename: 'plugin_ios_sim_e2e',
         );
@@ -456,7 +456,7 @@ void main() {
           );
           final dt = await startDevTool(
             workspace: ws.root,
-            target: ':plugin_ios',
+            target: '//plugin_example:plugin_ios',
             device: 'ios-simulator',
           );
           await dt.waitForEvent('app.started');
@@ -562,7 +562,7 @@ void main() {
           final ws = await editableWorkspace(_app);
           final dt = await startDevTool(
             workspace: ws.root,
-            target: ':plugin_web',
+            target: '//plugin_example:plugin_web',
             device: 'chrome',
           );
           await dt.waitForEvent(
@@ -631,7 +631,7 @@ void main() {
       ) async {
         final dt = await startDevTool(
           workspace: ws.root,
-          target: ':plugin_web',
+          target: '//plugin_example:plugin_web',
           device: 'chrome',
           extraArgs: extraArgs,
         );
@@ -731,7 +731,7 @@ void main() {
         print('e2e: Android device ${probe.serial} (via ${probe.adb})');
         await _runScreenshotTest(
           workspace: ws.root,
-          target: ':plugin_android',
+          target: '//plugin_example:plugin_android',
           device: 'android:${probe.serial}',
           outputBasename: 'plugin_android_e2e',
         );

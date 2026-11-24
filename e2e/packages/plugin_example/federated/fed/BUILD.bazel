@@ -9,14 +9,14 @@ dart_package_metadata(
 # whose default Android implementation is `fed_android` and which depends on
 # it, and `fed_alt`, a second implementation. An app that depends on `fed_alt`
 # registers it, and its APK carries `fed_alt`'s code and not `fed_android`'s
-# (//:verify_android_federated_test).
+# (//plugin_example:verify_android_federated_test).
 flutter_plugin(
     name = "fed",
     srcs = ["lib/fed.dart"],
     package = ":pubspec-metadata",
     platforms = [":android"],
     visibility = ["//visibility:public"],
-    deps = ["//federated/fed_android"],
+    deps = ["//plugin_example/federated/fed_android"],
 )
 
 flutter_plugin_platform(

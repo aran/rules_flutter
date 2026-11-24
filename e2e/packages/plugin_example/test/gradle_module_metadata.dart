@@ -18,7 +18,8 @@ import 'dart:io';
 
 import 'package:runfiles/runfiles.dart';
 
-const _snapshotPath = 'test/gradle_module_metadata.json';
+/// The snapshot, from the module root.
+const _snapshotPath = 'plugin_example/test/gradle_module_metadata.json';
 
 void _usage() {
   stderr.writeln(

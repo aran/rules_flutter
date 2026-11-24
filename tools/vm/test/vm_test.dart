@@ -57,15 +57,21 @@ void main() {
 
     test('gives a module the flags and targets of its entry', () {
       final items = flutterItems(
-        parse(['--windows', '--folders=e2e/plugin_example']),
+        parse(['--windows', '--folders=e2e/packages']),
         rulesDart: false,
       );
-      expect(items.single.bazelArgs, [
-        'test',
-        '--test_output=errors',
-        '--build_tests_only',
-        '--test_tag_filters=windows_host',
-        '//...',
+      // One item per entry of the module that runs on the system, each with
+      // the flags and targets of its entry.
+      expect(items.map((i) => i.bazelArgs), [
+        ['test', '--test_output=errors', '//codegen/...'],
+        [
+          'test',
+          '--test_output=errors',
+          '--build_tests_only',
+          '--test_tag_filters=windows_host',
+          '//plugin_example/...',
+        ],
+        ['test', '--test_output=errors', '//ffi_example/...'],
       ]);
     });
 

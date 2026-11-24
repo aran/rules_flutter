@@ -5,18 +5,18 @@ load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata", "flutter_appli
 load("@rules_flutter//flutter:ios.bzl", "flutter_ios_app", "flutter_ios_simulator_build_test")
 load("@rules_flutter//flutter:macos.bzl", "flutter_macos_app")
 load("@rules_flutter//flutter:web.bzl", "flutter_web_app", "flutter_web_bundle")
-load("//:android_apk.bzl", "android_apk")
-load("//:ignored_package_test.bzl", "ignored_package_test")
+load("//plugin_example:android_apk.bzl", "android_apk")
+load("//plugin_example:ignored_package_test.bzl", "ignored_package_test")
 
-# Draws with //glass_plugin's shaders as a `Paint.shader` and as a
+# Draws with //plugin_example/glass_plugin's shaders as a `Paint.shader` and as a
 # `BackdropFilter`, calls its native plugin, and shows one line saying which
 # of the three worked (lib/main.dart). The builds are tested here; running
 # them is tools/dev_tool/test/e2e/glass_plugin_e2e_test.dart.
 
 _DEPS = [
-    "//glass_plugin",
-    "@deps//:flutter",
-    "@deps//:material_ui",
+    "//plugin_example/glass_plugin",
+    "@plugin_deps//:flutter",
+    "@plugin_deps//:material_ui",
 ]
 
 dart_package_metadata(
@@ -115,14 +115,14 @@ dart_test(
 
 # The glass plugin, a plugin written in the workspace, in a module for a
 # Gradle-built host app: its AAR is published under the `group` of its Android
-# `flutter_plugin_platform` (`//:verify_android_aar_test`).
+# `flutter_plugin_platform` (`//plugin_example:verify_android_aar_test`).
 flutter_android_aar(
     name = "glass_module_aar",
     package_name = "com.example.glass_app.module",
     abis = ["arm64-v8a"],
     application = ":glass_flutter",
     tags = ["manual"],
-    visibility = ["//:__pkg__"],
+    visibility = ["//plugin_example:__pkg__"],
 )
 
 # The same with a plugin whose Android `flutter_plugin_platform` sets no
@@ -133,8 +133,8 @@ flutter_application(
     package = ":pubspec-metadata",
     tags = ["manual"],
     deps = [
-        "//glass_plugin:glass_plugin_no_group",
-        "@deps//:flutter",
+        "//plugin_example/glass_plugin:glass_plugin_no_group",
+        "@plugin_deps//:flutter",
     ],
 )
 

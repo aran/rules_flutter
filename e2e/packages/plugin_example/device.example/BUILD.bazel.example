@@ -2,14 +2,14 @@
 #
 # This whole `device/` directory is git-ignored so your Apple Team ID and
 # provisioning profile never land in version control. It holds nothing but the
-# credential: the device app itself is `//:plugin_ios_device` in the root
-# BUILD.bazel, which is the simulator's `//:plugin_ios` — the same
+# credential: the device app itself is `//plugin_example:plugin_ios_device` in
+# plugin_example/BUILD.bazel, which is the simulator's `//plugin_example:plugin_ios` — the same
 # hand-assembled Tier-2 `ios_application`, sharing every `_gen` target with it
 # — plus `provisioning_profile`.
 #
 # Setup:
-#   1. cp -r device.example device
-#   2. mv device/BUILD.bazel.example device/BUILD.bazel
+#   1. cp -r plugin_example/device.example plugin_example/device
+#   2. mv plugin_example/device/BUILD.bazel.example plugin_example/device/BUILD.bazel
 #   3. Install a development provisioning profile covering com.example.plugin
 #      into ~/Library/Developer/Xcode/UserData/Provisioning Profiles/ — from
 #      the Apple Developer portal, or with `xcodebuild
@@ -17,9 +17,9 @@
 #      PRODUCT_BUNDLE_IDENTIFIER is that id.
 #   4. Set profile_name below to that profile's own name — see the note.
 #   5. Point the device targets at the profile (.bazelrc.user is git-ignored):
-#        echo 'common --//:device_profile=//device:profile' >> .bazelrc.user
-#   6. Build:  bazel build //:plugin_ios_device -c opt --ios_multi_cpus=arm64
-#      Or run: flutter_bazel run -t //:plugin_ios_device -d ios
+#        echo 'common --//plugin_example:device_profile=//plugin_example/device:profile' >> .bazelrc.user
+#   6. Build:  bazel build //plugin_example:plugin_ios_device -c opt --ios_multi_cpus=arm64
+#      Or run: flutter_bazel run -t //plugin_example:plugin_ios_device -d ios
 #
 # Naming the profile: `profile_name` matches the profile's `Name` field, which
 # is *not* always "iOS Team Provisioning Profile: <bundle id>". Xcode mints a
@@ -35,7 +35,7 @@
 # Entitlements your profile cannot grant. A device build is signed against the
 # profile, and an entitlement it does not grant fails the build:
 #
-#   Target "//:..." uses entitlements with the "aps-environment" key, but the
+#   Target "//plugin_example:..." uses entitlements with the "aps-environment" key, but the
 #   profile does not have this key
 #
 # `aps-environment` is the usual one. Xcode writes it into

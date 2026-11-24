@@ -4,9 +4,9 @@
 /// 260 characters or more, whatever `LongPathsEnabled` says. rules_jvm_external
 /// unzips each AAR into
 /// `bazel-out/<config>/bin/external/<repo>/_aar/unzipped/resources/...`, and the
-/// longest resource of `e2e/plugin_example` is [_longestExecrootPath] characters
-/// below the execution root, so the execution root itself may take only what is
-/// left. It is the output base plus `/execroot/_main/`.
+/// longest resource of `e2e/packages/plugin_example` is [_longestExecrootPath]
+/// characters below the execution root, so the execution root itself may take
+/// only what is left. It is the output base plus `/execroot/_main/`.
 ///
 /// setup-bazel writes `startup --output_base=...` to the user's `.bazelrc`
 /// (`D:/_bazel` on Windows, beside the workspace), and a startup option there
@@ -21,9 +21,10 @@ import 'package:runfiles/runfiles.dart';
 import 'package:test/test.dart';
 
 /// The longest path under an execution root that aapt2 reads in
-/// `e2e/plugin_example`: rules_jvm_external's unzipped `appcompat` resource
-/// `btn_checkbox_unchecked_mtrl_animation_interpolator_1.xml`, measured in the
-/// failing build on a Windows VM (docs/TESTING.md, "Windows and MAX_PATH").
+/// `e2e/packages/plugin_example`: rules_jvm_external's unzipped `appcompat`
+/// resource `btn_checkbox_unchecked_mtrl_animation_interpolator_1.xml`,
+/// measured in the failing build on a Windows VM (docs/TESTING.md, "Windows and
+/// MAX_PATH").
 const _longestExecrootPath = 233;
 
 /// The longest path aapt2 opens; at 260 it reports "file not found".

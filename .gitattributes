@@ -48,7 +48,6 @@
 /e2e/macos_example/ export-ignore
 /e2e/multi_window_example/ export-ignore
 /e2e/packages/ export-ignore
-/e2e/plugin_example/ export-ignore
 /e2e/web_example/ export-ignore
 
 # Licence fixtures are compared byte for byte: a checkout must not rewrite their line endings.

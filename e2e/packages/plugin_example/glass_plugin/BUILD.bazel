@@ -11,7 +11,7 @@ dart_package_metadata(
 # a Liquid Glass UI kit: `shaders` is its pubspec's `flutter: shaders:`, and
 # `platforms` its `flutter: plugin: platforms:`. Its iOS and macOS code is one
 # source (`sharedDarwinSource`), so both platforms name one library. The app
-# in //glass_app draws with both shaders and calls the native side.
+# in //plugin_example/glass_app draws with both shaders and calls the native side.
 flutter_plugin(
     name = "glass_plugin",
     srcs = ["lib/glass_plugin.dart"],
@@ -34,7 +34,7 @@ flutter_plugin(
         "@platforms//os:android": [":glass_plugin_android"],
         "//conditions:default": [],
     }),
-    deps = ["@deps//:flutter"],
+    deps = ["@plugin_deps//:flutter"],
 )
 
 flutter_plugin_platform(
@@ -83,7 +83,7 @@ flutter_android_plugin_library(
     manifest = "android/src/main/AndroidManifest.xml",
 )
 
-# The plugin again with no Maven `group`, which `//glass_app:no_group_aar` shows
+# The plugin again with no Maven `group`, which `//plugin_example/glass_app:no_group_aar` shows
 # a workspace plugin built into an AAR must set.
 flutter_plugin(
     name = "glass_plugin_no_group",
@@ -91,12 +91,12 @@ flutter_plugin(
     package = ":pubspec-metadata",
     platforms = [":android_no_group"],
     tags = ["manual"],
-    visibility = ["//glass_app:__pkg__"],
+    visibility = ["//plugin_example/glass_app:__pkg__"],
     exports = select({
         "@platforms//os:android": [":glass_plugin_android"],
         "//conditions:default": [],
     }),
-    deps = ["@deps//:flutter"],
+    deps = ["@plugin_deps//:flutter"],
 )
 
 flutter_plugin_platform(

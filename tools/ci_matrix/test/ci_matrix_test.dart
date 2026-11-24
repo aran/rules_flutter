@@ -389,7 +389,7 @@ void main() {
     test('is run by the committed workspaces that have gradle hosts', () {
       expect(
         deepInclude(e2eEntries).map((e) => e['workspace']),
-        ['plugin_example', 'custom_engine'],
+        ['packages', 'custom_engine'],
       );
     });
   });

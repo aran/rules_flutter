@@ -11,7 +11,7 @@ dart_package_metadata(
 # Objective-C, and a Swift class beside it is public too. The Swift uses the
 # Objective-C class without an import, and the Objective-C the Swift through
 # its generated header. Add-to-app packages it as one framework with both,
-# the Swift part a submodule (//:add_to_app_*).
+# the Swift part a submodule (//plugin_example:add_to_app_*).
 flutter_plugin(
     name = "mixed_plugin",
     srcs = ["lib/mixed_plugin.dart"],
@@ -21,7 +21,7 @@ flutter_plugin(
         ":macos",
     ],
     visibility = ["//visibility:public"],
-    deps = ["@deps//:flutter"],
+    deps = ["@plugin_deps//:flutter"],
 )
 
 flutter_plugin_platform(

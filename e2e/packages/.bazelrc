@@ -4,6 +4,28 @@
 # module must switch this off, since the override no longer matches the lock.
 common --lockfile_mode=error
 
+# rules_flutter's Java dependencies ship tool jars compiled for Java 21+, and an
+# Android build resolves a Java runtime of its own, the local JDK unless this
+# names another (README, ".bazelrc").
+common --java_runtime_version=remotejdk_25
+common --tool_java_language_version=25
+common --tool_java_runtime_version=remotejdk_25
+
+# Accepts the licences of the Android SDK and NDK versions MODULE.bazel
+# downloads (README, "Android"), as rules_kotlin's examples do for theirs.
+common --repo_env=ACCEPTED_ANDROID_SDK_LICENSE_VERSION=36
+common --repo_env=ACCEPTED_ANDROID_NDK_LICENSE_VERSION=r28c
+
+# The ABIs of an Android APK are the platforms of --@rules_android//flags:android_platforms (README,
+# "Android"). This module builds for a 64-bit ARM device unless a command
+# says otherwise, as the dev tool does for the device it launches on.
+common --@rules_android//flags:android_platforms=@rules_android//:arm64-v8a
+
+# No core library desugaring, as a Flutter app built with Gradle has none
+# (README, "Android"). rules_android turns it on by default and packs the
+# whole, unshrunk desugar_jdk_libs runtime into every APK.
+common --@rules_android//flags:desugar_java8_libs=false
+
 # Swift compiles use explicit Clang modules, each precompiled by an action of
 # its own, rather than rules_swift's shared, undeclared module cache. See
 # README.md, "Explicit Clang modules on macOS and iOS".
@@ -52,6 +74,18 @@ common --@rules_dart//dart:analysis_config=//:analysis_config
 # machine (rules_dart README, "Faster tests and builds"). `build`, not `test`:
 # see the root .bazelrc.
 build --@rules_dart//dart:runner_snapshot
+
+# Targets tagged `deep` need the network (plugin_example's
+# gradle_module_metadata_live_test) or download a great deal (its
+# gradle_host_test and what it builds with: Gradle and its Maven artifacts,
+# about 1 GB). They are left out by default, as in the repository root's
+# .bazelrc, from building as well as from running: a test that is only
+# filtered out of running is still built, and what it needs fetched.
+# `--config=deep` takes them in.
+build --build_tag_filters=-deep
+test --test_tag_filters=-deep
+build:deep --build_tag_filters=
+test:deep --test_tag_filters=
 
 # Last, so a checkout's own settings override everything above.
 try-import %workspace%/.bazelrc.user

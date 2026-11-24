@@ -22,7 +22,7 @@ dart_package_metadata(
 # A plugin whose Apple code links a prebuilt dynamic framework, as a pod's
 # `vendored_frameworks` or a Swift package's `binaryTarget` is one:
 # VendoredGreeting.xcframework, of a C function that returns a greeting.
-# Add-to-app copies it into the layout as it is (//:vendored_module_*).
+# Add-to-app copies it into the layout as it is (//plugin_example:vendored_module_*).
 flutter_plugin(
     name = "vendored_plugin",
     srcs = ["lib/vendored_plugin.dart"],
@@ -32,7 +32,7 @@ flutter_plugin(
         ":macos",
     ],
     visibility = ["//visibility:public"],
-    deps = ["@deps//:flutter"],
+    deps = ["@plugin_deps//:flutter"],
 )
 
 flutter_plugin_platform(
@@ -101,7 +101,7 @@ _FRAMEWORK_FILES = [
 ]
 
 # Its files as a glob of a vendored one lists them, a macOS framework's links
-# included, which //:add_to_app_vendored_*_test compares the layout's copy with.
+# included, which //plugin_example:add_to_app_vendored_*_test compares the layout's copy with.
 unpacked_xcframework(
     name = "vendored_greeting_files",
     archive = ":VendoredGreeting.xcframework.zip",
@@ -124,13 +124,13 @@ unpacked_xcframework(
         ]
         for f in _FRAMEWORK_FILES + ["Resources/Info.plist"]
     },
-    visibility = ["//:__pkg__"],
+    visibility = ["//plugin_example:__pkg__"],
     xcframework = "VendoredGreeting",
 )
 
 # A prebuilt static framework, as FirebaseAnalytics' `binaryTarget` is one.
 # Add-to-app makes it a framework of its own, which every plugin that uses it
-# links, so the host has one copy of its code (//:add_to_app_vendored_*_test).
+# links, so the host has one copy of its code (//plugin_example:add_to_app_vendored_*_test).
 apple_static_xcframework_import(
     name = "static_greeting",
     target_compatible_with = _APPLE_ONLY,

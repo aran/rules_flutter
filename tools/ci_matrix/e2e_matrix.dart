@@ -219,7 +219,8 @@ const e2eEntries = <E2eEntry>[
     },
   ),
   E2eEntry(
-    'plugin_example',
+    'packages',
+    patterns: ['//plugin_example/...'],
     runs: {
       Os.macos:
           'pub plugins\' Apple implementations (SwiftPM path_provider_foundation, '
@@ -236,7 +237,7 @@ const e2eEntries = <E2eEntry>[
           'APK, whose AAR resources are the longest paths aapt2 opens on a '
           'Windows host (ci.yaml, `D:/b`). Its other Android targets add '
           'nothing here: android_example\'s Windows job builds Android on a '
-          'Windows host, and this workspace\'s Linux and macOS jobs build its '
+          'Windows host, and this package\'s Linux and macOS jobs build its '
           'plugins\' Android side',
     },
     // Tagged `windows_host`: the bundle and its plugin's link libraries, and

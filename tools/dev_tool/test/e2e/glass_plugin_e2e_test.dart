@@ -22,7 +22,7 @@ import 'dev_tool_e2e_harness.dart';
 import 'editable_workspace.dart';
 
 /// The app under test.
-const _app = E2eApp('plugin_example');
+const _app = E2eApp('packages', 'plugin_example');
 
 /// Runs [target] on [device] and returns the app's verdict, from [tag] on.
 Future<String> _glassResults({
@@ -81,7 +81,10 @@ void main() {
     'macOS: package shaders draw as paint and as a backdrop filter',
     () async {
       expect(
-        await _glassResults(target: '//glass_app:glass_macos', device: 'macos'),
+        await _glassResults(
+          target: '//plugin_example/glass_app:glass_macos',
+          device: 'macos',
+        ),
         _drewOn('macos'),
       );
     },
@@ -95,7 +98,7 @@ void main() {
     () async {
       expect(
         await _glassResults(
-          target: '//glass_app:glass_ios',
+          target: '//plugin_example/glass_app:glass_ios',
           device: 'ios-simulator',
         ),
         _drewOn('ios'),
@@ -109,8 +112,12 @@ void main() {
   // `//impeller_shader` draws with a shader SkSL cannot compile, which the
   // build keeps for Impeller alone, as `flutter build` does.
   for (final (platform, target, device) in [
-    ('macOS', '//impeller_shader:app_macos', 'macos'),
-    ('iOS simulator', '//impeller_shader:app_ios', 'ios-simulator'),
+    ('macOS', '//plugin_example/impeller_shader:app_macos', 'macos'),
+    (
+      'iOS simulator',
+      '//plugin_example/impeller_shader:app_ios',
+      'ios-simulator',
+    ),
   ]) {
     test(
       '$platform: a shader SkSL cannot compile still draws under Impeller',
@@ -135,8 +142,8 @@ void main() {
   // uploads it, and has the engine reinitialize the program. The app prints
   // the colour it paints after every reassemble.
   for (final (platform, target, device) in [
-    ('macOS', '//glass_app:glass_macos', 'macos'),
-    ('iOS simulator', '//glass_app:glass_ios', 'ios-simulator'),
+    ('macOS', '//plugin_example/glass_app:glass_macos', 'macos'),
+    ('iOS simulator', '//plugin_example/glass_app:glass_ios', 'ios-simulator'),
   ]) {
     test(
       '$platform: an edited shader draws after a hot reload',
@@ -200,7 +207,7 @@ void main() {
       final probe = android.require();
       expect(
         await _glassResults(
-          target: '//impeller_shader:app_android',
+          target: '//plugin_example/impeller_shader:app_android',
           device: 'android:${probe.serial}',
           tag: 'impeller_shader_results',
         ),
@@ -218,7 +225,7 @@ void main() {
       print('e2e: Android device ${probe.serial} (via ${probe.adb})');
       expect(
         await _glassResults(
-          target: '//glass_app:glass_android',
+          target: '//plugin_example/glass_app:glass_android',
           device: 'android:${probe.serial}',
         ),
         _drewOn('android'),
@@ -232,7 +239,10 @@ void main() {
     'web, CanvasKit: the paint shader draws and the filter is refused',
     () async {
       expect(
-        await _glassResults(target: '//glass_app:glass_web', device: 'chrome'),
+        await _glassResults(
+          target: '//plugin_example/glass_app:glass_web',
+          device: 'chrome',
+        ),
         _drewOnWeb('canvaskit'),
       );
     },
@@ -246,7 +256,7 @@ void main() {
     () async {
       expect(
         await _glassResults(
-          target: '//glass_app:glass_web_canvaskit',
+          target: '//plugin_example/glass_app:glass_web_canvaskit',
           device: 'chrome',
           extraArgs: const ['--profile'],
         ),
@@ -262,7 +272,7 @@ void main() {
     () async {
       expect(
         await _glassResults(
-          target: '//glass_app:glass_web',
+          target: '//plugin_example/glass_app:glass_web',
           device: 'chrome',
           extraArgs: const ['--wasm'],
         ),

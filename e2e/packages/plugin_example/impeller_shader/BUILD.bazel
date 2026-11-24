@@ -20,9 +20,9 @@ flutter_application(
     main = "lib/main.dart",
     package = ":pubspec-metadata",
     deps = [
-        "//impeller_shader/pkg",
-        "@deps//:flutter",
-        "@deps//:material_ui",
+        "//plugin_example/impeller_shader/pkg",
+        "@plugin_deps//:flutter",
+        "@plugin_deps//:material_ui",
     ],
 )
 
@@ -57,9 +57,9 @@ flutter_application(
     require_sksl_shaders = True,
     tags = ["manual"],
     deps = [
-        "//impeller_shader/pkg",
-        "@deps//:flutter",
-        "@deps//:material_ui",
+        "//plugin_example/impeller_shader/pkg",
+        "@plugin_deps//:flutter",
+        "@plugin_deps//:material_ui",
     ],
 )
 
@@ -69,7 +69,7 @@ compile_fail_test(
     mnemonics = ["FlutterShaderCompile"],
     output_contains = [
         "error: 13: loop index must be compared with a constant expression",
-        "Shader impeller_shader/pkg/shaders/indexed.frag does not compile for Skia (SkSL), " +
+        "Shader plugin_example/impeller_shader/pkg/shaders/indexed.frag does not compile for Skia (SkSL), " +
         "and this target sets require_sksl_shaders, so it is an error rather than a warning.",
     ],
     target = ":app_flutter_sksl_required",

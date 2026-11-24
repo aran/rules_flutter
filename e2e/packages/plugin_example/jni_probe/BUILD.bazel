@@ -4,7 +4,7 @@ load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_dart//dart:defs.bzl", "dart_test")
 load("@rules_flutter//flutter:android.bzl", "flutter_android_app")
 load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata", "flutter_application", "flutter_plugin")
-load("//:android_apk.bzl", "android_apk")
+load("//plugin_example:android_apk.bzl", "android_apk")
 
 # A plugin whose Android library builds its own shared library from source,
 # as a plugin's Gradle build does with CMake, and an app of it. The Android
@@ -54,7 +54,7 @@ flutter_application(
     package = ":pubspec-metadata",
     deps = [
         ":jni_probe",
-        "@deps//:flutter",
+        "@plugin_deps//:flutter",
     ],
 )
 

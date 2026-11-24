@@ -62,9 +62,9 @@ dart_library(
     package = ":pubspec-metadata",
     visibility = ["//visibility:public"],
     deps = [
-        "@deps//:code_assets",
-        "@deps//:hooks",
-        "@deps//:meta",
-        "@deps//:record_use",
+        "@plugin_deps//:code_assets",
+        "@plugin_deps//:hooks",
+        "@plugin_deps//:meta",
+        "@plugin_deps//:record_use",
     ],
 )
