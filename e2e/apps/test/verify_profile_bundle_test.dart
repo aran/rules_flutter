@@ -3,9 +3,9 @@
 ///
 /// The bundle comes from `flutter_profile_build`, which builds the app with
 /// `-c opt --@rules_flutter//flutter:profile` whatever the command line says.
-/// Run as `dart_test(args = ["$(rlocationpath :<bundle target>)", "<AOT
-/// snapshot path>"])`; the AOT snapshot is `lib/libapp.so` on Linux and
-/// `data/app.so` on Windows.
+/// Its two args are the `$(rlocationpath)` of the bundle target and the path of
+/// the AOT snapshot in the bundle: `lib/libapp.so` on Linux and `data/app.so`
+/// on Windows.
 ///
 /// A profile engine refuses a snapshot built for another mode ("VM snapshot
 /// invalid"), so the mode recorded in the snapshot is what decides whether the
