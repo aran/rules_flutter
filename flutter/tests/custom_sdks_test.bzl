@@ -57,6 +57,15 @@ def _name_of_a_release_test_impl(ctx):
     asserts.true(env, "both flutter.checkout(name = \"beta\") and flutter.toolchain(name = \"beta\")" in result.error, result.error)
     return unittest.end(env)
 
+def _a_name_is_a_letter_then_word_characters_test_impl(ctx):
+    """An SDK's name is part of repository and target names, so it is a letter followed by letters, digits and underscores."""
+    env = unittest.begin(ctx)
+    for name in ["beta-1", "1beta", "_beta", "be.ta", ""]:
+        result = _sdks(_module("app", True, custom_sdk = [name]))
+        _refused(env, result, 'flutter.custom_sdk(name = "{}")'.format(name), "a letter followed by letters, digits and underscores")
+    asserts.equals(env, None, _sdks(_module("app", True, custom_sdk = ["beta_1"])).error)
+    return unittest.end(env)
+
 def _repositories_are_the_checkouts_own_test_impl(ctx):
     env = unittest.begin(ctx)
     repos = checkout_repo_names("local")
@@ -221,6 +230,7 @@ _use_sdk_twice_test = unittest.make(_use_sdk_twice_test_impl)
 _settings_follow_the_choice_test = unittest.make(_settings_follow_the_choice_test_impl)
 _without_a_choice_the_release_test = unittest.make(_without_a_choice_the_release_test_impl)
 _root_declares_each_form_test = unittest.make(_root_declares_each_form_test_impl)
+_a_name_is_a_letter_then_word_characters_test = unittest.make(_a_name_is_a_letter_then_word_characters_test_impl)
 _dependency_may_not_declare_test = unittest.make(_dependency_may_not_declare_test_impl)
 _default_name_is_the_release_test = unittest.make(_default_name_is_the_release_test_impl)
 _name_declared_twice_test = unittest.make(_name_declared_twice_test_impl)
@@ -233,6 +243,7 @@ def custom_sdks_test_suite(name):
         _a_checkout_runs_on_the_machine_alone_test,
         _host_is_the_machine_that_fetches_test,
         _root_declares_each_form_test,
+        _a_name_is_a_letter_then_word_characters_test,
         _dependency_may_not_declare_test,
         _default_name_is_the_release_test,
         _name_declared_twice_test,

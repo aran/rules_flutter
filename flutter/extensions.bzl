@@ -24,6 +24,7 @@ without it the build uses `flutter`. `--@rules_flutter//flutter:sdk=<name>`
 overrides that choice for one build, or for one machine in `.bazelrc.user`.
 """
 
+load("@rules_dart//dart:custom_sdks.bzl", "sdk_name_error")
 load("@rules_dart//dart:repositories.bzl", "dart_kernel_source")
 load("//flutter:local_sdk.bzl", "flutter_local_framework")
 load("//flutter/private:artifact_urls.bzl", "font_fallbacks_url")
@@ -274,6 +275,9 @@ def _declared_sdks(module_ctx):
                 Only the root module may override the default name for the Flutter toolchain.
                 This prevents conflicting registrations in the global namespace of external repos.
                 """)
+            name_error = sdk_name_error(toolchain.name, 'flutter.toolchain(name = "{}")'.format(toolchain.name))
+            if name_error:
+                fail(name_error)
             if mod.is_root and toolchain.flutter_version:
                 if toolchain.name in root_versions and root_versions[toolchain.name] != toolchain.flutter_version:
                     fail("The root module declares the Flutter toolchain {} twice, with versions {} and {}.".format(

@@ -1326,6 +1326,7 @@ bzl_library(
     name = "custom_sdks",
     srcs = ["custom_sdks.bzl"],
     visibility = ["//flutter:__subpackages__"],
+    deps = ["@rules_dart//dart:custom_sdks"],
 )
 
 bzl_library(

@@ -1,4 +1,11 @@
-"""Which SDKs the root module declares with the tags that replace part of a release, or all of it, and which one it builds with."""
+"""Which SDKs the root module declares with the tags that replace part of a release, or all of it, and which one it builds with.
+
+The rules every toolchain extension's SDK tags follow are rules_dart's
+(`@rules_dart//dart:custom_sdks.bzl`); what is here is which tags declare an
+SDK in the `flutter` extension, and the repositories a checkout is made of.
+"""
+
+load("@rules_dart//dart:custom_sdks.bzl", _custom_sdks = "custom_sdks")
 
 visibility("//flutter/...")
 
@@ -11,6 +18,11 @@ def checkout_repo_names(name):
         framework = name + "_checkout_framework",
         engine = name + "_checkout_engine",
     )
+
+def _no_check(_tag, _declared):
+    # Bazel checks the attributes of these tags: what each form needs is
+    # mandatory.
+    return None
 
 def custom_sdks(modules, release_names, default_name):
     """The custom SDKs the modules declare and the SDK the root chooses, or why the module graph cannot have them.
@@ -27,54 +39,12 @@ def custom_sdks(modules, release_names, default_name):
         tag's name in `CUSTOM_SDK_TAGS`; `use`, the name `flutter.use_sdk`
         gives, or None; and `error`, None or why the tags cannot stand.
     """
-    sdks = {}
-    for mod in modules:
-        for kind in CUSTOM_SDK_TAGS:
-            for tag in getattr(mod.tags, kind):
-                declared = "flutter.{}(name = \"{}\")".format(kind, tag.name)
-                if not mod.is_root:
-                    return _error((
-                        "{} in module {} declares an SDK. Only the root module may: " +
-                        "a library module must not impose a fork on its dependents."
-                    ).format(declared, mod.name))
-                if tag.name == default_name:
-                    return _error((
-                        "{} takes the name of the release every module may ask a version of. " +
-                        "Give it another name; to build with it, add flutter.use_sdk(name = ...)."
-                    ).format(declared))
-                if tag.name in sdks:
-                    return _error("\"{}\" is declared twice: by flutter.{}() and by flutter.{}().".format(
-                        tag.name,
-                        sdks[tag.name].kind,
-                        kind,
-                    ))
-                if tag.name in release_names:
-                    return _error((
-                        "\"{0}\" is declared by both {1} and flutter.toolchain(name = \"{0}\"). " +
-                        "An SDK is one or the other: give one of them another name."
-                    ).format(tag.name, declared))
-                sdks[tag.name] = struct(kind = kind, tag = tag)
-
-    use = None
-    for mod in modules:
-        for tag in mod.tags.use_sdk:
-            if not mod.is_root:
-                return _error((
-                    "flutter.use_sdk(name = \"{}\") in module {} chooses the Flutter SDK. Only the root " +
-                    "module may: a library module must not decide the SDK of the apps that use it."
-                ).format(tag.name, mod.name))
-            if use != None:
-                return _error(
-                    "The root module chooses two Flutter SDKs: flutter.use_sdk(name = \"{}\") and flutter.use_sdk(name = \"{}\"). Keep one.".format(use, tag.name),
-                )
-            use = tag.name
-    declared_names = sorted(list(release_names) + sdks.keys())
-    if use != None and use not in declared_names:
-        return _error("flutter.use_sdk(name = \"{}\") names no declared Flutter SDK. The declared SDKs are: {}.".format(
-            use,
-            ", ".join(declared_names),
-        ))
-    return struct(sdks = sdks, use = use, error = None)
-
-def _error(message):
-    return struct(sdks = {}, use = None, error = message)
+    return _custom_sdks(
+        modules,
+        extension = "flutter",
+        sdk = "Flutter SDK",
+        checks = {kind: _no_check for kind in CUSTOM_SDK_TAGS},
+        release_tag = "toolchain",
+        release_names = release_names,
+        default_name = default_name,
+    )

@@ -424,6 +424,7 @@ bzl_library(
         "//flutter/private:toolchain_version",
         "//flutter/private:toolchains_repo",
         "//flutter/private:versions",
+        "@rules_dart//dart:custom_sdks",
         "@rules_dart//dart:repositories",
     ],
 )
