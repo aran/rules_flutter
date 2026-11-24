@@ -19,12 +19,12 @@ not neutral: `package_config.json` reads a missing `languageVersion` as the
 current SDK's.
 """
 
-load("@rules_dart//dart/pub:pub_lock_package.bzl", "find_pub_license_file")
+load("@rules_dart//dart/pub:pub_lock_package.bzl", "find_pub_license_file", "make_package_metadata_content", "pub_package_identity")
 load("@rules_dart//dart/pub:pubspec.bzl", "read_pubspec")
 load("//flutter/private:flutter_pub_index.bzl", "library_label", "read_index")
 load("//flutter/private:flutter_source_files.bzl", "flutter_source_load")
 load("//flutter/private:framework_source.bzl", "NEVER_LINKED", "dependency_constraint_message", "link_framework_package", "lock_floor_message", "locked_versions", "read_framework", "unusable_message", "write_failing_stub")
-load("//flutter/private:package_metadata_content.bzl", "METADATA_TARGET_NAME", "make_package_metadata_content", "package_metadata_loads")
+load("//flutter/private:package_metadata_content.bzl", "METADATA_TARGET_NAME")
 
 visibility("//flutter/...")
 
@@ -59,7 +59,7 @@ def make_flutter_framework_build_content(deps, language_version, license_file = 
         dep_lines = ['        "{}",'.format(dep) for dep in deps]
         deps_block = "    deps = [\n{}\n    ],\n".format("\n".join(dep_lines))
 
-    return package_metadata_loads() + """\
+    return pub_package_identity().loads + """\
 load("@rules_flutter//flutter/private:generated_repos.bzl", "flutter_framework_library")
 
 {metadata}

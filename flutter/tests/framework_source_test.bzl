@@ -11,7 +11,7 @@ and a lock may fit only the SDK the build uses.
 
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts", "unittest")
 load("//flutter:engine.bzl", "flutter_missing_slice")
-load("//flutter/private:framework_source.bzl", "dependency_constraint_message", "lock_floor_message", "locked_versions", "write_failing_stub")
+load("//flutter/private:framework_source.bzl", "dependency_constraint_message", "lock_directory", "lock_floor_message", "locked_versions", "write_failing_stub")
 
 _APP = "@@//app:pubspec.lock"
 _TOOLS = "@@rules_flutter+//:pubspec.lock"
@@ -168,6 +168,17 @@ def _a_failing_target_fails_with_its_message_impl(ctx):
 
 _a_failing_target_fails_with_its_message_test = analysistest.make(_a_failing_target_fails_with_its_message_impl, expect_failure = True)
 
+def _a_lock_in_a_subdirectory_of_its_package_test_impl(ctx):
+    """A lock's directory is the file's, which a label's name can reach below its package."""
+    env = unittest.begin(ctx)
+    asserts.equals(env, "apps/greeter", lock_directory(Label("//apps/greeter:pubspec.lock")))
+    asserts.equals(env, "apps/greeter/lock", lock_directory(Label("//apps/greeter:lock/pubspec.lock")))
+    asserts.equals(env, "", lock_directory(Label("//:pubspec.lock")))
+    asserts.equals(env, "lock", lock_directory(Label("//:lock/pubspec.lock")))
+    return unittest.end(env)
+
+a_lock_in_a_subdirectory_of_its_package_test = unittest.make(_a_lock_in_a_subdirectory_of_its_package_test_impl)
+
 def framework_source_test_suite(name):
     flutter_missing_slice(
         name = name + "_stubbed",
@@ -187,6 +198,7 @@ def framework_source_test_suite(name):
         a_lock_above_the_framework_is_refused_test,
         a_shared_framework_names_every_sdk_test,
         a_failing_stub_declares_each_target_test,
+        a_lock_in_a_subdirectory_of_its_package_test,
     )
     native.test_suite(
         name = name,

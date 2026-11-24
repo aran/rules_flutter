@@ -15,11 +15,10 @@ lock entry in its `package_metadata` is `fetched_purls_test`'s (`purls.bzl`).
 
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts", "unittest")
 load("@rules_dart//dart:providers.bzl", "DartInfo")
-load("@rules_dart//dart/pub:pub_lock_package.bzl", "make_package_metadata_content", "pub_git_source", "pub_hosted_source", "pub_package_identity", "pub_path_source")
+load("@rules_dart//dart/pub:pub_lock_package.bzl", "make_package_metadata_content", "make_pub_member_build_content", "pub_git_source", "pub_hosted_source", "pub_package_identity", "pub_path_source")
 load("//flutter/private:flutter_framework_package.bzl", "make_flutter_framework_build_content")
 load(
     "//flutter/private:flutter_pub_package.bzl",
-    "make_dart_member_build_content",
     "make_flutter_member_build_content",
     "package_fetched",
 )
@@ -42,7 +41,7 @@ _DART_PACKAGE_METADATA_LOAD = 'load("@rules_dart//dart:defs.bzl", "dart_package_
 
 def _members(source):
     return [
-        make_dart_member_build_content("args", "3.4", [], "", version = "2.7.0", source = source),
+        make_pub_member_build_content("args", "3.4", "2.7.0", source = source),
         make_flutter_member_build_content("args", "3.4", [], "", version = "2.7.0", source = source, plugin_platforms = {"web": {"pluginClass": "WebPlugin"}}),
     ]
 

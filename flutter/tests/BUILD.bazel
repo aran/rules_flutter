@@ -79,9 +79,7 @@ load(":plugin_registrant_test.bzl", "plugin_registrant_test_suite")
 load(":plugin_resolution_test.bzl", "plugin_resolution_test_suite")
 load(":profile_mode_test.bzl", "profile_mode_test_suite")
 load(":pub_cycle_test.bzl", "pub_cycle_test_suite")
-load(":pub_cycles_test.bzl", "pub_cycles_test_suite")
-load(":pub_reconcile_test.bzl", "pub_reconcile_test_suite")
-load(":pub_resolve_test.bzl", "pub_resolve_test_suite")
+load(":pub_plan_test.bzl", "pub_plan_test_suite")
 load(":pub_settings_test.bzl", "pub_settings_test_suite")
 load(":purls.bzl", "package_metadata_files")
 load(":recorded_uses_test.bzl", "recorded_uses_test_suite")
@@ -190,15 +188,11 @@ flutter_framework_package_test_suite(name = "flutter_framework_package_test")
 
 flutter_pub_package_sdk_source_test_suite(name = "flutter_pub_package_sdk_source_test")
 
-pub_reconcile_test_suite(name = "pub_reconcile_test")
+pub_plan_test_suite(name = "pub_plan_test")
 
 framework_source_test_suite(name = "framework_source_test")
 
 checkout_version_test_suite(name = "checkout_version_test")
-
-pub_cycles_test_suite(name = "pub_cycles_test")
-
-pub_resolve_test_suite(name = "pub_resolve_test")
 
 pub_settings_test_suite(name = "pub_settings_test")
 

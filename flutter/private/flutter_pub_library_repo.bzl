@@ -9,7 +9,7 @@ packages to depend on each other (`dio` and `dio_web_adapter` do), and Bazel
 does not, so a cycle is one library, in the library repository of its first
 package by name, which every other package of the cycle aliases. A cycle is
 built only where it is declared (`flutter_pub.cycle()`, or rules_dart's
-curated ones, `pub_cycles.bzl`); an undeclared one fails, naming the
+curated ones, `curated_cycles()`); an undeclared one fails, naming the
 declaration to write.
 
 The library is a `flutter_pub_library` over the members of the cycle, or
@@ -21,11 +21,10 @@ with `flutter_info_forwarding_aspect`.
 """
 
 load("@rules_dart//dart/pub:pub_graph.bzl", "dependency_cycle", "dependency_graph", "read_pubspec_dependencies")
-load("@rules_dart//dart/pub:pub_lock_package.bzl", "read_pubspec_refusal")
+load("@rules_dart//dart/pub:pub_lock_package.bzl", "make_pub_library_build_content", "read_pubspec_refusal")
 load("//flutter/private:failing_targets.bzl", "write_failing_build")
-load("//flutter/private:flutter_pub_index.bzl", "MEMBER_FILE", "MEMBER_FLUTTER", "MEMBER_OVERLAY", "MEMBER_STUB", "library_label", "library_repo", "owner_prefix", "read_index", "source_file", "source_repo")
+load("//flutter/private:flutter_pub_index.bzl", "DECLARE", "FROM_LOCK", "MEMBER_FILE", "MEMBER_FLUTTER", "MEMBER_OVERLAY", "MEMBER_STUB", "library_label", "library_repo", "owner_prefix", "read_index", "source_file", "source_repo")
 load("//flutter/private:lock_entry_kind.bzl", "ENGINE_PACKAGE")
-load("//flutter/private:pub_cycles.bzl", "DECLARE", "FROM_LOCK")
 
 visibility("//flutter/...")
 
@@ -52,38 +51,6 @@ alias(
 )
 """.format(name = name, actual = actual)
 
-def make_cycle_member_build_content(name, owner):
-    """BUILD content for a package of a dependency cycle that another package's library builds.
-
-    The package is that library by an alias. `package:test`'s also carries the
-    runner `dart_test` uses, over the alias, as rules_dart's
-    `make_pub_library_build_content` builds it.
-
-    Args:
-      name: The package's name.
-      owner: The label of the cycle's library, in its first package's repository.
-
-    Returns:
-      BUILD.bazel content as a string.
-    """
-    if name != _TEST_PACKAGE:
-        return make_alias_build_content(name, owner)
-    return """\
-load("@rules_dart//dart/pub:pub_library.bzl", "pub_test_runner")
-
-alias(
-    name = "test_library",
-    actual = "{owner}",
-    visibility = ["//visibility:private"],
-)
-
-pub_test_runner(
-    name = "test",
-    library = ":test_library",
-    visibility = ["//visibility:public"],
-)
-""".format(owner = owner)
-
 def _member_dependencies(member_dependencies):
     """The `member_dependencies` attribute line of a library, sorted by member."""
     if not member_dependencies:
@@ -106,13 +73,16 @@ def _android_exports(android_libs):
 def make_library_build_content(name, members, deps, flutter, android_libs = [], member_dependencies = {}):
     """BUILD content for the library of a dependency cycle.
 
+    rules_dart's `make_pub_library_build_content`, with Flutter's library rule
+    when a member is of Flutter's kind. `package:test` (never one) also
+    carries the runner `dart_test` uses.
+
     Args:
       name: The library's name: the cycle's first package by name.
       members: Labels of the members of the cycle.
       deps: Labels of the libraries the cycle depends on outside itself.
       flutter: Whether a member is of Flutter's kind, so the library is a
-        `flutter_pub_library` and not rules_dart's `pub_library`. `package:test`
-        (never one) also carries the runner `dart_test` uses.
+        `flutter_pub_library` and not rules_dart's `pub_library`.
       android_libs: Labels of the members' Android libraries, which a
         `flutter_pub_library` lists under `exports` on Android.
       member_dependencies: For each member, by name, the packages its
@@ -122,53 +92,15 @@ def make_library_build_content(name, members, deps, flutter, android_libs = [], 
     Returns:
       BUILD.bazel content as a string.
     """
-    if name == _TEST_PACKAGE:
-        return _test_package_build_content(members, deps)
-    load_statement, rule = (
-        ('load("@rules_flutter//flutter/private:generated_repos.bzl", "flutter_pub_library")', "flutter_pub_library") if flutter else ('load("@rules_dart//dart/pub:pub_library.bzl", "pub_library")', "pub_library")
+    if not flutter:
+        return make_pub_library_build_content(name, members = members, deps = deps)
+    return make_pub_library_build_content(
+        name,
+        members = members,
+        deps = deps,
+        rule = ("@rules_flutter//flutter/private:generated_repos.bzl", "flutter_pub_library"),
+        attrs = _member_dependencies(member_dependencies) + _android_exports(android_libs),
     )
-    return """\
-{load_statement}
-
-{rule}(
-    name = "{name}",
-    members = {members},
-    deps = {deps},
-{member_dependencies}{exports}    visibility = ["//visibility:public"],
-)
-""".format(
-        load_statement = load_statement,
-        rule = rule,
-        name = name,
-        members = _labels(members),
-        deps = _labels(deps),
-        member_dependencies = _member_dependencies(member_dependencies) if flutter else "",
-        exports = _android_exports(android_libs) if flutter else "",
-    )
-
-# `package:test`'s library also carries the runner `dart_test` runs tests
-# through, built from this same package so the two are one version. rules_dart's
-# `pub_test_runner` declares it, as rules_dart's own hubs do; `dart_test` finds the
-# runner on the direct dependency that provides `package:test`.
-_TEST_PACKAGE = "test"
-
-def _test_package_build_content(members, deps):
-    return """\
-load("@rules_dart//dart/pub:pub_library.bzl", "pub_library", "pub_test_runner")
-
-pub_library(
-    name = "test_library",
-    members = {members},
-    deps = {deps},
-    visibility = ["//visibility:private"],
-)
-
-pub_test_runner(
-    name = "test",
-    library = ":test_library",
-    visibility = ["//visibility:public"],
-)
-""".format(members = _labels(members), deps = _labels(deps))
 
 def overlay_in_cycle_error(package, cycle):
     """The error for a package built from an overlay that is in a dependency cycle.
@@ -265,9 +197,11 @@ def _flutter_pub_library_repo_impl(ctx):
         from_lock = FROM_LOCK,
     )
     if cycle.owner != package:
-        ctx.file("BUILD.bazel", make_cycle_member_build_content(
+        # Another package's library builds the cycle; this one is it by an
+        # alias (`package:test`'s carrying the runner `dart_test` uses).
+        ctx.file("BUILD.bazel", make_pub_library_build_content(
             package,
-            "@{}//:{}".format(library_repo(cycle.owner, owner_prefix(index, cycle.owner)), cycle.owner),
+            owner = "@{}//:{}".format(library_repo(cycle.owner, owner_prefix(index, cycle.owner)), cycle.owner),
         ))
         return ctx.repo_metadata(reproducible = True)
 

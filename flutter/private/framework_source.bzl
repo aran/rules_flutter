@@ -19,11 +19,25 @@ as an attribute, so Bazel fetches the source before they run.
 
 load("@rules_dart//dart/pub:pub_versions.bzl", "is_semver", "version_constraint_allows", "version_constraint_error")
 load("//flutter/private:failing_targets.bzl", "write_failing_build")
-load("//flutter/private:pub_resolve.bzl", "lock_directory")
 
 visibility("//flutter/...")
 
 FRAMEWORK_JSON = "flutter_framework.json"
+
+def lock_directory(lock):
+    """The directory of a lock, from the root of its repository.
+
+    The lock's Bazel package, and below it whatever directory the label's
+    name reaches (`//app:lock/pubspec.lock` is in `app/lock`).
+
+    Args:
+        lock: The lock's `Label`.
+
+    Returns:
+        The directory, `/`-separated; empty for the repository root.
+    """
+    parts = [p for p in [lock.package, lock.name.rpartition("/")[0]] if p]
+    return "/".join(parts)
 
 def framework_root(ctx):
     """The root of the framework source a repository rule was given.

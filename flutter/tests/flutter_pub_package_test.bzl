@@ -11,6 +11,7 @@ The fixture shapes mirror real pub.dev plugins:
 """
 
 load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
+load("@rules_dart//dart/pub:pub_lock_package.bzl", "make_pub_member_build_content")
 load("//flutter/private:cmake_link_libraries.bzl", "parse_cmake_link_libraries")
 load(
     "//flutter/private:flutter_pub_package.bzl",
@@ -21,7 +22,6 @@ load(
     "has_removed_hub_placeholder",
     "make_android_failing_build_content",
     "make_android_subpackage_build_content",
-    "make_dart_member_build_content",
     "make_flutter_member_build_content",
     "overlay_version_folders",
     "parse_android_manifest_package",
@@ -461,7 +461,7 @@ def _spokes_state_their_resolved_version_test_impl(ctx):
 
     # A pure-Dart package is rules_dart's own member kind, and states its
     # version too.
-    dart = make_dart_member_build_content(
+    dart = make_pub_member_build_content(
         name = "meta",
         language_version = "3.4",
         code_assets = [],
@@ -765,12 +765,12 @@ def _members_state_their_license_file_test_impl(ctx):
     """Both member kinds name the package's licence, and say nothing without one."""
     env = unittest.begin(ctx)
 
-    dart = make_dart_member_build_content("meta", "3.4", [], "", license_file = "LICENSE")
+    dart = make_pub_member_build_content("meta", "3.4", "", license_file = "LICENSE")
     asserts.true(env, '\n    license_file = "LICENSE",' in dart, dart)
     flutter = make_flutter_member_build_content("cupertino_icons", "3.4", [], "", license_file = "NOTICES")
     asserts.true(env, '\n    license_file = "NOTICES",' in flutter, flutter)
 
-    asserts.false(env, "license_file" in make_dart_member_build_content("meta", "3.4", [], ""))
+    asserts.false(env, "license_file" in make_pub_member_build_content("meta", "3.4", ""))
     asserts.false(env, "license_file" in make_flutter_member_build_content("cupertino_icons", "3.4", [], ""))
 
     return unittest.end(env)
@@ -781,7 +781,7 @@ def _members_name_their_package_metadata_test_impl(ctx):
     """Both member kinds state the package's facts on a `dart_package_metadata` they name."""
     env = unittest.begin(ctx)
 
-    dart = make_dart_member_build_content("meta", "3.4", ["//:meta_asset"], "hook/build.dart", version = "1.17.0", link_hook = "hook/link.dart")
+    dart = make_pub_member_build_content("meta", "3.4", "1.17.0", code_assets = ["//:meta_asset"], unreplaced_hook = "hook/build.dart", link_hook = "hook/link.dart")
     flutter = make_flutter_member_build_content("cupertino_icons", "3.4", [], "", version = "1.0.8")
     for content in [dart, flutter]:
         asserts.true(env, 'load("@rules_dart//dart:defs.bzl", "dart_package_metadata")' in content, content)
@@ -795,7 +795,7 @@ def _members_name_their_package_metadata_test_impl(ctx):
 
     # The package called `pubspec` has a library of that name, beside the
     # declaration, whose name no package can have.
-    named_pubspec = make_dart_member_build_content("pubspec", "3.4", [], "")
+    named_pubspec = make_pub_member_build_content("pubspec", "3.4", "")
     asserts.true(env, '\n    name = "pubspec",' in named_pubspec, named_pubspec)
     asserts.true(env, '\n    name = "pubspec-metadata",' in named_pubspec, named_pubspec)
     asserts.true(env, '\n    package = ":pubspec-metadata",' in named_pubspec, named_pubspec)

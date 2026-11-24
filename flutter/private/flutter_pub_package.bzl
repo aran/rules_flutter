@@ -52,7 +52,7 @@ rule asks for it.
 """
 
 load("@rules_dart//dart/pub:pub_graph.bzl", "PUBSPEC_DEPENDENCIES", "write_pubspec_dependencies")
-load("@rules_dart//dart/pub:pub_lock_package.bzl", "find_pub_license_file", "link_pub_files", "link_pub_path", "pub_files_fetched", "pub_lock_path_directory", "pub_lock_path_source", "pub_package_identity")
+load("@rules_dart//dart/pub:pub_lock_package.bzl", "classify_pub_hooks", "find_pub_license_file", "link_pub_files", "link_pub_path", "make_pub_member_build_content", "pub_files_fetched", "pub_lock_path_directory", "pub_lock_path_source", "pub_package_identity")
 load("@rules_dart//dart/pub:pubspec.bzl", "read_pubspec")
 load("//flutter/private:android_build_config.bzl", "parse_gradle_build_config_fields", "unknown_build_config_message", "unread_build_config_message")
 load("//flutter/private:android_plugin_jvm_target.bzl", "AGP_DEFAULT_JVM_LEVEL", "kotlinc_jvm_target", "parse_gradle_jvm_level", "unread_jvm_level_message", "unsupported_jvm_level_message")
@@ -67,7 +67,6 @@ load("//flutter/private:flutter_pubspec.bzl", "flutter_assets_block", "flutter_l
 load("//flutter/private:flutter_source_files.bzl", "SOURCE_LOAD", "flutter_source_load")
 load("//flutter/private:framework_source.bzl", "NEVER_LINKED", "dependency_constraint_message", "link_framework_package", "locked_versions", "unusable_message")
 load("//flutter/private:gradle_script.bzl", "gradle_applied_scripts", "gradle_statements", "parse_gradle_properties")
-load("//flutter/private:package_metadata_content.bzl", "METADATA_TARGET_NAME", "make_package_metadata_content", "package_metadata_loads")
 load("//flutter/private:swiftpm_manifest.bzl", "find_manifest_computations", "find_swiftpm_build_settings", "find_unsupported_swiftpm_dependencies")
 load(
     "//flutter/private:unbuilt_native_code.bzl",
@@ -1505,93 +1504,6 @@ def _format_pub_asset_attrs(font_families, assets, shaders, asset_platforms = {}
         parts.append(_SHADER_INCLUDES_GLOB)
     return ("\n".join(parts) + "\n") if parts else ""
 
-# The non-Dart remainder of `lib/`, emitted verbatim by both spoke
-# generators below — the same partition rules_dart's
-# `make_dart_library_build_content` uses, so `srcs + resources = lib/**`
-# holds for every spoke whichever generator ran. A published package's
-# `lib/` is addressable as `package:<name>/<path>` whatever the extension;
-# a spoke that keeps only `*.dart` is a package with pieces missing.
-# `resources` is orthogonal to the declared-asset attrs (`assets` /
-# `shaders` / `fonts`): those name what is transformed and bundled
-# into flutter_assets, while `resources` names membership in the staged
-# package tree. A shader under `lib/` is legitimately both.
-#
-# `allow_empty`: most packages ship nothing but Dart under `lib/`.
-_RESOURCES_GLOB_BLOCK = """    resources = glob(
-        ["lib/**"],
-        exclude = ["lib/**/*.dart"],
-        allow_empty = True,
-    ),
-"""
-
-def _member_metadata(name, language_version, code_assets, unreplaced_hook, version, license_file, link_hook, source = None):
-    """The package metadata of a generated member: the package's facts.
-
-    Shared by the `pub_package_member` and `flutter_pub_member` generators, so
-    the two state a package alike: what rules_dart's own pub spokes state.
-    A version or licence that is unknown is not stated. With a fetched
-    identity, the package is declared fetched as it, so rules_dart's `pub`
-    copy of the same archive, commit or directory is the same package; a
-    purl's `package_metadata` follows.
-    """
-    return make_package_metadata_content(
-        name,
-        language_version = language_version,
-        version = version,
-        code_assets = code_assets,
-        build_hook = unreplaced_hook,
-        link_hook = link_hook,
-        license_file = license_file,
-        source = source,
-    ) + pub_package_identity(source).target
-
-def make_dart_member_build_content(name, language_version, code_assets, unreplaced_hook, version = "", license_file = "", link_hook = "", source = None):
-    """Generate BUILD content for the source repository of a pure-Dart pub package.
-
-    A package with nothing of Flutter's in its pubspec is rules_dart's own
-    `pub_package_member`, as a package fetched by `pub.from_lock()` is, so
-    it reaches consumers as it does under `pub.pub()`: no `FlutterInfo`.
-
-    Its facts are on a `dart_package_metadata` beside it, which the member
-    names with `package`.
-
-    Args:
-        name: Target name (also the package's name).
-        language_version: Dart language version string (e.g. `"3.4"`).
-        code_assets: `dart_code_asset` label strings replacing this
-            package's build hook output.
-        unreplaced_hook: Path of a build hook nothing replaces, or "": the
-            metadata's `build_hook`.
-        version: The resolved package version, or "".
-        license_file: The package's `NOTICES` or `LICENSE` (`find_pub_license_file`), or "".
-        link_hook: Its `hook/link.dart`, or "".
-        source: Where it came from (`package_fetched`): what it was fetched
-            as, the archive or git commit (`pub_hosted_source`,
-            `pub_git_source`) or the directory a path package is built from
-            (`pub_path_source`), and its purl, stated on a `package_metadata`
-            that its `REPO.bazel` attaches to every target of the repository;
-            or None for a package no fetcher states.
-
-    Returns:
-        BUILD.bazel content as a string.
-    """
-    return package_metadata_loads(source) + """\
-load("@rules_dart//dart/pub:pub_library.bzl", "pub_package_member")
-
-{metadata}
-pub_package_member(
-    name = "{name}",
-    srcs = glob(["lib/**/*.dart"], allow_empty = True),
-{resources}    package = ":{metadata_target}",
-    visibility = ["//visibility:public"],
-)
-""".format(
-        name = name,
-        resources = _RESOURCES_GLOB_BLOCK,
-        metadata = _member_metadata(name, language_version, code_assets, unreplaced_hook, version, license_file, link_hook, source),
-        metadata_target = METADATA_TARGET_NAME,
-    )
-
 # The keys of a `flutter.plugin.platforms` entry, and the attribute of
 # `flutter_plugin_platform` each is. `sharedDarwinSource` is none: it says
 # where the sources are, and the libraries built from them say that.
@@ -1705,7 +1617,8 @@ def make_flutter_member_build_content(
             `dart_package_metadata` states with its other facts).
         license_file: The package's `NOTICES` or `LICENSE` (`find_pub_license_file`), or "".
         link_hook: Its `hook/link.dart`, or "".
-        source: Where it came from, as for `make_dart_member_build_content`.
+        source: Where it came from (`package_fetched`), as rules_dart's
+            `make_pub_member_build_content` takes it, or None.
         has_android_lib: Whether the package has an `android/` sub-package
             that defines `:lib`, which the member lists under `exports`,
             selected on Android.
@@ -1892,30 +1805,22 @@ flutter_unbuilt_plugin_library(
 
     pub_attrs = _format_pub_asset_attrs(font_targets.labels, assets, shaders, asset_platforms, shader_platforms, additional_licenses = additional_licenses, asset_flavors = asset_flavors, shader_flavors = shader_flavors, bundle_paths = bundle_paths, other_package_files = other_package_files)
 
-    # The `lib/` glob is `allow_empty`: a pub package can be only assets or native
-    # code, with no Dart.
-    return package_metadata_loads(source) + """\
-load("@rules_flutter//flutter/private:generated_repos.bzl", "flutter_pub_member")
-{extra_loads}
-{metadata}
-flutter_pub_member(
-    name = "{name}",
-    srcs = glob(["lib/**/*.dart"], allow_empty = True),
-{resources}    package = ":{metadata_target}",
-{platforms_arg}{android_lib_arg}{apple_privacy_files_arg}{pub_attrs}    visibility = ["//visibility:public"],
-)
-{extra_targets}
-""".format(
+    # The member is rules_dart's, with Flutter's rule: its files, language
+    # version, hooks, license and source are stated as rules_dart's `pub`
+    # states them.
+    return make_pub_member_build_content(
         name = name,
-        metadata = _member_metadata(name, language_version, code_assets, unreplaced_hook, version, license_file, link_hook, source),
-        metadata_target = METADATA_TARGET_NAME,
-        resources = _RESOURCES_GLOB_BLOCK,
-        platforms_arg = platforms_arg,
-        extra_loads = "\n".join(extra_loads),
-        extra_targets = "\n".join(extra_targets),
-        android_lib_arg = android_lib_arg,
-        apple_privacy_files_arg = apple_privacy_files_arg,
-        pub_attrs = pub_attrs,
+        language_version = language_version,
+        version = version,
+        code_assets = code_assets,
+        unreplaced_hook = unreplaced_hook,
+        link_hook = link_hook,
+        license_file = license_file,
+        source = source,
+        rule = ("@rules_flutter//flutter/private:generated_repos.bzl", "flutter_pub_member"),
+        attrs = platforms_arg + android_lib_arg + apple_privacy_files_arg + pub_attrs,
+        loads = "".join([line + "\n" for line in extra_loads]),
+        targets = "".join([target + "\n" for target in extra_targets]),
     )
 
 NO_NAMESPACE_MESSAGE = (
@@ -2202,28 +2107,6 @@ kt_android_library(
         build_config_fields = "\n    fields = %s," % repr(build_config_fields) if build_config_fields else "",
         synthesized_manifest = synthesized_manifest,
         write_file_load = write_file_load,
-    )
-
-# The hook entrypoints upstream Dart defines (`package:hooks` — `build` and
-# `link`). A package shipping one produces native libraries by running Dart at
-# build time, which Bazel cannot do hermetically; something must stand in for it.
-def _detect_hooks(ctx):
-    """The package's hooks: a build hook nothing replaces, and its link hook.
-
-    `unreplaced_hook` is `hook/build.dart` when the package has one and neither
-    `code_assets` nor `ignore_hook` replaces it, else "". Recording rather than
-    failing here is deliberate, and matches rules_dart: the whole lock is
-    materialised, including packages nothing depends on, so failing at repo
-    generation would break builds over packages never reached. The
-    application that actually depends on one fails instead.
-
-    `link_hook` is `hook/link.dart` when the package has one, for a linked
-    program to run, as rules_dart's pub spokes record it.
-    """
-    replaced = bool(ctx.attr.code_assets) or ctx.attr.ignore_hook
-    return struct(
-        unreplaced_hook = "hook/build.dart" if not replaced and ctx.path("hook/build.dart").exists else "",
-        link_hook = "hook/link.dart" if ctx.path("hook/link.dart").exists else "",
     )
 
 _LANGUAGE_VERSION_PLACEHOLDER = "{LANGUAGE_VERSION}"
@@ -2851,7 +2734,14 @@ def _flutter_pub_package_impl(ctx):
 
     # Computed once, before the branch: which generator runs depends on the
     # pubspec, but a build hook is a property of the package either way.
-    hooks = _detect_hooks(ctx)
+    # A build hook nothing replaces is recorded, not refused, as rules_dart's
+    # pub spokes record it: the whole lock is materialised, packages nothing
+    # depends on included, so the application that depends on it fails instead.
+    hooks = classify_pub_hooks(
+        has_build_hook = ctx.path("hook/build.dart").exists,
+        has_link_hook = ctx.path("hook/link.dart").exists,
+        build_hook_handled = bool(ctx.attr.code_assets) or ctx.attr.ignore_hook,
+    )
     unreplaced_hook = hooks.unreplaced_hook
 
     # Try overlays first (user-supplied roots win over the bundled
@@ -3099,7 +2989,7 @@ def _flutter_pub_package_impl(ctx):
         android_native_build = ""
         android_unbuildable = ""
     else:
-        build_content = make_dart_member_build_content(
+        build_content = make_pub_member_build_content(
             name = ctx.attr.package_name,
             language_version = language_version,
             code_assets = ctx.attr.code_assets,

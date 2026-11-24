@@ -11,7 +11,8 @@ extension is identified by the file that defines it and its name.
 """
 
 load("@rules_dart//dart/ext:registry.bzl", "curated_code_assets")
-load("@rules_dart//dart/pub:pub_lock_package.bzl", "pub_archive_files", "pub_files_label", "pub_git_files", "pub_git_purl", "pub_hosted_purl", "pub_lock_entry", "pub_lock_mapping_error", "pub_lock_resolved_pubspec")
+load("@rules_dart//dart/pub:pub_cycle_plan.bzl", "module_cycles", "plan_cycles")
+load("@rules_dart//dart/pub:pub_lock_package.bzl", "plan_pub_locks", "pub_archive_files", "pub_files_label", "pub_git_files", "pub_git_purl", "pub_hosted_purl", "pub_lock_resolved_pubspec", "root_only_settings")
 load("@rules_dart//dart/pub:pub_versions.bzl", "CHECK_LEVELS")
 load("@rules_dart//dart/pub:yaml_parser.bzl", "parse_pubspec_lock")
 load("//flutter/private:android_plugin_maven.bzl", "MAVEN_DEPS_FILE", "flutter_android_maven", "flutter_android_maven_requirements_repo")
@@ -21,7 +22,7 @@ load("//flutter/private:flutter_face_repo.bzl", "flutter_face_repo")
 load("//flutter/private:flutter_framework_package.bzl", "flutter_framework_package")
 load("//flutter/private:flutter_gen_l10n_repo.bzl", "flutter_gen_l10n_repo")
 load("//flutter/private:flutter_pub_goldens.bzl", "flutter_pub_goldens")
-load("//flutter/private:flutter_pub_index.bzl", "ANDROID_MAVEN_REPO", "APPLE_APP_SETTINGS_REPO", "GOLDENS_REPO", "INDEX_REPO", "SPOKE_PREFIX", "android_maven_requirements_repo", "apple_app_libraries_repo", "files_repo", "flutter_pub_index", "index_label", "index_repo", "library_repo", "pubspec_repo", "repo_label", "sdk_prefix", "sdk_source_repo", "source_repo")
+load("//flutter/private:flutter_pub_index.bzl", "ANDROID_MAVEN_REPO", "APPLE_APP_SETTINGS_REPO", "DECLARE", "FROM_LOCK", "GOLDENS_REPO", "INDEX_REPO", "SPOKE_PREFIX", "android_maven_requirements_repo", "apple_app_libraries_repo", "files_repo", "flutter_pub_index", "index_label", "index_repo", "library_repo", "pubspec_repo", "repo_label", "sdk_prefix", "sdk_source_repo", "source_repo")
 load("//flutter/private:flutter_pub_library_repo.bzl", "flutter_pub_library_repo")
 load("//flutter/private:flutter_pub_lock_hub.bzl", "flutter_pub_lock_hub")
 load("//flutter/private:flutter_pub_package.bzl", "flutter_pub_package", "flutter_pub_path_package")
@@ -29,11 +30,8 @@ load("//flutter/private:flutter_resolved_package.bzl", "flutter_resolved_package
 load("//flutter/private:flutter_sdks_repo.bzl", "SDKS_FILE", "decode_sdks")
 load("//flutter/private:flutter_source_files.bzl", "flutter_sdk_files_identity", "flutter_source_files", "flutter_source_packages", "missing_sdk_package_message")
 load("//flutter/private:flutter_unsupported_package.bzl", "flutter_unsupported_package", "ignored_package_message", "unsupported_package_message")
-load("//flutter/private:lock_entry_kind.bzl", "ENGINE_PROVIDED", "FLUTTER_FRAMEWORK", "FLUTTER_SOURCE", "GIT", "HOSTED", "IGNORED", "LOCAL", "PATH", "UNSUPPORTED", "lock_entry_kind")
-load("//flutter/private:pub_cycles.bzl", "module_cycles", "plan_cycles")
-load("//flutter/private:pub_reconcile.bzl", "PUB_RUNNER", "reconcile_package", "unsupported_locks")
-load("//flutter/private:pub_resolve.bzl", "counting", "mapping_conflicts", "published_here_targets", "resolved_targets", "root_decided")
-load("//flutter/private:pub_settings.bzl", "root_annotations", "root_only_settings", "unknown_annotation")
+load("//flutter/private:lock_entry_kind.bzl", "ENGINE_PROVIDED", "FLUTTER_SOURCE", "lock_entry_kind", "supplied_by_flutter")
+load("//flutter/private:pub_settings.bzl", "root_annotations", "unknown_annotation")
 load("//flutter/private:swift_packages.bzl", "SWIFT_PACKAGES_FILE", "SWIFT_PACKAGES_REPO", "declare_swift_packages")
 load("//flutter/private:versions.bzl", "flutter_sdk_packages", "flutter_source_sha256")
 
@@ -41,6 +39,11 @@ visibility("//flutter/...")
 
 # The name of the SDK every build has: the default `flutter.toolchain`.
 DEFAULT_SDK_NAME = "flutter"
+
+# What runs pub with the pinned toolchain, for the commands messages give. It
+# runs while the locks are refused: it needs the toolchain, which the `flutter`
+# extension makes, and no repository of the `pub` extension, nor of rules_dart's.
+PUB_RUNNER = "@rules_flutter//flutter/pub"
 
 # The SDKs the `flutter` extension declared, as `flutter_sdks_repo` writes them.
 _SDKS = Label("@flutter_sdks//:" + SDKS_FILE)
@@ -395,16 +398,14 @@ def pub_extension(module_ctx):
         for tag in mod.tags.plugin_overlays:
             user_overlay_roots.extend(tag.roots)
 
-    # Handle flutter_pub.from_lock() tags — resolve pubspec.lock with Flutter
-    # SDK support. Every tag of every module is read first, because a package is
-    # one repository for the whole build: the locks that list it must agree on
-    # it (`reconcile_package`), the highest version of a hosted package any
-    # lock records is built, a `git`, `sdk` or `path` package the root's lock
-    # lists is what the root says, and a package any tag maps with `resolve` is
-    # that target for every hub.
+    # Handle flutter_pub.from_lock() tags: resolve pubspec.lock with Flutter
+    # SDK support. Every tag of every module is read first, because a package
+    # is one repository for the whole build: rules_dart's `plan_pub_locks`
+    # decides, over every lock, which entry each package is built from, as
+    # rules_dart's `pub` decides it.
     # How a raised root lock is reported, and which hooks do not matter, are
     # the root's to say: another module's statement of either fails.
-    settings = root_only_settings(module_ctx.modules)
+    settings = root_only_settings(module_ctx.modules, extension = "flutter_pub")
     if settings.error:
         fail(settings.error)
 
@@ -421,41 +422,19 @@ def pub_extension(module_ctx):
     tags = []
     for mod in module_ctx.modules:
         for pub_tag in mod.tags.from_lock:
-            hub_name = pub_tag.name
-            if hub_name == SPOKE_PREFIX or hub_name.startswith(SPOKE_PREFIX + "_") or hub_name.startswith(SPOKE_PREFIX + "-"):
-                fail((
-                    "flutter_pub.from_lock(name = \"{}\") is reserved: hubs may not be named " +
-                    "`{}` or start with `{}_` or `{}-`, which name the repositories " +
-                    "shared by every hub."
-                ).format(hub_name, SPOKE_PREFIX, SPOKE_PREFIX, SPOKE_PREFIX))
             lock = parse_pubspec_lock(module_ctx.read(pub_tag.lock), str(pub_tag.lock))
-            lock_pkgs = lock.packages
-
-            # Before anything else is checked, so a wrong map is not masked.
-            mapping_error = pub_lock_mapping_error(
-                "flutter_pub.from_lock(name = \"{}\", lock = \"{}\")".format(hub_name, pub_tag.lock),
-                pub_tag.lock,
-                lock_pkgs,
-                resolve = pub_tag.resolve,
-                build_from_pubspec = pub_tag.build_from_pubspec,
-                ignored = pub_tag.ignored,
-            )
-            if mapping_error:
-                fail(mapping_error)
 
             # The lock is checked against each SDK's framework by that SDK's own
             # `package:flutter` spoke, which only the SDK a build selects
             # fetches.
-            flutter_constraint = lock.sdks.get("flutter", "")
-
-            tags.append(struct(module = mod, tag = pub_tag, packages = lock_pkgs, flutter_constraint = flutter_constraint))
+            tags.append(struct(module = mod, tag = pub_tag, packages = lock.packages, flutter_constraint = lock.sdks.get("flutter", "")))
 
     cycles = [module_cycles(mod) for mod in module_ctx.modules]
     if not tags and annotations.by_package:
         fail(unknown_annotation(annotations.by_package, []))
     if not tags:
         # Nothing is built, so a root declaration names no package of a cycle.
-        planned = plan_cycles(cycles, built = {})
+        planned = plan_cycles(cycles, built = {}, declare = DECLARE, from_lock = FROM_LOCK)
         if planned.error:
             fail(planned.error)
     else:
@@ -463,28 +442,6 @@ def pub_extension(module_ctx):
         declare_swift_packages(module_ctx, [t.tag.swift_package_resolved for t in tags if t.tag.swift_package_resolved])
 
     return module_ctx.extension_metadata(reproducible = True)
-
-def _lock_entry(module_ctx, tag, name, info, kind, problems):
-    """A hosted, git or `build_from_pubspec` entry, as rules_dart's `pub.from_lock` reads it; None, adding why to `problems`, when it cannot be fetched."""
-    read = pub_lock_entry(name, info, tag.lock, runner = PUB_RUNNER, ctx = module_ctx)
-    problems.extend(read.errors)
-    if read.entry == None:
-        return None
-    e = read.entry
-    if kind == HOSTED:
-        return dict(kind = HOSTED, version = e.version, sha256 = e.sha256, url = e.url, lock_entry = e)
-    if kind == GIT:
-        # A repository package is fetched at the commit the lock records, laid
-        # out as pub lays it out (`fetch_pub_git`), and built as a hosted
-        # package is. A relative url is resolved against the lock's
-        # directory; any other leaves the lock out, so editing the lock does
-        # not refetch the package.
-        return dict(kind = GIT, version = e.version, git_url = e.url, resolved_ref = e.resolved_ref, git_path = e.path, lock = e.lock, lock_entry = e)
-
-    # The lock and its path to the directory, which the repository finds the
-    # directory from when it is fetched (`pub_lock_path_directory`), wherever
-    # it is, and say what rules_dart's `pub` states it was fetched as.
-    return dict(kind = LOCAL, version = e.version, directory = e.directory, lock = tag.lock, path = info.get("description", {}).get("path", ""), lock_entry = e)
 
 def _hub_listing(hub_packages, package):
     """A hub that lists a package: its alias follows the selected SDK."""
@@ -496,7 +453,8 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
     Args:
         module_ctx: The module extension context, which finds where a `path`
             package's directory is.
-        tags: One `struct(module, tag, packages)` per tag, `packages` being its parsed lock.
+        tags: One `struct(module, tag, packages, flutter_constraint)` per tag,
+            `packages` being its parsed lock.
         settings: The root's `root_only_settings`: the level for its raised
             requests, and the packages whose hooks it declared irrelevant.
         sdks: The declared SDKs, by name. The default SDK's framework builds the
@@ -508,97 +466,67 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
     """
     ignore_hooks = settings.ignore_hooks
 
-    # A `git`, `sdk` or `path` package the root's lock lists is the root's:
-    # another module's entry for it, and how that module's tag maps it, do
-    # not count. The other module's hub still lists it, as the root builds it.
-    decided = root_decided(tags)
-    all_tags = tags
-    tags = [counting(t, decided) for t in all_tags]
+    # Which entry of each package is built, which target serves it, or why
+    # nothing can, as rules_dart's `pub` decides it. The Flutter SDK's
+    # packages are rules_flutter's own (`supplied_by_flutter`): another lock's entry of
+    # one is not fetched.
+    plan = plan_pub_locks(
+        [struct(module = t.module, tag = t.tag, packages = t.packages) for t in tags],
+        SPOKE_PREFIX,
+        supplied = supplied_by_flutter,
+        check = settings.check,
+        extension = "flutter_pub",
+        runner = PUB_RUNNER,
+        ctx = module_ctx,
+    )
+    for warning in plan.warnings:
+        # Bazel warns the same way when a module raises a `bazel_dep` of the
+        # root (`--check_direct_dependencies`).
+        # buildifier: disable=print
+        print(warning)
+    if plan.errors:
+        fail("\n\n".join(plan.errors))
 
-    mapped = resolved_targets(tags)
-    if mapped.errors:
-        fail("\n\n".join(mapped.errors))
-    conflicts = mapping_conflicts(tags, mapped.targets)
-    if conflicts:
-        fail("\n\n".join(conflicts))
+    # The engine supplies `sky_engine`'s `dart:ui`: it needs no repository,
+    # and no hub lists it.
+    supplied = {
+        name: s
+        for name, s in plan.supplied.items()
+        if lock_entry_kind(name, s.source) != ENGINE_PROVIDED
+    }
+    sdk_packages = sorted(supplied.keys())
+    from_source = {name: s for name, s in supplied.items() if lock_entry_kind(name, s.source) == FLUTTER_SOURCE}
 
-    # pub.dev's `runfiles` is `@rules_dart//dart/runfiles`, as rules_dart's
-    # `pub` serves it: one package for the build, unless a tag maps it.
-    published = published_here_targets([struct(lock = t.tag.lock, hub = t.tag.name, packages = t.packages) for t in tags], mapped.targets)
-    mapped = struct(targets = dict(mapped.targets, **published), errors = [])
-
-    # Every lock's entry for each package, classified by who builds it
-    # (`lock_entry_kind`). A mapped package is a workspace target whatever the
-    # locks say, so it is not compared, fetched or version-checked.
-    entries = {}
-    hub_packages = {}
+    # A package a lock takes from a source rules_flutter does not build still
+    # has a label in each hub whose lock lists it, so the lock loads; its
+    # target fails when something depends on it.
+    hub_of_lock = {}
 
     # The pins each hub's `swift:packages` checks the plugins against.
     hub_resolved = {}
-    for t in all_tags:
+    for t in tags:
+        hub_of_lock.setdefault(str(t.tag.lock), []).append(t.tag.name)
         if t.tag.swift_package_resolved:
             hub_resolved.setdefault(t.tag.name, t.tag.swift_package_resolved)
-    unreadable = []
-    for t in tags:
-        tag = t.tag
-        hub = hub_packages.setdefault(tag.name, {})
-        for name, info in t.packages.items():
-            source = info.get("source", "unknown")
-            kind = lock_entry_kind(name, source)
-            if name in mapped.targets:
-                hub[name] = True
-                continue
-            if kind == ENGINE_PROVIDED:
-                continue
-            hub[name] = True
-            if kind in [HOSTED, GIT] or (kind == PATH and name not in tag.ignored):
-                fields = _lock_entry(module_ctx, tag, name, info, LOCAL if kind == PATH else kind, unreadable)
-                if fields == None:
-                    continue
-            elif kind == FLUTTER_SOURCE:
-                fields = dict(kind = kind, version = info.get("version", ""))
-            elif kind == FLUTTER_FRAMEWORK:
-                fields = dict(kind = kind)
-            elif kind == PATH:
-                fields = dict(kind = IGNORED, reason = tag.ignored[name])
-            else:
-                # A source rules_flutter has never heard of. The hub still loads, so an app that
-                # only lists it builds. Its target fails when something
-                # depends on it.
-                fields = dict(kind = UNSUPPORTED, source = source)
-            entries.setdefault(name, []).append(struct(
-                hub = tag.name,
-                lock_label = str(tag.lock),
-                module = t.module.name,
-                is_root = t.module.is_root,
-                **fields
-            ))
+    hub_packages = {}
+    for hub_name, names in plan.hubs.items():
+        hub_packages[hub_name] = {name: True for name in names if name not in plan.supplied or name in supplied}
+    for name, u in plan.unsupplied.items():
+        for lock in u.locks:
+            for hub_name in hub_of_lock.get(lock, []):
+                hub_packages.setdefault(hub_name, {})[name] = True
 
-    if unreadable:
-        fail("\n\n".join(unreadable))
+    # The packages with a library repository: every fetched one, and every
+    # Flutter SDK package but `package:flutter`, built from the Flutter source.
+    built = dict(plan.fetched)
+    built.update({name: s.version for name, s in from_source.items()})
+    other = sorted([
+        name
+        for name in plan.resolved.keys() + plan.ignored.keys() + plan.unsupplied.keys() + supplied.keys()
+        if name not in built
+    ])
 
-    # A package another module's lock lists that the root decides is in that
-    # module's hub when it is in a root hub: the root's entry builds it.
-    root_listed = {name: True for t in tags if t.module.is_root for name in hub_packages[t.tag.name]}
-    for t in tags:
-        for name in t.dropped:
-            if name in root_listed:
-                hub_packages[t.tag.name][name] = True
-
-    chosen = {}
-    problems = []
-    for name in sorted(entries.keys()):
-        result = reconcile_package(name, entries[name], settings.check)
-        problems.extend(result.errors)
-        for warning in result.warnings:
-            # Bazel warns the same way when a module raises a `bazel_dep` of
-            # the root (`--check_direct_dependencies`).
-            # buildifier: disable=print
-            print(warning)
-        chosen[name] = result.entry
-    if problems:
-        fail("\n\n".join(problems))
-    unknown = unknown_annotation(annotations, list(chosen.keys()) + list(mapped.targets.keys()))
+    unknown = unknown_annotation(annotations, built.keys() + other)
     if unknown:
         fail(unknown)
 
@@ -607,29 +535,23 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
     # extension cannot know which SDK that is, since a flag can override the
     # root module's `flutter.use_sdk`.
 
-    built = {name: e for name, e in chosen.items() if e.kind in [HOSTED, GIT, LOCAL, FLUTTER_SOURCE]}
-    other = sorted(
-        [name for name in chosen if name not in built] +
-        [name for name in mapped.targets if name not in chosen],
-    )
-
-    why_not_built = {
-        FLUTTER_FRAMEWORK: "is `package:flutter`, which depends on no pub package",
-        IGNORED: "a lock names in `ignored`",
-        UNSUPPORTED: "a lock takes from a source rules_flutter does not build",
-    }
-    not_built = {name: why_not_built.get(e.kind, "the build does not build") for name, e in chosen.items() if name not in built}
-    not_built.update({name: "maps to %s with `resolve`, so a target of yours builds it" % t.target for name, t in mapped.targets.items() if name not in published})
-    not_built.update({name: "rules_dart publishes, so %s builds it" % t.target for name, t in published.items()})
+    not_built = {name: why for name, why in plan.not_built.items() if name not in built}
+    if "flutter" in supplied:
+        not_built["flutter"] = "is `package:flutter`, which depends on no pub package"
     for name in sorted(annotations.keys()):
         if name in not_built:
             fail((
                 "`flutter_pub.annotation(package = \"%s\")` names a package that %s, " +
                 "so it has no Android library to add dependencies to."
             ) % (name, not_built[name]))
-    planned = plan_cycles(cycles, built, not_built)
+    planned = plan_cycles(cycles, built, not_built, declare = DECLARE, from_lock = FROM_LOCK)
     if planned.error:
         fail(planned.error)
+
+    # The locks that list each fetched package at the version it is built at.
+    version_locks = {name: pkg.locks for name, pkg in plan.hosted.items()}
+    version_locks.update({name: pkg.locks for name, pkg in plan.git.items()})
+    version_locks.update({name: pkg.locks for name, pkg in plan.built.items()})
 
     # What every repository plans against, stated once rather than on each of
     # them: the lock records each repository's attributes, so the package list
@@ -639,40 +561,22 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
     # (a framework's packages are one repository each, shared by every SDK with
     # that framework): an index per prefix, over the same locks. Which package a
     # build uses is chosen by the hubs' aliases, on the SDK the build uses.
-    sdk_packages = sorted([n for n, e in chosen.items() if e.kind in [FLUTTER_FRAMEWORK, FLUTTER_SOURCE]])
     prefixes = _framework_variants(sdks)
     multi = len({p: True for p in prefixes.values()}) > 1
 
     # The `resolve`-mapped `path` packages, whose pubspec is read where the
-    # first lock listing the package says it is, inside the repository or
-    # out, as rules_dart's `pub.from_lock` reads them: a cycle between one
-    # and the pub packages it depends on is then found when the packages are
-    # planned, naming the target, not left to Bazel's own cycle error.
-    served = {}
-    for t in tags:
-        for name in t.tag.resolve:
-            info = t.packages.get(name, {})
-            if name in served or name not in mapped.targets or info.get("source") != "path":
-                continue
-            served[name] = struct(
-                target = mapped.targets[name].target,
-                path = info.get("description", {}).get("path", ""),
-                version = info.get("version", ""),
-                lock = t.tag.lock,
-            )
-
+    # first lock listing the package says it is (`plan.served`): a cycle
+    # between one and the pub packages it depends on is then found when the
+    # packages are planned, naming the target, not left to Bazel's own cycle
+    # error.
     index_attrs = dict(
-        served = {name: str(pkg.target) for name, pkg in served.items()},
-        pubspecs = {name: repo_label(pubspec_repo(name)) for name in served},
+        served = {name: str(pkg.target) for name, pkg in plan.served.items()},
+        pubspecs = {name: repo_label(pubspec_repo(name)) for name in plan.served},
         built = sorted(built.keys()),
         other = other,
         sdk_packages = sdk_packages,
-        versions = {n: e.version for n, e in chosen.items() if e.kind in [HOSTED, GIT, LOCAL] and e.version},
-        version_locks = {
-            n: sorted({x.lock_label: True for x in entries[n] if x.version == e.version}.keys())
-            for n, e in chosen.items()
-            if e.kind in [HOSTED, GIT, LOCAL] and e.version
-        },
+        versions = {n: v for n, v in plan.fetched.items() if v},
+        version_locks = {n: version_locks[n] for n, v in plan.fetched.items() if v},
         locks = sorted({str(t.tag.lock): True for t in tags}.keys()),
         flutter_constraints = {str(t.tag.lock): t.flutter_constraint for t in tags if t.flutter_constraint},
         cycles = [" ".join(c) for c in planned.declared],
@@ -704,7 +608,7 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
             **index_attrs
         )
 
-    for name, target in mapped.targets.items():
+    for name, target in plan.resolved.items():
         # A mapped package is one repository, the workspace target the user
         # mapped it to, so it sits among the index's `other` packages whatever
         # the locks list it from: a hosted package that depends on it reaches
@@ -713,10 +617,10 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
         flutter_resolved_package(
             name = source_repo(name),
             package_name = name,
-            actual = target.target,
-            lock = target.lock,
+            actual = str(target.target),
+            lock = target.lock_label,
         )
-    for name, pkg in served.items():
+    for name, pkg in plan.served.items():
         pub_lock_resolved_pubspec(
             name = pubspec_repo(name),
             package_name = name,
@@ -750,177 +654,155 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
     apple_packages = {}
 
     # The releases whose source packages are declared, by version.
-    sources = {}
+    source_packages = {}
 
     swift_packages = "@{}//:{}".format(SWIFT_PACKAGES_REPO, SWIFT_PACKAGES_FILE)
-    for name, e in sorted(chosen.items()):
-        if e.kind == UNSUPPORTED:
-            flutter_unsupported_package(
-                name = source_repo(name),
-                package_name = name,
-                message = unsupported_package_message(
-                    lock = unsupported_locks(entries[name]),
-                    package = name,
-                    source = e.source,
-                ),
+    for name, u in sorted(plan.unsupplied.items()):
+        flutter_unsupported_package(
+            name = source_repo(name),
+            package_name = name,
+            message = unsupported_package_message(
+                lock = ", ".join(u.locks),
+                package = name,
+                source = u.source,
+            ),
+        )
+    for name, pkg in sorted(plan.ignored.items()):
+        flutter_unsupported_package(
+            name = source_repo(name),
+            package_name = name,
+            message = ignored_package_message(name, pkg),
+        )
+    if "flutter" in supplied:
+        for prefix, sharers in reps.items():
+            sdk = sharers[0]
+            flutter_framework_package(
+                name = source_repo("flutter", prefix),
+                flutter_version = sdk.version or "",
+                framework_json = framework_json(sdk.framework) if sdk.framework else None,
+                source = _source_packages(source_packages, sdk.version) if sdk.version and not sdk.framework else None,
+                sdks = [s.name for s in sharers],
+                prefix = prefix,
+                index = index_label(prefix),
             )
-        elif e.kind == IGNORED:
-            flutter_unsupported_package(
-                name = source_repo(name),
-                package_name = name,
-                message = ignored_package_message(name, [x for x in entries[name] if x.kind == IGNORED]),
-            )
-        elif e.kind == FLUTTER_FRAMEWORK:
-            for prefix, sharers in reps.items():
-                sdk = sharers[0]
-                flutter_framework_package(
-                    name = source_repo(name, prefix),
-                    flutter_version = sdk.version or "",
-                    framework_json = framework_json(sdk.framework) if sdk.framework else None,
-                    source = _source_packages(sources, sdk.version) if sdk.version and not sdk.framework else None,
-                    sdks = [s.name for s in sharers],
-                    prefix = prefix,
-                    index = index_label(prefix),
-                )
-        elif e.kind == HOSTED:
-            flutter_pub_library_repo(name = library_repo(name), package_name = name, index = index_label())
-            flutter_apple_plugin_repo(
-                name = apple_repo(name),
-                package_name = name,
-                version = e.version,
-                source = repo_label(source_repo(name)),
-                swift_packages = swift_packages,
-            )
-            apple_packages[name] = True
-            pub_archive_files(
-                name = files_repo(name),
-                package_name = name,
-                version = e.version,
-                sha256 = e.sha256,
-                base_url = e.url,
-            )
+
+    def spoke(name, version, prefix = SPOKE_PREFIX):
+        # Every built package's library repository and Apple repository.
+        flutter_pub_library_repo(name = library_repo(name, prefix), package_name = name, prefix = prefix, index = index_label(prefix))
+        flutter_apple_plugin_repo(
+            name = apple_repo(name, prefix),
+            package_name = name,
+            version = version,
+            source = repo_label(source_repo(name, prefix)),
+            swift_packages = swift_packages,
+        )
+        apple_packages[name] = True
+
+    def member(name, version):
+        # What a fetched package's source repository is built with.
+        return dict(
+            name = source_repo(name),
+            package_name = name,
+            overlay_roots = overlay_roots,
+            # rules_dart's curated registry is the single source of truth
+            # for which pub package a Bazel-built native library stands in
+            # for, and at which versions. Consulting it here is what makes a
+            # Flutter app depending on, say, `drift` get `sqlite3`'s
+            # library without naming it: the asset lands on the package
+            # that owns it, so it propagates through the Dart graph exactly
+            # as pub's own would.
+            code_assets = curated_code_assets(name, version),
+            ignore_hook = name in ignore_hooks,
+            index = index_label(),
+            android_deps = annotations.get(name, {}).get("android_deps", []),
+            build_config_fields = annotations.get(name, {}).get("build_config_fields", {}),
+        )
+
+    for name, pkg in sorted(plan.hosted.items()):
+        spoke(name, pkg.version)
+        pub_archive_files(
+            name = files_repo(name),
+            package_name = name,
+            version = pkg.version,
+            sha256 = pkg.sha256,
+            base_url = pkg.url,
+        )
+        flutter_pub_package(
+            files = pub_files_label(files_repo(name)),
+            files_identity = pub_hosted_purl(name, pkg.version, pkg.sha256, pkg.url),
+            **member(name, pkg.version)
+        )
+    for name, pkg in sorted(plan.git.items()):
+        # A repository package is fetched at the commit the lock records, laid
+        # out as pub lays it out, and built as a hosted package is. A relative
+        # url is resolved against the lock's directory; any other leaves the
+        # lock out, so editing the lock does not refetch the package.
+        e = pkg.entry
+        spoke(name, e.version)
+        pub_git_files(
+            name = files_repo(name),
+            package_name = name,
+            version = e.version,
+            url = e.url,
+            resolved_ref = e.resolved_ref,
+            path = e.path,
+            lock = e.lock,
+        )
+        flutter_pub_package(
+            files = pub_files_label(files_repo(name)),
+            files_identity = pub_git_purl(name, e.version, e.url, e.resolved_ref, e.path),
+            **member(name, e.version)
+        )
+    for name, pkg in sorted(plan.built.items()):
+        # The directory pub reads, built from its pubspec as a hosted
+        # package is built from its archive, by a local repository,
+        # wherever the directory is.
+        e = pkg.entry
+        spoke(name, e.version)
+        flutter_pub_path_package(
+            version = e.version,
+            lock = e.lock_file,
+            path = e.path,
+            **member(name, e.version)
+        )
+    for name, s in sorted(from_source.items()):
+        for prefix, sharers in reps.items():
+            sdk = sharers[0]
+            spoke(name, s.version, prefix)
+            files = None
+            files_identity = ""
+            unusable = ""
+            if sdk.version and not sdk.framework:
+                packages = flutter_sdk_packages(sdk.version)
+                if name in packages:
+                    flutter_source_files(
+                        name = files_repo(name, prefix),
+                        package_name = name,
+                        flutter_version = sdk.version,
+                        source = _source_packages(source_packages, sdk.version),
+                        packages = packages,
+                    )
+                    files = pub_files_label(files_repo(name, prefix))
+                    files_identity = flutter_sdk_files_identity(sdk.version, flutter_source_sha256(sdk.version))
+                else:
+                    # Only a build of this SDK fails: another SDK may
+                    # have the package.
+                    unusable = missing_sdk_package_message(name, sdk.version)
             flutter_pub_package(
-                name = source_repo(name),
-                files = pub_files_label(files_repo(name)),
-                files_identity = pub_hosted_purl(name, e.version, e.sha256, e.url),
+                name = source_repo(name, prefix),
+                files = files,
+                files_identity = files_identity,
+                unusable = unusable,
                 package_name = name,
+                version = s.version,
+                framework_json = framework_json(sdk.framework) if sdk.framework else None,
+                sdks = [x.name for x in sharers],
+                prefix = prefix,
+                index = index_label(prefix),
                 overlay_roots = overlay_roots,
-                # rules_dart's curated registry is the single source of truth
-                # for which pub package a Bazel-built native library stands in
-                # for, and at which versions. Consulting it here is what makes a
-                # Flutter app depending on, say, `drift` get `sqlite3`'s
-                # library without naming it: the asset lands on the package
-                # that owns it, so it propagates through the Dart graph exactly
-                # as pub's own would.
-                code_assets = curated_code_assets(name, e.version),
-                ignore_hook = name in ignore_hooks,
-                index = index_label(),
                 android_deps = annotations.get(name, {}).get("android_deps", []),
                 build_config_fields = annotations.get(name, {}).get("build_config_fields", {}),
             )
-        elif e.kind == GIT:
-            flutter_pub_library_repo(name = library_repo(name), package_name = name, index = index_label())
-            flutter_apple_plugin_repo(
-                name = apple_repo(name),
-                package_name = name,
-                version = e.version,
-                source = repo_label(source_repo(name)),
-                swift_packages = swift_packages,
-            )
-            apple_packages[name] = True
-            pub_git_files(
-                name = files_repo(name),
-                package_name = name,
-                version = e.version,
-                url = e.git_url,
-                resolved_ref = e.resolved_ref,
-                path = e.git_path,
-                lock = e.lock,
-            )
-            flutter_pub_package(
-                name = source_repo(name),
-                files = pub_files_label(files_repo(name)),
-                files_identity = pub_git_purl(name, e.version, e.git_url, e.resolved_ref, e.git_path),
-                package_name = name,
-                overlay_roots = overlay_roots,
-                code_assets = curated_code_assets(name, e.version),
-                ignore_hook = name in ignore_hooks,
-                index = index_label(),
-                android_deps = annotations.get(name, {}).get("android_deps", []),
-                build_config_fields = annotations.get(name, {}).get("build_config_fields", {}),
-            )
-        elif e.kind == LOCAL:
-            # The directory pub reads, built from its pubspec as a hosted
-            # package is built from its archive, by a local repository,
-            # wherever the directory is.
-            flutter_pub_library_repo(name = library_repo(name), package_name = name, index = index_label())
-            flutter_apple_plugin_repo(
-                name = apple_repo(name),
-                package_name = name,
-                version = e.version,
-                source = repo_label(source_repo(name)),
-                swift_packages = swift_packages,
-            )
-            apple_packages[name] = True
-            flutter_pub_path_package(
-                name = source_repo(name),
-                package_name = name,
-                version = e.version,
-                lock = e.lock,
-                path = e.path,
-                overlay_roots = overlay_roots,
-                code_assets = curated_code_assets(name, e.version),
-                ignore_hook = name in ignore_hooks,
-                index = index_label(),
-                android_deps = annotations.get(name, {}).get("android_deps", []),
-                build_config_fields = annotations.get(name, {}).get("build_config_fields", {}),
-            )
-        elif e.kind == FLUTTER_SOURCE:
-            for prefix, sharers in reps.items():
-                sdk = sharers[0]
-                flutter_pub_library_repo(name = library_repo(name, prefix), package_name = name, prefix = prefix, index = index_label(prefix))
-                flutter_apple_plugin_repo(
-                    name = apple_repo(name, prefix),
-                    package_name = name,
-                    version = e.version,
-                    source = repo_label(source_repo(name, prefix)),
-                    swift_packages = swift_packages,
-                )
-                apple_packages[name] = True
-                files = None
-                files_identity = ""
-                unusable = ""
-                if sdk.version and not sdk.framework:
-                    packages = flutter_sdk_packages(sdk.version)
-                    if name in packages:
-                        flutter_source_files(
-                            name = files_repo(name, prefix),
-                            package_name = name,
-                            flutter_version = sdk.version,
-                            source = _source_packages(sources, sdk.version),
-                            packages = packages,
-                        )
-                        files = pub_files_label(files_repo(name, prefix))
-                        files_identity = flutter_sdk_files_identity(sdk.version, flutter_source_sha256(sdk.version))
-                    else:
-                        # Only a build of this SDK fails: another SDK may
-                        # have the package.
-                        unusable = missing_sdk_package_message(name, sdk.version)
-                flutter_pub_package(
-                    name = source_repo(name, prefix),
-                    files = files,
-                    files_identity = files_identity,
-                    unusable = unusable,
-                    package_name = name,
-                    version = e.version,
-                    framework_json = framework_json(sdk.framework) if sdk.framework else None,
-                    sdks = [s.name for s in sharers],
-                    prefix = prefix,
-                    index = index_label(prefix),
-                    overlay_roots = overlay_roots,
-                    android_deps = annotations.get(name, {}).get("android_deps", []),
-                    build_config_fields = annotations.get(name, {}).get("build_config_fields", {}),
-                )
 
     # The build's Android Maven data: what every built spoke's Gradle build
     # declares, against what `@rules_flutter_maven` resolved. An Android app's

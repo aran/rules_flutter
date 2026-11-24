@@ -542,11 +542,10 @@ void main() {
       expect(
         result.output,
         allOf(
-          contains('"greeting" is mapped to'),
+          contains('"greeting" is mapped by `resolve`'),
           contains('`ignored`'),
-          contains('(hub "dephub", in module `$depModule`)'),
-          contains('list "greeting" in a lock of the root module'),
-          isNot(contains('in every lock that names it')),
+          contains('(module `$depModule`)'),
+          contains('can be settled only by the root module'),
         ),
         reason: '$result',
       );

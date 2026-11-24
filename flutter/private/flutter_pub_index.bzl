@@ -46,6 +46,11 @@ ANDROID_MAVEN_REPO = "flutter_pub_android_maven"
 APPLE_APP_SETTINGS_REPO = "flutter_pub_apple_app_settings"
 GOLDENS_REPO = "flutter_pub_goldens"
 
+# The tags as a user writes them, for messages: the one declaring a cycle, and
+# the one fetching a lock.
+DECLARE = "flutter_pub.cycle"
+FROM_LOCK = "flutter_pub.from_lock"
+
 # The file each source repository writes: what its library repository needs to
 # build the package with the others of its cycle.
 MEMBER_FILE = "flutter_pub_member.json"
@@ -142,7 +147,7 @@ def read_index(ctx, prefix = SPOKE_PREFIX):
       `served` are the `resolve`-mapped packages whose pubspec is read
       (`pubspec_repo`), each to the target that builds it.
       `cycles` are the root module's `flutter_pub.cycle()` declarations and
-      `advisory_cycles` every other declaration that may apply (`pub_cycles.bzl`),
+      `advisory_cycles` every other declaration that may apply (rules_dart's `plan_cycles()`),
       each a list of packages. `sources` has a `Label` at the root of each
       package's source repository (`source_file`) and `pubspecs` one in the
       repository of each `served` package's pubspec.

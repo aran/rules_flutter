@@ -67,13 +67,24 @@ def lock_entry_kind(name, source):
         return GIT
     return UNSUPPORTED
 
-# Two kinds the entry's `source:` does not decide: what `flutter_pub.from_lock`
-# says of a `path` package it does not map with `resolve`.
+def supplied_by_flutter(name, info):
+    """What supplies a lock entry rules_flutter provides itself, for rules_dart's `plan_pub_locks`.
 
-# A `path` package named in `build_from_pubspec`: its directory, built by the
-# pub-package writer as a hosted package is built from its archive.
-LOCAL = "local"
+    Every `sdk` entry is Flutter's: `sky_engine` the engine's, the rest the
+    Flutter SDK's. A supplied package is rules_flutter's for the whole build,
+    as a `resolve` target is: another lock's entry of it is not fetched.
 
-# A `path` package named in `ignored`: its target fails, giving the reason,
-# when something depends on it.
-IGNORED = "ignored"
+    Args:
+        name: The package name.
+        info: Its lock entry, as `parse_pubspec_lock` gives it.
+
+    Returns:
+        What supplies it, as a noun phrase, or None for an entry rules_dart's
+        planning decides.
+    """
+    kind = lock_entry_kind(name, info.get("source", "unknown"))
+    if kind == ENGINE_PROVIDED:
+        return "the Flutter engine"
+    if kind in (FLUTTER_FRAMEWORK, FLUTTER_SOURCE):
+        return "the Flutter SDK"
+    return None

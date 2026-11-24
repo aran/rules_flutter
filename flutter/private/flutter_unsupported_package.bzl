@@ -40,24 +40,20 @@ def unsupported_package_message(lock, package, source):
         advice,
     )
 
-def ignored_package_message(package, ignorings):
+def ignored_package_message(package, ignored):
     """What a build that reaches a package `flutter_pub.from_lock(ignored = ...)` names fails with.
 
     Args:
         package: The package name.
-        ignorings: `struct(lock_label, reason)` for each lock that ignores it.
+        ignored: `struct(lock_label, reason)`: the lock that ignores it, and why.
 
     Returns:
-        The message, rules_dart's `pub.from_lock`'s: what each lock says, then
+        The message, rules_dart's `pub.from_lock`'s: what the lock says, then
         what to do.
     """
-    said = sorted({
-        "package `{}` (in {}) is ignored: {}.".format(package, i.lock_label, i.reason): True
-        for i in ignorings
-    }.keys())
-    return ("flutter_pub.from_lock(): {} Something depends on it; remove that dependency, or " +
-            "build the package: name it in `resolve` or `build_from_pubspec` instead of " +
-            "`ignored`.").format("\n".join(said))
+    return ("flutter_pub.from_lock(): package `{}` (in {}) is ignored: {}. Something depends on it; " +
+            "remove that dependency, or build the package: name it in `resolve` or " +
+            "`build_from_pubspec` instead of `ignored`.").format(package, ignored.lock_label, ignored.reason)
 
 def _flutter_unsupported_package_impl(repository_ctx):
     write_failing_build(repository_ctx, [repository_ctx.attr.package_name], repository_ctx.attr.message)
