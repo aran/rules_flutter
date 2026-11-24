@@ -7,11 +7,11 @@ would store another copy for every edit to it, every worktree and every
 override. Everything a repository holds besides its archives is therefore
 computed by the function that declares it and passed here as attributes.
 
-Keep this file's loads to `pinned.bzl`, which loads nothing: each one is part of
-the key of every repository this rule makes.
+Keep this file's loads to rules_dart's `digest.bzl`, which loads nothing: each
+one is part of the key of every repository this rule makes.
 """
 
-load("//flutter/private:pinned.bzl", "pinned")
+load("@rules_dart//dart:digest.bzl", "pinned_sha256")
 
 visibility("//flutter/...")
 
@@ -20,7 +20,7 @@ def _flutter_archive_repo_impl(repository_ctx):
     for archive in json.decode(attr.archives):
         repository_ctx.download_and_extract(
             url = archive["url"],
-            sha256 = pinned(archive["artifact"], archive["sha256"]),
+            sha256 = pinned_sha256(archive["artifact"], archive["sha256"]),
             output = archive.get("output", ""),
             stripPrefix = archive.get("strip_prefix", ""),
             type = archive.get("type", ""),

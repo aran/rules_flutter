@@ -451,14 +451,6 @@ bzl_library(
     ],
 )
 
-# Every .bzl in this package, for //tools/download_guard, which reads them for
-# download calls that could fetch unverified bytes.
-filegroup(
-    name = "bzl_sources",
-    srcs = glob(["*.bzl"]),
-    visibility = ["//tools/download_guard:__pkg__"],
-)
-
 # What //tools/bzl_deps_guard reads of this package and those below it.
 bzl_library_inputs(exclude = ["tests"])
 

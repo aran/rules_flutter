@@ -21,9 +21,9 @@ Keep this file's loads to the fetching code: each `.bzl` it loads is part of
 the key of every release's packages.
 """
 
+load("@rules_dart//dart:digest.bzl", "pinned_sha256")
 load("@rules_dart//dart/pub:pub_files_root.bzl", "write_pub_files_root")
 load("//flutter/private:artifact_urls.bzl", "flutter_source_tarball_url")
-load("//flutter/private:pinned.bzl", "pinned")
 
 visibility("//flutter/...")
 
@@ -73,7 +73,7 @@ def _flutter_source_packages_impl(rctx):
     version = rctx.attr.flutter_version
     rctx.download_and_extract(
         url = flutter_source_tarball_url(version),
-        sha256 = pinned(version + ".tar.gz", rctx.attr.sha256),
+        sha256 = pinned_sha256(version + ".tar.gz", rctx.attr.sha256),
         stripPrefix = "flutter-{}/packages".format(version),
     )
     rctx.file("BUILD.bazel", "")

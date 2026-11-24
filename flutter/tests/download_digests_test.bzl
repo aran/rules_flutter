@@ -17,11 +17,12 @@ parse as an error, but a table entry that is blank or has the wrong case would
 have to be caught here before any fetch.
 
 What it cannot see is whether a repository rule *uses* the digest it is given.
-That is `//tools/download_guard` (the sources) and the fetch tests in
+That is `@overhead//downloads:check`, a pre-commit hook (the sources), and the fetch tests in
 `tools/dev_tool/test/e2e/digest_*` (the behaviour).
 """
 
 load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
+load("@rules_dart//dart:digest.bzl", "digest_problem")
 load(
     "//flutter/private:artifact_urls.bzl",
     "android_emulator_url",
@@ -48,7 +49,6 @@ load(
 )
 load("//flutter/private:flutter_linux_runtime_repo.bzl", "debian_package_urls")
 load("//flutter/private:linux_runtime_pins.bzl", "LINUX_RUNTIME")
-load("//flutter/private:pinned.bzl", "digest_problem")
 load(
     "//flutter/private:toolchains_repo.bzl",
     "CROSS_COMPILATION_PAIRS",

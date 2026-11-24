@@ -7,13 +7,15 @@ written by a run of the same Gradle build against the remote repositories (see
 resolves: POMs, Gradle module metadata, jars and AARs.
 """
 
+load("@rules_dart//dart:digest.bzl", "pinned_sha256")
+
 def _gradle_offline_repository_impl(rctx):
     lock = json.decode(rctx.read(rctx.attr.lock))
     pending = [
         rctx.download(
             url = entry["url"],
             output = path,
-            sha256 = entry["sha256"],
+            sha256 = pinned_sha256(entry["url"], entry["sha256"]),
             block = False,
         )
         for path, entry in lock["files"].items()

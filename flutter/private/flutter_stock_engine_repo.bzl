@@ -18,12 +18,12 @@ The patched SDK is the one download here: it is the same for every host, so one
 copy serves them all.
 """
 
+load("@rules_dart//dart:digest.bzl", "pinned_sha256")
 load("//flutter/private:artifact_urls.bzl", "engine_artifact_url")
 load("//flutter/private:constants.bzl", "ANDROID_ABI_FOR_ARCH")
 load("//flutter/private:engine_helpers.bzl", "dart_binary_name", "dartaotruntime_binary_name", "gen_snapshot_binary_name")
 load("//flutter/private:engine_labels.bzl", "ENGINE_MODES", "android_arches", "android_engine_cpu", "desktop_engine_dir", "native_target")
 load("//flutter/private:out_dir_web.bzl", "WEB_TREE_FILES")
-load("//flutter/private:pinned.bzl", "pinned")
 load("//flutter/private:toolchains_repo.bzl", "CROSS_COMPILATION_PAIRS", "DESKTOP_ENGINE_PLATFORMS", "HOST_PLATFORMS")
 load("//flutter/private:versions.bzl", "FLUTTER_VERSIONS")
 
@@ -338,7 +338,7 @@ def _flutter_stock_engine_repo_impl(repository_ctx):
     for directory, artifact in [("debug", "flutter_patched_sdk.zip"), ("release", "flutter_patched_sdk_product.zip")]:
         repository_ctx.download_and_extract(
             url = engine_artifact_url(engine_revision, artifact),
-            sha256 = pinned(artifact, checksums.get(artifact, "")),
+            sha256 = pinned_sha256(artifact, checksums.get(artifact, "")),
             output = "kernel/" + directory,
         )
         top = "flutter_patched_sdk" if directory == "debug" else "flutter_patched_sdk_product"

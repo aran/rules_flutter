@@ -41,7 +41,9 @@ repos:
       - id: prettier
   # The hooks overhead supplies, at the versions it pins: the commit message
   # policy in AGENTS.md (a conventional-commit subject and the `Changelog:`
-  # trailer rules), buildifier, yamlfmt, typos and actionlint. They run
+  # trailer rules), the download digest check (every `download*` in a
+  # repository rule passes its digest through rules_dart's `pinned_sha256`),
+  # buildifier, yamlfmt, typos and actionlint. They run
   # overhead's tools from
   # .bazel_env/bin, without Bazel. Set that up once in each checkout and
   # worktree, and after bumping overhead's pin (a hook failing with "No such
@@ -60,6 +62,14 @@ repos:
         entry: .bazel_env/bin/check-commit-messages
         language: system
         stages: [commit-msg]
+      - id: check-downloads
+        name: download digests
+        entry: .bazel_env/bin/check-downloads --guard=@rules_dart//dart:digest.bzl%pinned_sha256
+        language: system
+        files: \.bzl$
+        # Downloads a checkout's own file:// archive to learn its digest.
+        exclude: ^e2e/asset_bundle/tools/registry\.bzl$
+        stages: [pre-commit]
       - id: buildifier
         name: buildifier
         entry: .bazel_env/bin/buildifier -mode=fix -lint=fix
@@ -91,6 +101,14 @@ repos:
         files: ^\.github/workflows/.*\.ya?ml$
         types: [yaml]
         stages: [pre-commit]
+      - id: check-downloads
+        name: download digests
+        entry: bazel run --enable_runfiles --ui_event_filters=-info --noshow_progress --show_result=0 @overhead//downloads:check -- --guard=@rules_dart//dart:digest.bzl%pinned_sha256
+        language: system
+        files: \.bzl$
+        exclude: ^e2e/asset_bundle/tools/registry\.bzl$
+        pass_filenames: 20
+        stages: [manual]
       - id: yamlfmt
         name: yamlfmt
         entry: bazel run --enable_runfiles --ui_event_filters=-info --noshow_progress --show_result=0 @overhead//lint:yamlfmt --

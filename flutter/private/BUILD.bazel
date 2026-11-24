@@ -482,8 +482,8 @@ bzl_library(
     visibility = ["//flutter:__subpackages__"],
     deps = [
         ":framework_source",
-        ":pinned",
         ":versions",
+        "@rules_dart//dart:digest",
     ],
 )
 
@@ -1190,9 +1190,9 @@ bzl_library(
         ":engine_helpers",
         ":engine_labels",
         ":out_dir_web",
-        ":pinned",
         ":toolchains_repo",
         ":versions",
+        "@rules_dart//dart:digest",
     ],
 )
 
@@ -1344,14 +1344,14 @@ bzl_library(
     name = "flutter_web_test_fonts_repo",
     srcs = ["flutter_web_test_fonts_repo.bzl"],
     visibility = ["//flutter:__subpackages__"],
-    deps = [":pinned"],
+    deps = ["@rules_dart//dart:digest"],
 )
 
 bzl_library(
     name = "archive_repo",
     srcs = ["archive_repo.bzl"],
     visibility = ["//flutter:__subpackages__"],
-    deps = [":pinned"],
+    deps = ["@rules_dart//dart:digest"],
 )
 
 bzl_library(
@@ -1368,24 +1368,10 @@ bzl_library(
 )
 
 bzl_library(
-    name = "pinned",
-    srcs = ["pinned.bzl"],
-    visibility = ["//flutter:__subpackages__"],
-)
-
-bzl_library(
     name = "flutter_unsupported_package",
     srcs = ["flutter_unsupported_package.bzl"],
     visibility = ["//flutter:__subpackages__"],
     deps = [":failing_targets"],
-)
-
-# Every .bzl in this package, for //tools/download_guard, which reads them for
-# download calls that could fetch unverified bytes.
-filegroup(
-    name = "bzl_sources",
-    srcs = glob(["*.bzl"]),
-    visibility = ["//tools/download_guard:__pkg__"],
 )
 
 bzl_library(
@@ -1400,7 +1386,7 @@ bzl_library(
     visibility = ["//flutter:__subpackages__"],
     deps = [
         ":artifact_urls",
-        ":pinned",
+        "@rules_dart//dart:digest",
         "@rules_dart//dart/pub:pub_files_root",
     ],
 )
@@ -1846,7 +1832,7 @@ bzl_library(
         ":flutter_pub_index",
         ":framework_source",
         ":package_metadata_content",
-        ":pinned",
+        "@rules_dart//dart:digest",
     ],
 )
 
@@ -1884,7 +1870,7 @@ bzl_library(
     name = "flutter_linux_runtime_repo",
     srcs = ["flutter_linux_runtime_repo.bzl"],
     visibility = ["//flutter:__subpackages__"],
-    deps = [":pinned"],
+    deps = ["@rules_dart//dart:digest"],
 )
 
 bzl_library(

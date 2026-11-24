@@ -10,8 +10,8 @@ it; a path no release names fails, naming it and the attribute that pins it
 (`material_fonts_sha256` of the tag that declares the SDK).
 """
 
+load("@rules_dart//dart:digest.bzl", "pinned_sha256")
 load("//flutter/private:framework_source.bzl", "framework_root", "unusable_message", "write_failing_stub")
-load("//flutter/private:pinned.bzl", "pinned")
 load("//flutter/private:versions.bzl", "ARTIFACT_CHECKSUMS", "FLUTTER_VERSIONS")
 
 visibility("//flutter/...")
@@ -49,7 +49,7 @@ def _flutter_material_fonts_repo_impl(repository_ctx):
 
     repository_ctx.download_and_extract(
         url = _STORAGE + archive,
-        sha256 = pinned("material_fonts.zip", sha256),
+        sha256 = pinned_sha256("material_fonts.zip", sha256),
         output = "material-fonts",
     )
     repository_ctx.file(

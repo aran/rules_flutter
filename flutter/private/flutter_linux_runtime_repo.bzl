@@ -13,7 +13,7 @@ something references it: the Linux desktop and Chrome runners of
 `//flutter/integration_test` select the host's own.
 """
 
-load("//flutter/private:pinned.bzl", "pinned")
+load("@rules_dart//dart:digest.bzl", "pinned_sha256")
 
 visibility("//flutter/...")
 
@@ -90,7 +90,7 @@ def _flutter_linux_runtime_repo_impl(repository_ctx):
         pending.append(repository_ctx.download(
             url = debian_package_urls(snapshot, path),
             output = "debs/" + name,
-            sha256 = pinned(name, sha256),
+            sha256 = pinned_sha256(name, sha256),
             block = False,
         ))
     for download in pending:

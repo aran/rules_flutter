@@ -73,7 +73,6 @@ load(":native_sources_test.bzl", "native_sources_test_suite")
 load(":notices_test.bzl", "notices_test_suite")
 load(":package_identity_test.bzl", "package_identity_test_suite")
 load(":path_mapping_test.bzl", "path_mapping_test_suite")
-load(":pinned_test.bzl", "pinned_test_suite")
 load(":platform_bundle_test.bzl", "platform_bundle_test_suite")
 load(":plist_merge_test.bzl", "plist_merge_test_suite")
 load(":plugin_registrant_test.bzl", "plugin_registrant_test_suite")
@@ -118,8 +117,6 @@ dart_package_metadata(
 versions_test_suite(name = "versions_test")
 
 download_digests_test_suite(name = "download_digests_test")
-
-pinned_test_suite(name = "pinned_test")
 
 artifact_urls_test_suite(name = "artifact_urls_test")
 

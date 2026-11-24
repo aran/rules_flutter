@@ -25,11 +25,11 @@ release's then asks for a path the set lacks, and the test fails when it does
 (`tools/dev_tool/lib/web_module_server.dart`).
 """
 
-load("//flutter/private:pinned.bzl", "pinned")
+load("@rules_dart//dart:digest.bzl", "pinned_sha256")
 
 visibility("//flutter/...")
 
-# Loads only `pinned.bzl`, which loads nothing: each load is part of the key of
+# Loads only rules_dart's `digest.bzl`, which loads nothing: each load is part of the key of
 # the repository, and the fallback fonts are 36 MB.
 
 # Where the fonts archive is downloaded from, as flutter_material_fonts_repo.bzl.
@@ -64,13 +64,13 @@ def _flutter_web_test_fonts_repo_impl(repository_ctx):
     # The URL ends in a version, not in `.zip`.
     repository_ctx.download_and_extract(
         url = attr.fallback_fonts_url,
-        sha256 = pinned("flutter_font_fallbacks.zip", attr.fallback_fonts_sha256),
+        sha256 = pinned_sha256("flutter_font_fallbacks.zip", attr.fallback_fonts_sha256),
         output = FALLBACK_FONTS_DIR,
         type = "zip",
     )
     repository_ctx.download_and_extract(
         url = _STORAGE + attr.material_fonts_url,
-        sha256 = pinned("material_fonts.zip", attr.material_fonts_sha256),
+        sha256 = pinned_sha256("material_fonts.zip", attr.material_fonts_sha256),
         output = _MATERIAL_FONTS_DIR,
     )
     repository_ctx.file("BUILD.bazel", _PINNED_BUILD)

@@ -23,6 +23,8 @@ Every platform's AOT gen_snapshot is replaced by it. With
 kernel format, the web's version of the same mismatch.
 """
 
+load("@rules_dart//dart:digest.bzl", "pinned_sha256")
+
 # buildifier: disable=bzl-visibility
 load("@rules_flutter//flutter/private:generated_repos.bzl", "FLUTTER_VERSIONS")
 
@@ -425,7 +427,7 @@ def _android_out_dirs(rctx, path, link, revision, other_gen, host):
                     rev = revision,
                 ),
                 output = out + pom + ".pom",
-                sha256 = _EMBEDDING_POM_SHA256[mode],
+                sha256 = pinned_sha256(pom + ".pom", _EMBEDDING_POM_SHA256[mode]),
             )
             if mode != "debug":
                 link(other_gen or path(gen_snapshots[mode].format(arch)), out + gen_snapshot_dir + "/gen_snapshot")

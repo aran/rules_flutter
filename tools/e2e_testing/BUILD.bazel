@@ -204,6 +204,7 @@ bzl_library(
     name = "gradle_offline_repository",
     srcs = ["gradle_offline_repository.bzl"],
     visibility = ["//visibility:public"],
+    deps = ["@rules_dart//dart:digest"],
 )
 
 bzl_library(
