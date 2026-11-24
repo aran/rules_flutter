@@ -9,8 +9,7 @@ only, so sharing a root is not a conflict.
 load("@rules_dart//dart:defs.bzl", "dart_library")
 
 # A fetcher's declaration, as a pub hub's generated BUILD file loads it.
-# buildifier: disable=bzl-visibility
-load("@rules_dart//dart/private:fetched_package_metadata.bzl", "fetched_package_metadata")
+load("@rules_dart//dart/pub:fetched_package_metadata.bzl", "fetched_package_metadata")
 load("@rules_flutter//flutter:defs.bzl", "flutter_plugin")
 load("@rules_flutter//flutter/tests/code_asset_fixture:forwarding_package.bzl", "forwarding_package")
 load("@rules_flutter//flutter/tests/code_asset_fixture:inline_asset_package.bzl", "inline_asset_package")
