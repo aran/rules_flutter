@@ -6,6 +6,6 @@ flutter_library(
     name = "own",
     srcs = ["own.dart"],
     assets = ["r.txt"],
-    package = "//apps/own:pubspec-metadata",
-    visibility = ["//apps/own:__pkg__"],
+    package = "//asset_bundle/apps/own:pubspec-metadata",
+    visibility = ["//asset_bundle/apps/own:__pkg__"],
 )

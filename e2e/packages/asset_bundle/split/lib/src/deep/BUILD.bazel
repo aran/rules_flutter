@@ -8,7 +8,7 @@ flutter_library(
     srcs = ["deep.dart"],
     assets = [
         "d.txt",
-        "//split:assets/s.txt",
+        "//asset_bundle/split:assets/s.txt",
     ],
     visibility = ["//visibility:public"],
 )

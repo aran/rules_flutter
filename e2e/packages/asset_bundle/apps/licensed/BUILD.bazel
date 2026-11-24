@@ -1,6 +1,6 @@
 load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata")
 load("@rules_flutter//flutter:web.bzl", "flutter_web_app")
-load("//tools:bundle.bzl", "bundled_app", "tree_of")
+load("//asset_bundle/tools:bundle.bzl", "bundled_app", "tree_of")
 
 # An application that states its own licence and the files its pubspec's
 # `flutter: licenses:` lists. The licence is a fact of the package, so the

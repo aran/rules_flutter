@@ -8,9 +8,9 @@ flutter_library(
         "w.txt",
     ],
     fonts = [":own_font"],
-    package = "//apps/own:pubspec-metadata",
+    package = "//asset_bundle/apps/own:pubspec-metadata",
     shaders = ["s.frag"],
-    visibility = ["//apps/own:__pkg__"],
+    visibility = ["//asset_bundle/apps/own:__pkg__"],
 )
 
 flutter_font_family(

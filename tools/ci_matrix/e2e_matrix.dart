@@ -398,7 +398,8 @@ const e2eEntries = <E2eEntry>[
   // it checks does not depend on the OS it runs on. Only a Mac can analyse the
   // iOS targets among them.
   E2eEntry(
-    'asset_bundle',
+    'packages',
+    patterns: ['//asset_bundle/...'],
     runs: {
       Os.macos:
           'every asset a pubspec declares reaching the flutter_assets/ tree '

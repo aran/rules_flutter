@@ -1,14 +1,11 @@
 # `flutter create` output, kept as generated: the platform runner directories
-# of every example app.
-e2e/*/android/
-e2e/*/ios/
-e2e/*/linux/
-e2e/*/macos/
-e2e/*/web/
-e2e/*/windows/
-# The same, for an example app in a subpackage of its workspace.
-e2e/*/*/ios/Runner/
-e2e/*/*/macos/Runner/
+# of every example app, at a module's root or in a package of it.
+e2e/**/android/
+e2e/**/ios/
+e2e/**/linux/
+e2e/**/macos/
+e2e/**/web/
+e2e/**/windows/
 
 # Flutter's web bootstrap templates. `{{flutter_service_worker_version}}` and
 # the other placeholders are not JavaScript until Flutter substitutes them.

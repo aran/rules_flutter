@@ -1,5 +1,5 @@
 load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata")
-load("//tools:bundle.bzl", "bundled_app")
+load("//asset_bundle/tools:bundle.bzl", "bundled_app")
 
 dart_package_metadata(
     name = "pubspec-metadata",

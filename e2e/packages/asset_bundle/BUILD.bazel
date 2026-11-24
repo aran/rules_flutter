@@ -1,22 +1,18 @@
-load("@rules_dart//dart:defs.bzl", "dart_analysis_config", "dart_analysis_options")
+load("@rules_dart//dart:defs.bzl", "dart_analysis_options")
 load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata", "flutter_application", "flutter_asset_bundle")
 load("@rules_flutter//flutter:web.bzl", "flutter_web_app")
-load("//tools:bundle.bzl", "bundled_app", "tree_of")
+load("//asset_bundle/tools:bundle.bzl", "bundled_app", "tree_of")
 
 exports_files(["pubspec.lock"])
 
-# The workspace's own package, which the applications here are built in.
+# The package the applications here are built in.
 dart_package_metadata(
     name = "pubspec-metadata",
     package_name = "asset_bundle",
 )
 
-# -- First-party assets of an application at the workspace root ---------------
-
-bundled_app(
-    name = "app_root",
-    assets = glob(["assets/**"]),
-)
+# The first-party assets of an application at the root of the module are
+# `//:app_root`'s.
 
 # -- The Material icon font -----------------------------------------------------
 
@@ -41,18 +37,18 @@ bundled_app(
 
 bundled_app(
     name = "app_with_subdir_lib",
-    deps = ["//libs/lib_assets"],
+    deps = ["//asset_bundle/libs/lib_assets"],
 )
 
 bundled_app(
     name = "app_with_deep_lib",
-    deps = ["//libs/team/deep_lib"],
+    deps = ["//asset_bundle/libs/team/deep_lib"],
 )
 
 # A library built from a BUILD file inside its package's `lib/`.
 bundled_app(
     name = "app_with_split_lib",
-    deps = ["//split/lib/src/deep"],
+    deps = ["//asset_bundle/split/lib/src/deep"],
 )
 
 bundled_app(
@@ -220,7 +216,7 @@ flutter_application(
     main = "lib/main.dart",
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:flutter",
+        "@asset_bundle_deps//:flutter",
         "@fx_shaders",
     ],
 )
@@ -282,15 +278,9 @@ flutter_asset_bundle(
     deps = ["@rules_flutter//flutter:material_icons"],
 )
 
+# Listed in the module's `//:analysis_config`.
 dart_analysis_options(
     name = "options",
     src = "analysis_options.yaml",
-)
-
-# Every `analysis_options.yaml` in this workspace, for the `dart_analyze`
-# aspect `.bazelrc` enables: each Dart file is checked against the nearest
-# listed one above it.
-dart_analysis_config(
-    name = "analysis_config",
-    options = [":options"],
+    visibility = ["//:__pkg__"],
 )

@@ -41,16 +41,16 @@ app_bundle = rule(
     },
 )
 
-def bundled_app(name, assets = [], deps = [], package = "//:pubspec-metadata", main = "lib/main.dart", platform = None, bundle_compatible_with = None, **kwargs):
+def bundled_app(name, assets = [], deps = [], package = "//asset_bundle:pubspec-metadata", main = "lib/main.dart", platform = None, bundle_compatible_with = None, **kwargs):
     """A trivial application and, as `<name>_bundle`, the asset tree it builds.
 
-    What the applications of this workspace differ in is where they sit, which
+    What the applications of `//asset_bundle` (and `//:app_root`) differ in is where they sit, which
     assets they declare and which libraries they depend on, never the program.
 
     Args:
         name: The application's name.
         assets: Its own asset files.
-        deps: Libraries beside `@deps//:flutter`.
+        deps: Libraries beside `@asset_bundle_deps//:flutter`.
         package: The `dart_package_metadata` of the application's Dart package.
         main: Its entry point.
         platform: The platform to build the bundle for.
@@ -64,7 +64,7 @@ def bundled_app(name, assets = [], deps = [], package = "//:pubspec-metadata", m
         assets = assets,
         main = main,
         package = package,
-        deps = ["@deps//:flutter"] + deps,
+        deps = ["@asset_bundle_deps//:flutter"] + deps,
         # The program imports none of `deps`: what is under test is what they
         # put in the bundle, licences included, which no import shows. The
         # unused-dependency check would refuse the very edges being tested.
@@ -115,10 +115,10 @@ def bundle_test(name, bundle, expected, prefix = "", platform = "", flavor = "",
         name = name,
         args = args,
         data = [bundle, expected],
-        main = "//tests:bundle_test.dart",
+        main = "//asset_bundle/tests:bundle_test.dart",
         size = "small",
         deps = [
-            "//tests:bundle_check",
+            "//asset_bundle/tests:bundle_check",
             "@rules_dart//dart/runfiles",
         ],
         **kwargs
@@ -169,7 +169,7 @@ def notices_test(name, bundle, web = False, subdir = "", own_license = None, pac
         name = name,
         args = args,
         data = data,
-        main = "//tests:notices_test.dart",
+        main = "//asset_bundle/tests:notices_test.dart",
         size = "small",
         deps = ["@rules_dart//dart/runfiles"],
         **kwargs

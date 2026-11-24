@@ -1,6 +1,6 @@
 load("@rules_dart//dart:defs.bzl", "dart_library")
 load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata")
-load("//tools:bundle.bzl", "bundle_test", "notices_test")
+load("//asset_bundle/tools:bundle.bzl", "bundle_test", "notices_test")
 load(":font_of_other_package_test.bzl", "font_of_other_package_test")
 load(":shader_of_lib_test.bzl", "shader_of_lib_test")
 load(":two_files_one_key_test.bzl", "two_files_one_key_test")
@@ -31,8 +31,9 @@ exports_files(glob([
 # with the variants, at the stored name and for the platforms that
 # `flutter build` gives it.
 
-# Property: an application at the root of the workspace ships the files it
-# lists under their paths, each with the resolution variants beside it.
+# Property: an application at the root of the module (`//:app_root`) ships the
+# files it lists under their paths, each with the resolution variants beside
+# it.
 bundle_test(
     name = "app_at_workspace_root_ships_assets_with_their_variants_test",
     bundle = "//:app_root_bundle",
@@ -48,14 +49,14 @@ bundle_test(
 # below the application's, listed explicitly, is keyed the same way.
 bundle_test(
     name = "app_below_workspace_root_keys_assets_by_path_in_its_package_test",
-    bundle = "//apps/sub:app_bundle",
-    expected = "//tests:expected/kit_with_extra.json",
+    bundle = "//asset_bundle/apps/sub:app_bundle",
+    expected = "//asset_bundle/tests:expected/kit_with_extra.json",
 )
 
 bundle_test(
     name = "app_deep_below_workspace_root_keys_assets_by_path_in_its_package_test",
-    bundle = "//apps/team/deep:app_bundle",
-    expected = "//tests:expected/kit.json",
+    bundle = "//asset_bundle/apps/team/deep:app_bundle",
+    expected = "//asset_bundle/tests:expected/kit.json",
 )
 
 # Property: a library's asset is keyed `packages/<package_name>/<path in the
@@ -63,22 +64,22 @@ bundle_test(
 # another repository.
 bundle_test(
     name = "subdir_library_assets_are_keyed_under_packages_name_test",
-    bundle = "//:app_with_subdir_lib_bundle",
-    expected = "//tests:expected/kit.json",
+    bundle = "//asset_bundle:app_with_subdir_lib_bundle",
+    expected = "//asset_bundle/tests:expected/kit.json",
     prefix = "packages/lib_assets/",
 )
 
 bundle_test(
     name = "deep_library_assets_are_keyed_under_packages_name_test",
-    bundle = "//:app_with_deep_lib_bundle",
-    expected = "//tests:expected/kit.json",
+    bundle = "//asset_bundle:app_with_deep_lib_bundle",
+    expected = "//asset_bundle/tests:expected/kit.json",
     prefix = "packages/deep_lib/",
 )
 
 bundle_test(
     name = "external_library_assets_are_keyed_under_packages_name_test",
-    bundle = "//:app_with_external_lib_bundle",
-    expected = "//tests:expected/kit.json",
+    bundle = "//asset_bundle:app_with_external_lib_bundle",
+    expected = "//asset_bundle/tests:expected/kit.json",
     prefix = "packages/ext_assets/",
 )
 
@@ -89,8 +90,8 @@ bundle_test(
 # package.
 bundle_test(
     name = "library_inside_lib_keys_assets_by_path_from_its_package_root_test",
-    bundle = "//:app_with_split_lib_bundle",
-    expected = "//tests:expected/split.json",
+    bundle = "//asset_bundle:app_with_split_lib_bundle",
+    expected = "//asset_bundle/tests:expected/split.json",
     prefix = "packages/split/",
 )
 
@@ -101,8 +102,8 @@ bundle_test(
 # name is it, and the font family is the bare one too.
 bundle_test(
     name = "app_own_package_libraries_key_assets_without_a_package_prefix_test",
-    bundle = "//apps/own:app_bundle",
-    expected = "//tests:expected/own.json",
+    bundle = "//asset_bundle/apps/own:app_bundle",
+    expected = "//asset_bundle/tests:expected/own.json",
 )
 
 # -- Variants --------------------------------------------------------------------
@@ -113,8 +114,8 @@ bundle_test(
 # immediate parent. `scales/2x/nested/e.png` is an asset of its own.
 bundle_test(
     name = "app_variants_of_any_scale_in_the_immediate_parent_directory_test",
-    bundle = "//:app_scales_bundle",
-    expected = "//tests:expected/scales.json",
+    bundle = "//asset_bundle:app_scales_bundle",
+    expected = "//asset_bundle/tests:expected/scales.json",
 )
 
 # -- Pub packages --------------------------------------------------------------
@@ -129,8 +130,8 @@ bundle_test(
 [
     bundle_test(
         name = name,
-        bundle = "//:app_with_%s_bundle" % package,
-        expected = "//tests:expected/%s.json" % package,
+        bundle = "//asset_bundle:app_with_%s_bundle" % package,
+        expected = "//asset_bundle/tests:expected/%s.json" % package,
         prefix = "packages/%s/" % package,
     )
     for name, package in {
@@ -148,15 +149,15 @@ bundle_test(
 # flutter_tools bundles it.
 bundle_test(
     name = "pub_package_own_package_prefix_names_its_lib_test",
-    bundle = "//:app_with_fx_self_paths_bundle",
-    expected = "//tests:expected/fx_self_paths.json",
+    bundle = "//asset_bundle:app_with_fx_self_paths_bundle",
+    expected = "//asset_bundle/tests:expected/fx_self_paths.json",
     prefix = "packages/fx_self_paths/",
 )
 
 bundle_test(
     name = "pub_package_own_package_prefix_names_its_lib_on_android_test",
-    bundle = "//:app_with_fx_self_paths_android_bundle",
-    expected = "//tests:expected/fx_self_paths.json",
+    bundle = "//asset_bundle:app_with_fx_self_paths_android_bundle",
+    expected = "//asset_bundle/tests:expected/fx_self_paths.json",
     platform = "android",
     prefix = "packages/fx_self_paths/",
 )
@@ -168,14 +169,14 @@ bundle_test(
 # that `lib/`, and the entry's `platforms:` restrict it.
 bundle_test(
     name = "pub_package_other_package_prefix_names_its_lib_test",
-    bundle = "//:app_with_fx_asset_borrower_bundle",
-    expected = "//tests:expected/fx_asset_borrower.json",
+    bundle = "//asset_bundle:app_with_fx_asset_borrower_bundle",
+    expected = "//asset_bundle/tests:expected/fx_asset_borrower.json",
 )
 
 bundle_test(
     name = "pub_package_other_package_prefix_names_its_lib_on_android_test",
-    bundle = "//:app_with_fx_asset_borrower_android_bundle",
-    expected = "//tests:expected/fx_asset_borrower.json",
+    bundle = "//asset_bundle:app_with_fx_asset_borrower_android_bundle",
+    expected = "//asset_bundle/tests:expected/fx_asset_borrower.json",
     platform = "android",
 )
 
@@ -188,18 +189,18 @@ bundle_test(
     bundle_test(
         name = "pub_package_assets_bundle_only_for_their_platforms_%s_test" % os,
         bundle = bundle,
-        expected = "//tests:expected/fx_platforms.json",
+        expected = "//asset_bundle/tests:expected/fx_platforms.json",
         platform = os,
         prefix = "packages/fx_platforms/",
         subdir = "assets" if os == "web" else "",
     )
     for os, bundle in {
-        "android": "//:app_with_fx_platforms_android_bundle",
-        "ios": "//:app_with_fx_platforms_ios_bundle",
-        "linux": "//:app_with_fx_platforms_linux_bundle",
-        "macos": "//:app_with_fx_platforms_macos_bundle",
-        "web": "//:web_with_fx_platforms_bundle",
-        "windows": "//:app_with_fx_platforms_windows_bundle",
+        "android": "//asset_bundle:app_with_fx_platforms_android_bundle",
+        "ios": "//asset_bundle:app_with_fx_platforms_ios_bundle",
+        "linux": "//asset_bundle:app_with_fx_platforms_linux_bundle",
+        "macos": "//asset_bundle:app_with_fx_platforms_macos_bundle",
+        "web": "//asset_bundle:web_with_fx_platforms_bundle",
+        "windows": "//asset_bundle:app_with_fx_platforms_windows_bundle",
     }.items()
 ]
 
@@ -208,16 +209,16 @@ bundle_test(
 # one, as with `flutter build`. The application's `flavor` is the build's.
 bundle_test(
     name = "pub_package_flavor_restricted_assets_are_not_bundled_without_a_flavor_test",
-    bundle = "//:app_with_fx_flavors_bundle",
-    expected = "//tests:expected/fx_flavors.json",
+    bundle = "//asset_bundle:app_with_fx_flavors_bundle",
+    expected = "//asset_bundle/tests:expected/fx_flavors.json",
     prefix = "packages/fx_flavors/",
 )
 
 [
     bundle_test(
         name = "pub_package_flavor_restricted_assets_ship_in_a_build_of_that_flavor_%s_test" % flavor,
-        bundle = "//:app_with_fx_flavors_%s_bundle" % flavor,
-        expected = "//tests:expected/fx_flavors.json",
+        bundle = "//asset_bundle:app_with_fx_flavors_%s_bundle" % flavor,
+        expected = "//asset_bundle/tests:expected/fx_flavors.json",
         flavor = flavor,
         prefix = "packages/fx_flavors/",
     )
@@ -232,8 +233,8 @@ bundle_test(
 # Property: the platform and the flavor are independent filters.
 bundle_test(
     name = "pub_package_flavor_restricted_assets_ship_in_a_flavored_android_build_test",
-    bundle = "//:app_with_fx_flavors_paid_android_bundle",
-    expected = "//tests:expected/fx_flavors.json",
+    bundle = "//asset_bundle:app_with_fx_flavors_paid_android_bundle",
+    expected = "//asset_bundle/tests:expected/fx_flavors.json",
     flavor = "paid",
     platform = "android",
     prefix = "packages/fx_flavors/",
@@ -243,8 +244,8 @@ bundle_test(
 # `flutter build web` does not: it has no `--flavor`).
 bundle_test(
     name = "pub_package_flavor_restricted_assets_ship_in_a_flavored_web_build_test",
-    bundle = "//:web_with_fx_flavors_paid_bundle",
-    expected = "//tests:expected/fx_flavors.json",
+    bundle = "//asset_bundle:web_with_fx_flavors_paid_bundle",
+    expected = "//asset_bundle/tests:expected/fx_flavors.json",
     flavor = "paid",
     platform = "web",
     prefix = "packages/fx_flavors/",
@@ -259,14 +260,14 @@ bundle_test(
 # flutter_tools does; so `rootBundle.load('names/my image.png')` finds it.
 bundle_test(
     name = "app_asset_names_are_stored_uri_encoded_test",
-    bundle = "//:app_names_bundle",
-    expected = "//tests:expected/names.json",
+    bundle = "//asset_bundle:app_names_bundle",
+    expected = "//asset_bundle/tests:expected/names.json",
 )
 
 bundle_test(
     name = "pub_package_asset_names_are_stored_uri_encoded_test",
-    bundle = "//:app_with_fx_names_bundle",
-    expected = "//tests:expected/fx_names.json",
+    bundle = "//asset_bundle:app_with_fx_names_bundle",
+    expected = "//asset_bundle/tests:expected/fx_names.json",
     prefix = "packages/fx_names/",
 )
 
@@ -278,7 +279,7 @@ bundle_test(
 # compare the manifest as it is.
 bundle_test(
     name = "material_icon_font_is_bundled_and_not_listed_test",
-    bundle = "//:app_with_material_icons_bundle",
+    bundle = "//asset_bundle:app_with_material_icons_bundle",
     expected = ":expected/empty.json",
     unlisted = ["fonts/MaterialIcons-Regular.otf"],
 )
@@ -291,7 +292,7 @@ bundle_test(
 # bundle could hold only one of them, and its manifest would name the other.
 two_files_one_key_test(
     name = "two_files_claiming_one_asset_key_fail_the_build_test",
-    target_under_test = "//:two_files_one_key",
+    target_under_test = "//asset_bundle:two_files_one_key",
 )
 
 # Property: a pub package's shader entry with `platforms:` is bundled (and
@@ -301,18 +302,18 @@ two_files_one_key_test(
     bundle_test(
         name = "pub_package_shaders_bundle_only_for_their_platforms_%s_test" % os,
         bundle = bundle,
-        expected = "//tests:expected/fx_shaders.json",
+        expected = "//asset_bundle/tests:expected/fx_shaders.json",
         platform = os,
         prefix = "packages/fx_shaders/",
         subdir = "assets" if os == "web" else "",
     )
     for os, bundle in {
-        "android": "//:app_with_fx_shaders_android_bundle",
-        "ios": "//:app_with_fx_shaders_ios_bundle",
-        "linux": "//:app_with_fx_shaders_linux_bundle",
-        "macos": "//:app_with_fx_shaders_macos_bundle",
-        "web": "//:web_with_fx_shaders_bundle",
-        "windows": "//:app_with_fx_shaders_windows_bundle",
+        "android": "//asset_bundle:app_with_fx_shaders_android_bundle",
+        "ios": "//asset_bundle:app_with_fx_shaders_ios_bundle",
+        "linux": "//asset_bundle:app_with_fx_shaders_linux_bundle",
+        "macos": "//asset_bundle:app_with_fx_shaders_macos_bundle",
+        "web": "//asset_bundle:web_with_fx_shaders_bundle",
+        "windows": "//asset_bundle:app_with_fx_shaders_windows_bundle",
     }.items()
 ]
 
@@ -329,16 +330,16 @@ shader_of_lib_test(
 # build of one of those flavors, and in no build without one.
 bundle_test(
     name = "pub_package_flavor_restricted_shaders_are_not_bundled_without_a_flavor_test",
-    bundle = "//:app_with_fx_shader_flavors_bundle",
-    expected = "//tests:expected/fx_shader_flavors.json",
+    bundle = "//asset_bundle:app_with_fx_shader_flavors_bundle",
+    expected = "//asset_bundle/tests:expected/fx_shader_flavors.json",
     prefix = "packages/fx_shader_flavors/",
 )
 
 [
     bundle_test(
         name = "pub_package_flavor_restricted_shaders_ship_in_a_build_of_that_flavor_%s_test" % flavor,
-        bundle = "//:app_with_fx_shader_flavors_%s_bundle" % flavor,
-        expected = "//tests:expected/fx_shader_flavors.json",
+        bundle = "//asset_bundle:app_with_fx_shader_flavors_%s_bundle" % flavor,
+        expected = "//asset_bundle/tests:expected/fx_shader_flavors.json",
         flavor = flavor,
         prefix = "packages/fx_shader_flavors/",
     )
@@ -354,8 +355,8 @@ bundle_test(
 # does not list it; only the family is under the declaring package.
 bundle_test(
     name = "font_of_other_package_is_bundled_at_its_own_key_test",
-    bundle = "//:app_with_font_of_other_package_bundle",
-    expected = "//tests:expected/fx_font_of_other_package.json",
+    bundle = "//asset_bundle:app_with_font_of_other_package_bundle",
+    expected = "//asset_bundle/tests:expected/fx_font_of_other_package.json",
 )
 
 font_of_other_package_test(
@@ -377,12 +378,12 @@ font_of_other_package_test(
         web = os == "web",
     )
     for os, bundle in {
-        "android": "//:app_with_fx_platforms_android_bundle",
-        "ios": "//:app_with_fx_platforms_ios_bundle",
-        "linux": "//:app_with_fx_platforms_linux_bundle",
-        "macos": "//:app_with_fx_platforms_macos_bundle",
-        "web": "//:web_with_fx_platforms_bundle",
-        "windows": "//:app_with_fx_platforms_windows_bundle",
+        "android": "//asset_bundle:app_with_fx_platforms_android_bundle",
+        "ios": "//asset_bundle:app_with_fx_platforms_ios_bundle",
+        "linux": "//asset_bundle:app_with_fx_platforms_linux_bundle",
+        "macos": "//asset_bundle:app_with_fx_platforms_macos_bundle",
+        "web": "//asset_bundle:web_with_fx_platforms_bundle",
+        "windows": "//asset_bundle:app_with_fx_platforms_windows_bundle",
     }.items()
 ]
 
@@ -390,17 +391,17 @@ font_of_other_package_test(
 # files its pubspec lists under `flutter: licenses:` come last, as they are.
 notices_test(
     name = "notices_list_the_programs_own_licences_test",
-    additional = ["//apps/licensed:licenses/THIRD_PARTY.txt"],
-    bundle = "//apps/licensed:app_with_licences_bundle",
-    own_license = "//apps/licensed:licenses/LICENSE",
+    additional = ["//asset_bundle/apps/licensed:licenses/THIRD_PARTY.txt"],
+    bundle = "//asset_bundle/apps/licensed:app_with_licences_bundle",
+    own_license = "//asset_bundle/apps/licensed:licenses/LICENSE",
     package = "licensed_app",
 )
 
 notices_test(
     name = "notices_list_the_programs_own_licences_web_test",
-    additional = ["//apps/licensed:licenses/THIRD_PARTY.txt"],
-    bundle = "//apps/licensed:web_with_licences_bundle",
-    own_license = "//apps/licensed:licenses/LICENSE",
+    additional = ["//asset_bundle/apps/licensed:licenses/THIRD_PARTY.txt"],
+    bundle = "//asset_bundle/apps/licensed:web_with_licences_bundle",
+    own_license = "//asset_bundle/apps/licensed:licenses/LICENSE",
     package = "licensed_app",
     subdir = "assets",
     web = True,
@@ -411,8 +412,8 @@ notices_test(
 # appends them.
 notices_test(
     name = "notices_end_with_the_licences_a_pub_package_lists_test",
-    additional = ["//registry:fx_extra/1.0.0/THIRD_PARTY.txt"],
-    bundle = "//:app_with_fx_extra_bundle",
+    additional = ["//asset_bundle/registry:fx_extra/1.0.0/THIRD_PARTY.txt"],
+    bundle = "//asset_bundle:app_with_fx_extra_bundle",
 )
 
 # Property: the licence of every package a program depends on is an entry named
@@ -425,8 +426,8 @@ notices_test(
         "fx_dev_only",
         "fx_nolicence",
     ],
-    bundle = "//:app_with_licence_fixtures_bundle",
-    fixtures = "//tests:expected/notices_fixtures.txt",
+    bundle = "//asset_bundle:app_with_licence_fixtures_bundle",
+    fixtures = "//asset_bundle/tests:expected/notices_fixtures.txt",
 )
 
 notices_test(
@@ -435,8 +436,8 @@ notices_test(
         "fx_dev_only",
         "fx_nolicence",
     ],
-    bundle = "//:web_with_licence_fixtures_bundle",
-    fixtures = "//tests:expected/notices_fixtures.txt",
+    bundle = "//asset_bundle:web_with_licence_fixtures_bundle",
+    fixtures = "//asset_bundle/tests:expected/notices_fixtures.txt",
     subdir = "assets",
     web = True,
 )

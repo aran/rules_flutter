@@ -1,4 +1,21 @@
 load("@rules_dart//dart:defs.bzl", "dart_analysis_config")
+load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata")
+load("//asset_bundle/tools:bundle.bzl", "bundled_app")
+
+# An application at the root of the module ships the files it lists under their
+# paths, each with the resolution variants beside it: `//asset_bundle/tests`
+# checks the bundle. It is here, not in `//asset_bundle`, because that check
+# is of an application in the root package.
+dart_package_metadata(
+    name = "pubspec-metadata",
+    package_name = "rules_flutter_e2e_packages",
+)
+
+bundled_app(
+    name = "app_root",
+    assets = glob(["assets/**"]),
+    package = ":pubspec-metadata",
+)
 
 # Every `analysis_options.yaml` in this module, for the `dart_analyze` aspect
 # `.bazelrc` enables: each Dart file is checked against the nearest listed one
@@ -6,6 +23,7 @@ load("@rules_dart//dart:defs.bzl", "dart_analysis_config")
 dart_analysis_config(
     name = "analysis_config",
     options = [
+        "//asset_bundle:options",
         "//codegen:options",
         "//dual_hub:options",
         "//package_assets:options",
