@@ -11,7 +11,7 @@ import 'dev_tool_e2e_harness.dart';
 import 'editable_workspace.dart';
 
 /// The apps under test.
-const _macosExample = E2eApp('macos_example');
+const _macosExample = E2eApp('apps', 'macos_example');
 const _desktopExample = E2eApp('apps', 'desktop_example');
 
 /// What the three desktop platforms owe under Impeller, asserted the same way
@@ -60,7 +60,7 @@ void main() {
   _desktop(
     platform: 'macOS',
     app: _macosExample,
-    target: ':app',
+    target: '//macos_example:app',
     device: 'macos',
     title: 'macOS Example',
     runs: Platform.isMacOS,

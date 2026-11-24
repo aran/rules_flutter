@@ -3,7 +3,7 @@ load("@bazel_skylib//rules:copy_file.bzl", "copy_file")
 load("@rules_apple//apple:macos.bzl", "macos_application")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_cc//cc:cc_shared_library.bzl", "cc_shared_library")
-load("@rules_dart//dart:defs.bzl", "dart_analysis_config", "dart_analysis_options", "dart_analysis_test", "dart_test")
+load("@rules_dart//dart:defs.bzl", "dart_analysis_options", "dart_analysis_test", "dart_test")
 load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata", "flutter_application", "flutter_profile_build")
 load("@rules_flutter//flutter:integration_test.bzl", "flutter_application_variant")
 load(
@@ -39,7 +39,7 @@ cc_library(
 
 cc_shared_library(
     name = "add",
-    visibility = ["//packages/add_plugin:__pkg__"],
+    visibility = ["//macos_example/packages/add_plugin:__pkg__"],
     deps = [":add_cc"],
 )
 
@@ -73,28 +73,22 @@ copy_file(
 )
 
 _APP_DEPS = [
-    "//packages/add_plugin",
-    "@deps//:flutter",
-    "@deps//:material_ui",
+    "//macos_example/packages/add_plugin",
+    "@macos_deps//:flutter",
+    "@macos_deps//:material_ui",
     "@rules_flutter//flutter:material_icons",
 ]
 
-# The workspace's lint ruleset, bundled with the pub package whose YAML its
+# The package's lint ruleset, bundled with the pub package whose YAML its
 # `include:` resolves against. Named here rather than in a library's `deps`: a
 # lint ruleset is not a dependency of the code it lints, and listing it there
-# carries it into the `DartInfo` of every binary and test downstream.
+# carries it into the `DartInfo` of every binary and test downstream. Listed in
+# the module's `//:analysis_config`.
 dart_analysis_options(
     name = "options",
     src = "analysis_options.yaml",
-    deps = ["@deps//:very_good_analysis"],
-)
-
-# Every `analysis_options.yaml` in this workspace, for the `dart_analyze`
-# aspect `.bazelrc` enables: each Dart file is checked against the nearest
-# listed one above it.
-dart_analysis_config(
-    name = "analysis_config",
-    options = [":options"],
+    visibility = ["//:__pkg__"],
+    deps = ["@macos_deps//:very_good_analysis"],
 )
 
 dart_package_metadata(
@@ -199,7 +193,7 @@ flutter_apple_bundle_version(
     name = "app_version",
     application = ":app_flutter",
     tags = ["manual"],
-    visibility = ["//extensions:__pkg__"],
+    visibility = ["//macos_example/extensions:__pkg__"],
 )
 
 flutter_macos_info_plist_gen(
@@ -270,7 +264,7 @@ flutter_macos_app(
     target_compatible_with = ["@platforms//os:macos"],
 )
 
-# An app with extensions, built in //extensions: a widget extension holding a
+# An app with extensions, built in //macos_example/extensions: a widget extension holding a
 # WidgetKit widget and a Control Center control, and a share extension. Each
 # extension's bundle id starts with the app's, and the app joins the App Group
 # the extensions declare by merging the same entitlements file into its own.
@@ -278,27 +272,27 @@ flutter_macos_app(
 # and that the whole bundle's signature is valid.
 flutter_macos_app(
     name = "app_extensions",
-    additional_entitlements = ["//extensions:AppGroup.entitlements"],
+    additional_entitlements = ["//macos_example/extensions:AppGroup.entitlements"],
     app_name = "Extensions App",
     application = ":app_flutter",
     bundle_id = "com.example.flutterapp.extensions",
     extensions = [
-        "//extensions:share",
-        "//extensions:widgets",
+        "//macos_example/extensions:share",
+        "//macos_example/extensions:widgets",
     ],
     target_compatible_with = ["@platforms//os:macos"],
     version = ":app_version",
 )
 
 # The same app signed by a team: the app and each extension get the profile
-# from the git-ignored //device package (see device.example/), and the App
+# from the git-ignored //macos_example/device package (see device.example/), and the App
 # Group takes the team-prefixed form, which macOS grants to bundles that team
 # signed. Each extension needs a profile of its own; one without is signed ad
 # hoc and loses the group. :verify_macos_team_signing_test checks the result.
 #
-# Both reach //device through flags, `//:device_profile` and
-# `//:device_app_group`, whose defaults fail with the setup steps. A checked-in
-# `//device:...` label would make `bazel query 'deps(//...)'` load the package
+# Both reach //macos_example/device through flags, `//macos_example:device_profile` and
+# `//macos_example:device_app_group`, whose defaults fail with the setup steps. A checked-in
+# `//macos_example/device:...` label would make `bazel query 'deps(//...)'` load the package
 # a fresh clone lacks. Set them in .bazelrc.user (device.example/ says how).
 device_profile()
 
@@ -315,8 +309,8 @@ flutter_macos_app(
     application = ":app_flutter",
     bundle_id = "com.example.flutterapp.extensions",
     extensions = [
-        "//extensions:share_team",
-        "//extensions:widgets_team",
+        "//macos_example/extensions:share_team",
+        "//macos_example/extensions:widgets_team",
     ],
     provisioning_profile = ":device_profile",
     target_compatible_with = ["@platforms//os:macos"],
@@ -554,7 +548,7 @@ dart_test(
 
 # Every bundle in the team-signed app has one TeamIdentifier, not an ad hoc
 # signature, every App Group is prefixed with it, and the signature verifies.
-# `manual`, like the app: it needs the per-developer //device package, so it
+# `manual`, like the app: it needs the per-developer //macos_example/device package, so it
 # has no dart_analysis_test either, which would fail analysis in a plain
 # `bazel test //...` until the device flags are set. Running it applies the analysis aspect.
 dart_test(

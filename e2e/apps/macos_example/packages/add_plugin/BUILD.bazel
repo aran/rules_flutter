@@ -3,6 +3,6 @@ load("@rules_flutter//flutter:defs.bzl", "flutter_plugin")
 flutter_plugin(
     name = "add_plugin",
     srcs = ["lib/add_plugin.dart"],
-    native_deps = ["//:add"],
-    visibility = ["//:__pkg__"],
+    native_deps = ["//macos_example:add"],
+    visibility = ["//macos_example:__pkg__"],
 )

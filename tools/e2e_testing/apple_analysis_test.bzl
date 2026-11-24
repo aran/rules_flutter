@@ -36,10 +36,11 @@ def _program_impl(ctx):
     if DartAnalyzableInfo in target:
         info = target[DartAnalyzableInfo]
         paths = [f.short_path for f in info.entry_srcs.to_list() + info.dart_info.srcs]
+        main = ctx.label.package + "/" + ctx.attr.main if ctx.label.package else ctx.attr.main
         asserts.true(
             env,
-            ctx.attr.main in paths,
-            "the program's files include its main, %s: %s" % (ctx.attr.main, paths),
+            main in paths,
+            "the program's files include its main, %s: %s" % (main, paths),
         )
     return analysistest.end(env)
 
@@ -183,8 +184,8 @@ def program_test(name, target, main):
     Args:
         name: The test's name.
         target: The app.
-        main: The workspace path of the program's `main`, which must be among
-            the files it passes on.
+        main: The path of the program's `main` in the test's package, which
+            must be among the files it passes on.
     """
     _program_dbg_test(name = name, target_under_test = target, main = main)
 

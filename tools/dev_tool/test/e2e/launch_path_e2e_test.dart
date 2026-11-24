@@ -29,7 +29,7 @@ import 'package:test/test.dart';
 import 'dev_tool_e2e_harness.dart';
 
 /// The app under test.
-const _app = E2eApp('macos_example');
+const _app = E2eApp('apps', 'macos_example');
 
 void main() {
   test(
@@ -49,7 +49,7 @@ void main() {
             [
               'run',
               '-t',
-              ':app',
+              '//macos_example:app',
               '-d',
               'macos',
               '--machine',

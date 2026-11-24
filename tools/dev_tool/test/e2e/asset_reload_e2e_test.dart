@@ -10,8 +10,8 @@ import 'dev_tool_e2e_harness.dart';
 import 'editable_workspace.dart';
 
 /// The apps under test.
-const _iosExample = E2eApp('ios_example');
-const _macosExample = E2eApp('macos_example');
+const _iosExample = E2eApp('apps', 'ios_example');
+const _macosExample = E2eApp('apps', 'macos_example');
 const _webExample = E2eApp('apps', 'web_example');
 
 /// End-to-end: editing an asset while the app runs changes what it shows.
@@ -48,7 +48,7 @@ void main() {
 
         final dt = await startDevTool(
           workspace: ws.root,
-          target: ':app',
+          target: '//macos_example:app',
           device: 'macos',
         );
         final start = await dt.waitForEvent(
@@ -411,7 +411,10 @@ void main() {
     /// second application of its package, so the build lists two
     /// `_dev_config.json` in the one configuration, and the reload is of the
     /// application that runs.
-    for (final target in [':app', ':app_sibling_reach'])
+    for (final target in [
+      '//ios_example:app',
+      '//ios_example:app_sibling_reach',
+    ])
       test(
         'an edited asset reaches a running iOS simulator app ($target)',
         () async {

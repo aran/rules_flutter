@@ -13,7 +13,7 @@ import 'dev_tool_e2e_harness.dart';
 import 'editable_workspace.dart';
 
 /// The app under test.
-const _app = E2eApp('macos_example');
+const _app = E2eApp('apps', 'macos_example');
 
 /// A run is found through the Dart Tooling Daemon the way `flutter run` is.
 ///
@@ -34,7 +34,7 @@ void main() {
 
       final dt = await startDevTool(
         workspace: ws.root,
-        target: ':app',
+        target: '//macos_example:app',
         device: 'macos',
       );
       final dtdEvent = await dt.waitForEvent(

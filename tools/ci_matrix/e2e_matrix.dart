@@ -358,7 +358,8 @@ const e2eEntries = <E2eEntry>[
     },
   ),
   E2eEntry(
-    'macos_example',
+    'apps',
+    patterns: ['//macos_example/...'],
     runs: {
       Os.macos:
           'macOS-only features: app extensions and App Intents, team signing, '
@@ -389,7 +390,8 @@ const e2eEntries = <E2eEntry>[
     },
   ),
   E2eEntry(
-    'ios_example',
+    'apps',
+    patterns: ['//ios_example/...'],
     runs: {
       Os.macos:
           'iOS-only features: app extensions and App Intents, Info.plist and '
@@ -399,7 +401,8 @@ const e2eEntries = <E2eEntry>[
     skips: {Os.linux: _appleOnly, Os.windows: _appleOnly},
   ),
   E2eEntry(
-    'multi_window_example',
+    'apps',
+    patterns: ['//multi_window_example/...'],
     runs: {
       Os.macos:
           'a hand-written runner with two windows on one FlutterEngineGroup '

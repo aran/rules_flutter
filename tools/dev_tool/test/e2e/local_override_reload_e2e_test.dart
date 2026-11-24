@@ -10,7 +10,7 @@ import 'dev_tool_e2e_harness.dart';
 import 'editable_workspace.dart';
 
 /// The app under test.
-const _app = E2eApp('ios_example');
+const _app = E2eApp('apps', 'ios_example');
 
 /// Hot reload of an edit to a package from a `local_path_override` module.
 ///
@@ -32,7 +32,7 @@ void main() {
       final ws = await editableWorkspace(_app);
       final kit = _writeUiKitModule(p.join(p.dirname(ws.root), 'ui_kit'));
 
-      final module = ws.file('MODULE.bazel');
+      final module = File(p.join(ws.root, 'MODULE.bazel'));
       module.writeAsStringSync(
         '${module.readAsStringSync()}\n'
         'bazel_dep(name = "ui_kit", version = "0.0.0")\n'
@@ -40,7 +40,7 @@ void main() {
       );
       final build = ws.file('BUILD.bazel');
       final buildText = build.readAsStringSync();
-      const appDep = '"@deps//:material_ui",';
+      const appDep = '"@ios_deps//:material_ui",';
       expect(buildText, contains(appDep), reason: 'fixture marker present');
       build.writeAsStringSync(
         buildText.replaceFirst(appDep, '$appDep\n        "@ui_kit//:ui_kit",'),
@@ -59,7 +59,7 @@ void main() {
 
       final dt = await startDevTool(
         workspace: ws.root,
-        target: ':app',
+        target: '//ios_example:app',
         device: 'ios-simulator',
       );
       final start = await dt.waitForEvent(

@@ -11,7 +11,7 @@ import 'editable_workspace.dart';
 
 /// The apps under test.
 const _codegen = E2eApp('packages', 'codegen');
-const _iosExample = E2eApp('ios_example');
+const _iosExample = E2eApp('apps', 'ios_example');
 
 /// A field inserted into a const class whose generated `part` a build-time
 /// generator writes, the way freezed and json_serializable do, then

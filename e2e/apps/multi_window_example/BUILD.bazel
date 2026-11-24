@@ -1,7 +1,7 @@
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@rules_apple//apple:ios.bzl", "ios_application")
 load("@rules_apple//apple:macos.bzl", "macos_application")
-load("@rules_dart//dart:defs.bzl", "dart_analysis_config", "dart_analysis_options", "dart_test")
+load("@rules_dart//dart:defs.bzl", "dart_analysis_options", "dart_test")
 load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata", "flutter_application", "flutter_library")
 load(
     "@rules_flutter//flutter:ios.bzl",
@@ -43,7 +43,7 @@ flutter_application(
     main = "lib/main.dart",
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:material_ui",
+        "@multi_window_deps//:material_ui",
         "@rules_flutter//flutter:material_icons",
     ],
 )
@@ -177,10 +177,10 @@ ios_application(
 # `ios/Info.plist` and every `_gen` target with `:app_ios` above.
 #
 # Signed with the developer's own profile, which is not in this repository:
-# `//:device_profile` is a flag whose default fails with the setup steps (copy
+# `//multi_window_example:device_profile` is a flag whose default fails with the setup steps (copy
 # device.example/ to the git-ignored device/, then set
-# `--//:device_profile=//device:profile` in .bazelrc.user). The flag keeps
-# `bazel query 'deps(//...)'` from following a label into the //device package
+# `--//multi_window_example:device_profile=//multi_window_example/device:profile` in .bazelrc.user). The flag keeps
+# `bazel query 'deps(//...)'` from following a label into the //multi_window_example/device package
 # a fresh clone lacks. The target is `manual`, so `bazel build //...` skips it.
 device_profile()
 
@@ -222,22 +222,16 @@ dart_test(
     deps = ["@rules_flutter//tools/e2e_testing"],
 )
 
-# The workspace's lint ruleset, bundled with the pub package whose YAML its
+# The package's lint ruleset, bundled with the pub package whose YAML its
 # `include:` resolves against. Named here rather than in a library's `deps`: a
 # lint ruleset is not a dependency of the code it lints, and listing it there
-# carries it into the `DartInfo` of every binary and test downstream.
+# carries it into the `DartInfo` of every binary and test downstream. Listed in
+# the module's `//:analysis_config`.
 dart_analysis_options(
     name = "options",
     src = "analysis_options.yaml",
-    deps = ["@deps//:very_good_analysis"],
-)
-
-# Every `analysis_options.yaml` in this workspace, for the `dart_analyze`
-# aspect `.bazelrc` enables: each Dart file is checked against the nearest
-# listed one above it.
-dart_analysis_config(
-    name = "analysis_config",
-    options = [":options"],
+    visibility = ["//:__pkg__"],
+    deps = ["@multi_window_deps//:very_good_analysis"],
 )
 
 # Static analysis over this example's Dart. The app rule is a bundle and
@@ -248,7 +242,7 @@ flutter_library(
     srcs = glob(["lib/**/*.dart"]),
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:material_ui",
+        "@multi_window_deps//:material_ui",
         "@rules_flutter//flutter:material_icons",
     ],
 )

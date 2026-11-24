@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 import 'dev_tool_e2e_harness.dart';
 
 /// The app under test.
-const _app = E2eApp('macos_example');
+const _app = E2eApp('apps', 'macos_example');
 
 void main() {
   final workspace = _app.moduleRoot;
@@ -25,7 +25,7 @@ void main() {
       () async {
         final dt = await startDevTool(
           workspace: workspace,
-          target: ':app',
+          target: '//macos_example:app',
           device: 'macos',
         );
 
@@ -47,7 +47,7 @@ void main() {
       // from Bazel runfiles, which `dart run` doesn't provide.
       final dt = await startDevTool(
         workspace: workspace,
-        target: ':app',
+        target: '//macos_example:app',
         device: 'macos',
       );
 

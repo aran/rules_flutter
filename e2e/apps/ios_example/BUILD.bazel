@@ -1,5 +1,5 @@
 load("@rules_apple//apple:ios.bzl", "ios_application")
-load("@rules_dart//dart:defs.bzl", "dart_analysis_config", "dart_analysis_options", "dart_test")
+load("@rules_dart//dart:defs.bzl", "dart_analysis_options", "dart_test")
 load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata", "flutter_application", "flutter_library")
 load(
     "@rules_flutter//flutter:ios.bzl",
@@ -54,7 +54,7 @@ flutter_application(
     minimum_os_version = IOS_MINIMUM_OS_VERSION,
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:material_ui",
+        "@ios_deps//:material_ui",
         "@rules_flutter//flutter:material_icons",
     ],
 )
@@ -86,7 +86,7 @@ flutter_apple_bundle_version(
     name = "app_version",
     application = ":app_flutter",
     tags = ["manual"],
-    visibility = ["//extensions:__pkg__"],
+    visibility = ["//ios_example/extensions:__pkg__"],
 )
 
 # =============================================================================
@@ -116,7 +116,7 @@ flutter_application(
     main = "lib/testonly_main.dart",
     minimum_os_version = IOS_MINIMUM_OS_VERSION,
     package = ":pubspec-metadata",
-    deps = ["@deps//:flutter"],
+    deps = ["@ios_deps//:flutter"],
 )
 
 flutter_ios_app(
@@ -148,7 +148,7 @@ flutter_application(
     main = "lib/second_main.dart",
     minimum_os_version = IOS_MINIMUM_OS_VERSION,
     package = ":pubspec-metadata",
-    deps = ["@deps//:flutter"],
+    deps = ["@ios_deps//:flutter"],
 )
 
 flutter_ios_app(
@@ -162,11 +162,11 @@ flutter_ios_app(
 # than a second one hand-assembled out of Tier-2 `_gen` rules.
 #
 # Signed with the developer's own profile, which is not in this repository:
-# `//:device_profile` is a flag whose default fails with the setup steps (copy
+# `//ios_example:device_profile` is a flag whose default fails with the setup steps (copy
 # device.example/ to the git-ignored device/, then set
-# `--//:device_profile=//device:profile` in .bazelrc.user; see README.md
+# `--//ios_example:device_profile=//ios_example/device:profile` in .bazelrc.user; see README.md
 # "Device builds"). The flag keeps `bazel query 'deps(//...)'` from following
-# a label into the //device package a fresh clone lacks. flutter_ios_app
+# a label into the //ios_example/device package a fresh clone lacks. flutter_ios_app
 # defaults to `tags = ["manual"]`, so `bazel build //...` skips the target.
 device_profile()
 
@@ -198,25 +198,25 @@ flutter_ios_app(
     runner_deps = [":ping_intents"],
 )
 
-# An app with extensions, built in //extensions: a widget extension holding a
+# An app with extensions, built in //ios_example/extensions: a widget extension holding a
 # WidgetKit widget and a Control Center control, and a share extension. Each
 # extension's bundle id starts with the app's, and the app joins the App Group
 # the extensions declare by merging the same entitlements file into its own.
 # :verify_ios_extensions_test checks where each lands and what each declares.
 flutter_ios_app(
     name = "app_extensions",
-    additional_entitlements = ["//extensions:AppGroup.entitlements"],
+    additional_entitlements = ["//ios_example/extensions:AppGroup.entitlements"],
     application = ":app_flutter",
     bundle_id = "com.rulesflutter.ios.example.extensions",
     extensions = [
-        "//extensions:share",
-        "//extensions:widgets",
+        "//ios_example/extensions:share",
+        "//ios_example/extensions:widgets",
     ],
     # The extensions' version: an extension's must match its app's.
     version = ":app_version",
 )
 
-# The same app for a device, signed with //device's team wildcard profile. A
+# The same app for a device, signed with //ios_example/device's team wildcard profile. A
 # wildcard profile cannot grant an App Group, so the app and its extensions
 # leave the group out here; see README.md "App extensions".
 flutter_ios_app(
@@ -224,8 +224,8 @@ flutter_ios_app(
     application = ":app_flutter",
     bundle_id = "com.rulesflutter.ios.example.extensions",
     extensions = [
-        "//extensions:share_device",
-        "//extensions:widgets_device",
+        "//ios_example/extensions:share_device",
+        "//ios_example/extensions:widgets_device",
     ],
     provisioning_profile = ":device_profile",
     version = ":app_version",
@@ -349,15 +349,15 @@ flutter_application(
     minimum_os_version = IOS_MINIMUM_OS_VERSION,
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:ffi_dynamic_plugin",
-        "@deps//:firebase_core",
-        "@deps//:flutter",
-        "@deps//:flutter_qjs_next",
-        "@deps//:libremidi_flutter",
-        "@deps//:resource_plugin",
-        "@deps//:script_phase_plugin",
-        "@deps//:swift6_plugin",
-        "@deps//:video_player_avfoundation",
+        "@ios_deps//:ffi_dynamic_plugin",
+        "@ios_deps//:firebase_core",
+        "@ios_deps//:flutter",
+        "@ios_deps//:flutter_qjs_next",
+        "@ios_deps//:libremidi_flutter",
+        "@ios_deps//:resource_plugin",
+        "@ios_deps//:script_phase_plugin",
+        "@ios_deps//:swift6_plugin",
+        "@ios_deps//:video_player_avfoundation",
     ],
 )
 
@@ -523,22 +523,16 @@ flutter_ios_simulator_build_test(
     targets = [":app_custom_runner"],
 )
 
-# The workspace's lint ruleset, bundled with the pub package whose YAML its
+# The package's lint ruleset, bundled with the pub package whose YAML its
 # `include:` resolves against. Named here rather than in a library's `deps`: a
 # lint ruleset is not a dependency of the code it lints, and listing it there
-# carries it into the `DartInfo` of every binary and test downstream.
+# carries it into the `DartInfo` of every binary and test downstream. Listed in
+# the module's `//:analysis_config`.
 dart_analysis_options(
     name = "options",
     src = "analysis_options.yaml",
-    deps = ["@deps//:very_good_analysis"],
-)
-
-# Every `analysis_options.yaml` in this workspace, for the `dart_analyze`
-# aspect `.bazelrc` enables: each Dart file is checked against the nearest
-# listed one above it.
-dart_analysis_config(
-    name = "analysis_config",
-    options = [":options"],
+    visibility = ["//:__pkg__"],
+    deps = ["@ios_deps//:very_good_analysis"],
 )
 
 # Static analysis over this example's Dart. The app rule is a bundle and
@@ -549,19 +543,19 @@ flutter_library(
     srcs = glob(["lib/**/*.dart"]),
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:audio_session",
-        "@deps//:ffi_dynamic_plugin",
-        "@deps//:firebase_core",
-        "@deps//:flutter",
-        "@deps//:flutter_qjs_next",
-        "@deps//:geolocator_apple",
-        "@deps//:libremidi_flutter",
-        "@deps//:material_ui",
-        "@deps//:permission_handler",
-        "@deps//:resource_plugin",
-        "@deps//:script_phase_plugin",
-        "@deps//:swift6_plugin",
-        "@deps//:video_player_avfoundation",
+        "@ios_deps//:audio_session",
+        "@ios_deps//:ffi_dynamic_plugin",
+        "@ios_deps//:firebase_core",
+        "@ios_deps//:flutter",
+        "@ios_deps//:flutter_qjs_next",
+        "@ios_deps//:geolocator_apple",
+        "@ios_deps//:libremidi_flutter",
+        "@ios_deps//:material_ui",
+        "@ios_deps//:permission_handler",
+        "@ios_deps//:resource_plugin",
+        "@ios_deps//:script_phase_plugin",
+        "@ios_deps//:swift6_plugin",
+        "@ios_deps//:video_player_avfoundation",
         "@rules_flutter//flutter:material_icons",
     ],
 )
@@ -703,7 +697,7 @@ flutter_ios_app(
 # built for iOS and passes on its program for analysis, rather than being
 # skipped: nothing configures its application for any platform but the
 # bundle's. A regression shows as this test SKIPPED, not FAILED, since Bazel
-# skips a test of an incompatible target; `bazel build //:ios_only_app` says
+# skips a test of an incompatible target; `bazel build //ios_example:ios_only_app` says
 # so outright.
 flutter_application(
     name = "ios_only_flutter",
@@ -711,8 +705,8 @@ flutter_application(
     minimum_os_version = IOS_MINIMUM_OS_VERSION,
     package = ":pubspec-metadata",
     deps = [
-        "//ios_only",
-        "@deps//:flutter",
+        "//ios_example/ios_only",
+        "@ios_deps//:flutter",
     ],
 )
 
@@ -867,8 +861,8 @@ flutter_application(
     minimum_os_version = IOS_MINIMUM_OS_VERSION,
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:flutter",
-        "@deps//:permission_handler",
+        "@ios_deps//:flutter",
+        "@ios_deps//:permission_handler",
     ],
 )
 
@@ -888,9 +882,9 @@ flutter_application(
     minimum_os_version = IOS_MINIMUM_OS_VERSION,
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:audio_session",
-        "@deps//:flutter",
-        "@deps//:geolocator_apple",
+        "@ios_deps//:audio_session",
+        "@ios_deps//:flutter",
+        "@ios_deps//:geolocator_apple",
     ],
 )
 
@@ -947,8 +941,8 @@ flutter_application(
     main = "lib/add_to_app_main.dart",
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:firebase_core",
-        "@deps//:flutter",
+        "@ios_deps//:firebase_core",
+        "@ios_deps//:flutter",
     ],
 )
 
@@ -1012,7 +1006,7 @@ dart_test(
 # dependency, say). `flutter_dev_files_aspect` follows every attribute, so the
 # build of this launch target lists both applications' `_dev_config.json` in one
 # configuration, and the dev tool must pick the running application's.
-# `flutter_bazel run -t //:app_sibling_reach` is the check that hot reload works.
+# `flutter_bazel run -t //ios_example:app_sibling_reach` is the check that hot reload works.
 swift_library(
     name = "sibling_reach",
     srcs = ["sibling_reach/Reach.swift"],

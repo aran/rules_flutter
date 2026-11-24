@@ -444,7 +444,7 @@ dart_analysis_config(
 )
 ```
 
-`bazel test //...` then fails on any analyzer finding, down to an info. [`e2e/macos_example`](e2e/macos_example/BUILD.bazel) is set up this way. `dart:ui` resolves without anything extra.
+`bazel test //...` then fails on any analyzer finding, down to an info. [`e2e/apps/macos_example`](e2e/apps/macos_example/BUILD.bazel) is set up this way. `dart:ui` resolves without anything extra.
 
 Each target is checked over its own files. For a library, that is its sources. For a `flutter_test`, `flutter_application` or `flutter_application_variant`, it is `main` and `srcs`, whether or not they are under `lib/`. An iOS, macOS, Linux, Windows or web app, and an integration test, check the program they run. An Android app (rules_android's `android_binary`) checks nothing, so its program is checked through its `flutter_application`. `//...` skips a target tagged `manual`; list it in a `dart_analysis_test(targets = [...])` to check it.
 
@@ -1024,7 +1024,7 @@ An iOS or macOS app that links such a plugin fails at analysis when something is
 - a pin the plugin's `Package.swift` doesn't accept (`firebase-ios-sdk exact 13.1.1; pins 13.2.0`), with the line that asks for what it requires;
 - a pinned package you didn't hand to rules_flutter, with the `inject_repo` line.
 
-After a change to `pubspec.lock` that changes a plugin's Swift dependencies, run `@deps//swift:packages` again, change `Package.swift` to match and run `bazel run @swift_package//:update`. Each package is fetched only when an iOS or macOS build needs it. rules_swift_package_manager's own settings, such as `swift_deps.configure_package` and its target modifications, go in your `MODULE.bazel` as its documentation describes. Firebase needs one under explicit Clang modules (see [Explicit Clang modules on macOS and iOS](#explicit-clang-modules-on-macos-and-ios)). [`e2e/ios_example`](e2e/ios_example/MODULE.bazel) is a worked example, with Swift code of its own on FirebaseCore beside the FlutterFire plugin.
+After a change to `pubspec.lock` that changes a plugin's Swift dependencies, run `@deps//swift:packages` again, change `Package.swift` to match and run `bazel run @swift_package//:update`. Each package is fetched only when an iOS or macOS build needs it. rules_swift_package_manager's own settings, such as `swift_deps.configure_package` and its target modifications, go in your `MODULE.bazel` as its documentation describes. Firebase needs one under explicit Clang modules (see [Explicit Clang modules on macOS and iOS](#explicit-clang-modules-on-macos-and-ios)). [`e2e/apps/ios_example`](e2e/apps/MODULE.bazel) is a worked example, with Swift code of its own on FirebaseCore beside the FlutterFire plugin.
 
 #### Plugins whose Package.swift reads the app
 
@@ -1318,7 +1318,7 @@ On iOS and macOS each key takes at most four numbers and 18 characters. On Windo
 
 A value the platform can't use fails the build and says what the platform accepts. `flutter build` would change it without telling you: `0` becomes `1` on Android, `1.0-beta` becomes `1.0.0` on iOS, and a build number of `1.2` becomes `0` on Windows.
 
-`flutter_android_app`, `flutter_ios_app`, `flutter_macos_app` and `flutter_windows_app` also take `build_name` and `build_number`. These must match the application's, or the build fails: the bundle would report one version and the program another. [`e2e/ios_example`](e2e/ios_example/BUILD.bazel) sets the same values on both.
+`flutter_android_app`, `flutter_ios_app`, `flutter_macos_app` and `flutter_windows_app` also take `build_name` and `build_number`. These must match the application's, or the build fails: the bundle would report one version and the program another. [`e2e/apps/ios_example`](e2e/apps/ios_example/BUILD.bazel) sets the same values on both.
 
 For a version that changes with every build, such as a CI build number or a TestFlight upload's, pass it on the command line, as you would to `flutter build`:
 
@@ -1457,7 +1457,7 @@ Other arguments, such as `extensions` and `app_intents`, pass through to rules_a
 <details>
 <summary>Composable rules</summary>
 
-These are the pieces the macro assembles. This mirrors the Bazel-generated runner in [`e2e/macos_example`](e2e/macos_example/BUILD.bazel), which needs no `macos/Runner/`.
+These are the pieces the macro assembles. This mirrors the Bazel-generated runner in [`e2e/apps/macos_example`](e2e/apps/macos_example/BUILD.bazel), which needs no `macos/Runner/`.
 
 Give the app its version with a `flutter_apple_bundle_version` of the same `application`, which takes the version the program reports. rules_flutter doesn't see the `version` of a `macos_application` you write, so it can't check one that says otherwise. The generated `Info.plist` leaves the version keys to `version`, as `flutter create`'s does, and without one rules_apple fails on `$(FLUTTER_BUILD_NAME)`.
 
@@ -1577,7 +1577,7 @@ Debug and profile builds add `NSBonjourServices` and `NSLocalNetworkUsageDescrip
 <details>
 <summary>Composable rules</summary>
 
-These are the pieces the macro assembles. This mirrors the Bazel-generated runner in [`e2e/ios_example`](e2e/ios_example/BUILD.bazel), which needs no `ios/Runner/`.
+These are the pieces the macro assembles. This mirrors the Bazel-generated runner in [`e2e/apps/ios_example`](e2e/apps/ios_example/BUILD.bazel), which needs no `ios/Runner/`.
 
 As on macOS, give the app its version with a `flutter_apple_bundle_version` of the same `application`: rules_flutter can't check the `version` of an `ios_application` you write.
 
@@ -1700,7 +1700,7 @@ Put only the `local_provisioning_profile` in the git-ignored package, because it
 
 Without `provisioning_profile`, a device build fails during analysis. That holds for a build you don't sign as well (see "Signing later" below), because the bundle's `embedded.mobileprovision`, and the identifiers its entitlements are signed with, come from the profile.
 
-`flutter_ios_app` is `manual` by default, so `bazel build //...` on a fresh clone doesn't load the missing `//device` package. `bazel query 'deps(//...)'` still follows the label into it. If you want that query to work on a fresh clone, point `provisioning_profile` at a `label_flag` whose default target fails with the setup steps, and set the flag to `//device:profile` in `.bazelrc.user`. [`e2e/ios_example`](e2e/ios_example/BUILD.bazel) does this.
+`flutter_ios_app` is `manual` by default, so `bazel build //...` on a fresh clone doesn't load the missing `//device` package. `bazel query 'deps(//...)'` still follows the label into it. If you want that query to work on a fresh clone, point `provisioning_profile` at a `label_flag` whose default target fails with the setup steps, and set the flag to `//device:profile` in `.bazelrc.user`. [`e2e/apps/ios_example`](e2e/apps/ios_example/BUILD.bazel) does this.
 
 **Running it.** `-d ios` runs on the attached device, and `-d ios:<id>` on a particular one. [`flutter_bazel devices`](#choosing-a-device) lists each device with its id. The tool builds the app for the device with `-c dbg`:
 
@@ -1800,7 +1800,7 @@ flutter_macos_app(
 )
 ```
 
-[`e2e/macos_example`](e2e/macos_example/BUILD.bazel) and [`e2e/ios_example`](e2e/ios_example/BUILD.bazel) each build such an app, and check that the bundle's metadata names the intent and the binary links it.
+[`e2e/apps/macos_example`](e2e/apps/macos_example/BUILD.bazel) and [`e2e/apps/ios_example`](e2e/apps/ios_example/BUILD.bazel) each build such an app, and check that the bundle's metadata names the intent and the binary links it.
 
 When `appintentsmetadataprocessor` fails on a schema validation error, rules_apple's wrapper reports `version.json.sorted: No such file or directory` and hides the processor's own message. Run the processor by hand to read it.
 
@@ -1853,7 +1853,7 @@ What an extension needs:
 - **The app's version.** rules_apple gives an extension no version unless you pass one, and the system expects an extension's version to match its app's. Declare the version once and pass it as the `version` of the app and of each extension. `flutter_apple_bundle_version`, from `flutter:ios.bzl` or `flutter:macos.bzl`, takes the version of the `application` you give it, so the bundles and `appBuildName` agree. rules_apple's `apple_bundle_version` works too, if it gives the application's version: the app's build fails on any other.
 - **A bundle id under the app's**, such as `com.example.myapp.widgets`.
 - **An Info.plist with the bundle keys.** Besides `NSExtension` and its `NSExtensionPointIdentifier`, give `CFBundleName` (`$(PRODUCT_NAME)`), `CFBundleExecutable` (`$(EXECUTABLE_NAME)`), `CFBundleIdentifier` (`$(PRODUCT_BUNDLE_IDENTIFIER)`) and a `CFBundlePackageType` of `XPC!`. Without them the simulator refuses to install the app.
-- **Its App Intents.** A control's button, an interactive widget and a configurable widget each run an App Intent in the extension, so give the library to the extension's `app_intents` as well as its `deps`. rules_apple 5.4.0's `macos_extension` has no `app_intents` attribute; its main branch has it, and no release does yet. Until one does, pin rules_apple to a commit that has it in your own `MODULE.bazel`, as [`e2e/macos_example/MODULE.bazel`](e2e/macos_example/MODULE.bazel) does, and drop the pin once you depend on a release with it. It doesn't come with rules_flutter, because only the root module's overrides apply:
+- **Its App Intents.** A control's button, an interactive widget and a configurable widget each run an App Intent in the extension, so give the library to the extension's `app_intents` as well as its `deps`. rules_apple 5.4.0's `macos_extension` has no `app_intents` attribute; its main branch has it, and no release does yet. Until one does, pin rules_apple to a commit that has it in your own `MODULE.bazel`, as [`e2e/apps/MODULE.bazel`](e2e/apps/MODULE.bazel) does, and drop the pin once you depend on a release with it. It doesn't come with rules_flutter, because only the root module's overrides apply:
 
   ```starlark
   git_override(
@@ -1872,16 +1872,16 @@ An extension can have a higher `minimum_os_version` than its app. Each bundle re
 On a device, and on macOS, the group depends on how each bundle is signed:
 
 - A profile grants an App Group only if it was made for an explicit App ID that has the group. So an iOS device build with a group needs an App ID and a profile for the app and for each extension, registered in the developer portal.
-- The team wildcard profile, `iOS Team Provisioning Profile: *`, covers any bundle id but grants no App Group, and a device build that asks for an entitlement its profile lacks fails. [`e2e/ios_example`](e2e/ios_example/BUILD.bazel)'s device variant, `:app_extensions_device`, is signed with the wildcard, and leaves the group out of the app and its extensions for that reason.
+- The team wildcard profile, `iOS Team Provisioning Profile: *`, covers any bundle id but grants no App Group, and a device build that asks for an entitlement its profile lacks fails. [`e2e/apps/ios_example`](e2e/apps/ios_example/BUILD.bazel)'s device variant, `:app_extensions_device`, is signed with the wildcard, and leaves the group out of the app and its extensions for that reason.
 - On macOS, a `group.` identifier needs a profile that lists the group. A team-prefixed one, `<TEAM ID>.name`, needs only a signature from that team, which the wildcard `Mac Team Provisioning Profile: *` gives. An app signed ad hoc gets neither: it builds and its extensions register, but writes into the group container are refused.
 
 **Signing extensions.** rules_apple signs each extension as its own target, so the app's `provisioning_profile` doesn't reach its extensions. Give each extension its own `provisioning_profile`. On macOS, an extension without one is signed with the build's `--@rules_apple//apple/build_settings:signing_certificate_name`, or ad hoc if that isn't set. Then it has no team, and loses its App Group even inside a team-signed app. `codesign --verify --deep --strict` passes on such an app, so it doesn't catch a missing profile. Compare `TeamIdentifier` across the bundles instead.
 
 A macOS `local_provisioning_profile` needs `profile_extension = ".provisionprofile"`. Without it, rules_apple looks for a `.mobileprovision`.
 
-[`e2e/macos_example`](e2e/macos_example/BUILD.bazel)'s `:app_extensions_team` shows the team-prefixed group working. The app and each extension are signed with the Mac wildcard, and the app writes into its group container, which `:verify_macos_team_signing_test` checks. Because the group carries the team id, its profile and entitlements file live in a git-ignored `//device` package made from `device.example/`. The app reaches them through the `//:device_profile` and `//:device_app_group` flags, which `.bazelrc.user` sets to `//device:profile` and `//device:AppGroup.entitlements`.
+[`e2e/apps/macos_example`](e2e/apps/macos_example/BUILD.bazel)'s `:app_extensions_team` shows the team-prefixed group working. The app and each extension are signed with the Mac wildcard, and the app writes into its group container, which `:verify_macos_team_signing_test` checks. Because the group carries the team id, its profile and entitlements file live in a git-ignored `//device` package made from `device.example/`. The app reaches them through the `//:device_profile` and `//:device_app_group` flags, which `.bazelrc.user` sets to `//device:profile` and `//device:AppGroup.entitlements`.
 
-`e2e/ios_example` and `e2e/macos_example` each build an app with a widget extension, holding a widget and a control, and a share extension. They check where each extension lands, what each declares, and that all of them share one App Group.
+`e2e/apps/ios_example` and `e2e/apps/macos_example` each build an app with a widget extension, holding a widget and a control, and a share extension. They check where each extension lands, what each declares, and that all of them share one App Group.
 
 ### Android
 
@@ -2890,7 +2890,7 @@ unzip -oq bazel-bin/my_app_ios.ipa -d /tmp/ipa && \
   plutil -p "/tmp/ipa/Payload/my_app_ios.app/Info.plist"
 ```
 
-`e2e/macos_example`, `e2e/android_example` and `e2e/ios_example` each have a test that reads the built artifact this way.
+`e2e/apps/macos_example`, `e2e/android_example` and `e2e/apps/ios_example` each have a test that reads the built artifact this way.
 
 ### Add-to-app: iOS and macOS
 
@@ -4690,7 +4690,7 @@ On `hello_world` the dump is 1,135 bytes, which we estimate at 300 to 600 tokens
 
 Semantics are off in a Flutter app until something asks for them. The first agent command of any kind turns them on, and they stay on until the app restarts, so the dump needs no setup step. The cost is what any app pays while a screen reader runs: the framework builds the semantics tree for each frame that changes it, and the platform's accessibility layer receives it.
 
-The dump lists every view the app's main isolate renders. A window that runs its own engine, like the second window in `e2e/multi_window_example`, is a separate isolate, which the tool doesn't drive. Like the other agent commands, the dump is refused on a profile or release build, with the reason: the agent extensions are compiled into debug builds only.
+The dump lists every view the app's main isolate renders. A window that runs its own engine, like the second window in `e2e/apps/multi_window_example`, is a separate isolate, which the tool doesn't drive. Like the other agent commands, the dump is refused on a profile or release build, with the reason: the agent extensions are compiled into debug builds only.
 
 #### Reading logs
 
@@ -4995,13 +4995,13 @@ The `e2e/` directory holds working workspaces, each with its own tests:
 | `e2e/packages/plugin_example` | Pub plugins from the hub, plugins that register a Dart class or a native one, and Android plugin Maven dependencies. |
 | `e2e/pub_resolve` | A monorepo app whose `path:` packages, and a fork of a hosted one, are workspace targets mapped with `resolve`. |
 | `e2e/packages/dual_hub` | Two pub hubs in one module that differ on a package version: one repository per package, at the higher version. |
-| `e2e/macos_example` | A full macOS app with bundle structure checks. |
-| `e2e/ios_example` | An iOS app. Requires Xcode. |
+| `e2e/apps/macos_example` | A full macOS app with bundle structure checks. |
+| `e2e/apps/ios_example` | An iOS app. Requires Xcode. |
 | `e2e/android_example` | An Android APK built three ways, with APK content checks. |
 | `e2e/apps/desktop_example` | One app built for Linux and for Windows, each three ways, with bundle checks. |
 | `e2e/apps/web_example` | WASM-with-JavaScript-fallback, WASM-only and JavaScript web builds with `web_assets`, and a WASM-only app dart2js can't compile. |
 | `e2e/cross_compile_example` | A Linux bundle cross-compiled from macOS. |
-| `e2e/multi_window_example` | Multi-window macOS and multi-scene iOS with `FlutterEngineGroup`. |
+| `e2e/apps/multi_window_example` | Multi-window macOS and multi-scene iOS with `FlutterEngineGroup`. |
 | `e2e/integration_test` | `package:integration_test` suites run in a real app, reported per test. |
 | `e2e/custom_engine` | Builds against a local Flutter checkout and its engine, chosen per build. |
 | `e2e/packages/package_assets` | An app's own package's assets: link hooks deciding which data assets ship, and the Native Assets pipeline end to end with a code asset and a data asset (`own_assets`). |

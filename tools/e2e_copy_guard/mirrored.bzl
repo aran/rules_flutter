@@ -22,25 +22,25 @@ MIRRORED = {
     # the dev tool's `main_outside_lib_e2e_test` edits them in a copy of the
     # workspace and reloads, so they must be files of the workspace.
     "driver entrypoint app.dart": [
-        "e2e/macos_example/test_driver/app.dart",
+        "e2e/apps/macos_example/test_driver/app.dart",
         "e2e/apps/web_example/test_driver/app.dart",
     ],
     "driver entrypoint banner.dart": [
-        "e2e/macos_example/test_driver/banner.dart",
+        "e2e/apps/macos_example/test_driver/banner.dart",
         "e2e/apps/web_example/test_driver/banner.dart",
     ],
     # The iOS and macOS examples ship the same two extensions.
     "widgets extension Info.plist": [
-        "e2e/ios_example/extensions/widgets/Info.plist",
-        "e2e/macos_example/extensions/widgets/Info.plist",
+        "e2e/apps/ios_example/extensions/widgets/Info.plist",
+        "e2e/apps/macos_example/extensions/widgets/Info.plist",
     ],
     "share extension Info.plist": [
-        "e2e/ios_example/extensions/share/Info.plist",
-        "e2e/macos_example/extensions/share/Info.plist",
+        "e2e/apps/ios_example/extensions/share/Info.plist",
+        "e2e/apps/macos_example/extensions/share/Info.plist",
     ],
     "assets/message.txt": [
-        "e2e/ios_example/assets/message.txt",
-        "e2e/macos_example/assets/message.txt",
+        "e2e/apps/ios_example/assets/message.txt",
+        "e2e/apps/macos_example/assets/message.txt",
     ],
     "indexed.frag": [
         "e2e/apps/shaders/indexed.frag",
@@ -51,11 +51,11 @@ MIRRORED = {
     "native/add.c": [
         "e2e/android_example/native/add.c",
         "e2e/packages/ffi_example/native/add.c",
-        "e2e/macos_example/native/add.c",
+        "e2e/apps/macos_example/native/add.c",
     ],
     "native/add.h": [
         "e2e/android_example/native/add.h",
-        "e2e/macos_example/native/add.h",
+        "e2e/apps/macos_example/native/add.h",
     ],
     "native/counter.c": [
         "e2e/android_example/native/counter.c",

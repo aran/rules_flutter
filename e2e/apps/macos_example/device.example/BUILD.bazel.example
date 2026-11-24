@@ -3,7 +3,7 @@
 # This whole `device/` directory is git-ignored so your Apple Team ID and
 # provisioning profile never land in version control. It holds the profile and
 # the team-prefixed App Group, which carries your Team ID. The app itself is
-# `//:app_extensions_team` in the root BUILD.bazel.
+# `//macos_example:app_extensions_team` in the root BUILD.bazel.
 #
 # Setup:
 #   1. cp -r device.example device
@@ -19,10 +19,10 @@
 #
 #   5. Point the team-signed targets at these files (.bazelrc.user is
 #      git-ignored):
-#        echo 'common --//:device_profile=//device:profile' >> .bazelrc.user
-#        echo 'common --//:device_app_group=//device:AppGroup.entitlements' >> .bazelrc.user
-#   6. Build: bazel build //:app_extensions_team
-#      Test:  bazel test //:verify_macos_team_signing_test
+#        echo 'common --//macos_example:device_profile=//macos_example/device:profile' >> .bazelrc.user
+#        echo 'common --//macos_example:device_app_group=//macos_example/device:AppGroup.entitlements' >> .bazelrc.user
+#   6. Build: bazel build //macos_example:app_extensions_team
+#      Test:  bazel test //macos_example:verify_macos_team_signing_test
 
 load("@rules_apple//apple:apple.bzl", "local_provisioning_profile")
 

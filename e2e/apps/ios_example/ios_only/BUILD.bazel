@@ -7,11 +7,11 @@ dart_package_metadata(
 
 # A library for iOS only, as a plugin with no other platform's code would be:
 # the `flutter_ios_app` over an application that depends on it is still an iOS
-# app, built and analyzed for iOS (`//:ios_only_app_analyses_test`).
+# app, built and analyzed for iOS (`//ios_example:ios_only_app_analyses_test`).
 flutter_library(
     name = "ios_only",
     srcs = ["lib/ios_only.dart"],
     package = ":pubspec-metadata",
     target_compatible_with = ["@platforms//os:ios"],
-    visibility = ["//:__pkg__"],
+    visibility = ["//ios_example:__pkg__"],
 )

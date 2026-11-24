@@ -11,7 +11,7 @@ import 'dev_tool_e2e_harness.dart';
 import 'editable_workspace.dart';
 
 /// The app under test.
-const _app = E2eApp('macos_example');
+const _app = E2eApp('apps', 'macos_example');
 
 /// `flutter_bazel attach` against an app this test launches itself.
 ///
@@ -34,7 +34,7 @@ void main() {
     }) async {
       final build = await Process.run('bazel', [
         'build',
-        ':app',
+        '//macos_example:app',
         '-c',
         'dbg',
         ...buildArgs,
@@ -47,7 +47,7 @@ void main() {
       });
       await Process.run('unzip', [
         '-oq',
-        '${ws.root}/bazel-bin/app.zip',
+        '${ws.root}/bazel-bin/macos_example/app.zip',
         '-d',
         tmpDir.path,
       ]);
@@ -102,7 +102,7 @@ void main() {
 
         final dt = await attachDevTool(
           workspace: ws.root,
-          target: ':app',
+          target: '//macos_example:app',
           debugUrl: app.vmServiceUri,
         );
 
@@ -151,7 +151,7 @@ void main() {
         );
         final dt = await attachDevTool(
           workspace: ws.root,
-          target: ':app',
+          target: '//macos_example:app',
           debugUrl: app.vmServiceUri,
         );
         final start = await dt.waitForEvent(
@@ -227,7 +227,7 @@ void main() {
         final app = await launchAppDirectly(ws);
         final dt = await attachDevTool(
           workspace: ws.root,
-          target: ':app',
+          target: '//macos_example:app',
           debugUrl: app.vmServiceUri,
         );
         final start = await dt.waitForEvent(
@@ -302,7 +302,7 @@ void main() {
 
         final dt = await attachDevTool(
           workspace: ws.root,
-          target: ':app',
+          target: '//macos_example:app',
           debugUrl: app.vmServiceUri,
         );
 
@@ -358,7 +358,7 @@ void main() {
 
         final dt = await attachDevTool(
           workspace: ws.root,
-          target: ':app',
+          target: '//macos_example:app',
           debugUrl: app.vmServiceUri,
         );
 
@@ -418,7 +418,7 @@ void main() {
 
         final dt = await attachDevTool(
           workspace: ws.root,
-          target: ':app',
+          target: '//macos_example:app',
           debugUrl: app.vmServiceUri,
         );
 

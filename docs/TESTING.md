@@ -637,7 +637,7 @@ When re-running to reproduce, use `--nocache_test_results` and read the
 | `asset_reload_e2e_test.dart` | macOS + Chrome + iOS sim | An app and libraries that are not at the workspace root (`web_example`'s `//web_example/nested_assets:nested_app`, the library of its own package under `lib/widgets`, and `ui_kit`): an edit to `nested_assets/assets/message.txt`, one to `nested_assets/lib/widgets/banner.txt` (keyed bare, `lib/widgets/banner.txt`, as the app's own) and one to `nested_assets/ui_kit/assets/greeting.txt` each reach the page, which needs the build's `assetRoots` to say where in the workspace each key's file is (with any part of that map wrong the test fails with "no changes"). Editing `assets/message.txt` mid-run reaches the UI over an **explicit `app.hotReload`**: the tracker decides a build is warranted, the bundle is rebuilt, the changed bytes go up the devFS, and the app re-reads them without restarting. The browser case asserts both halves — the module server hands out the new bytes, and `app.getText` reads the repainted label. The iOS-simulator case is the only one that can catch a wrong assets tree: rules_apple's split transition puts the running app's tree in a config no command line can name, and on macOS both trees hold identical bytes, so watching the wrong one is invisible there. The iOS case runs for `//:app_sibling_reach` as well, a launch target whose graph reaches a second application of its package, so the build lists two `_dev_config.json` in one configuration and the dev tool must take the running application's (by the `assetsDir` each records). **Runs no watcher** — these launch `--machine` without `--watch`, so the watcher never starts and its accept-this-path predicate is never built. Watch-driven asset delivery has no e2e here or anywhere; that predicate's *parts* are unit-covered only (`source_watcher_test.dart` 'a custom filter widens what reaches the pipeline'; the `watches()` cases in `asset_bundle_test.dart`) |
 | `widget_creation_e2e_test.dart` | macOS | The running debug app reports a creation location for a widget (`ext.flutter.inspector.getRootWidgetTree`, the call DevTools makes) at launch, after an `app.hotReload` and after an `app.restart`. The last two are what the dev tool's own frontend_server compiles, so they fail if it does not pass `--track-widget-creation` when the app was built with it |
 | `launch_path_e2e_test.dart` | macOS | A run launched through a path that then vanishes (a symlink the test deletes when the tool reports `launching`) still connects to the VM service, answers `app.getText` and takes a native screenshot. That is what `./bazel-bin/.../flutter_bazel run` does every time: the run's own `-c dbg` build repoints `bazel-bin`. Without `pinProcessLocation` the connect hung (DDS reads `Platform.resolvedExecutable` per client and the read threw inside its error zone) and every bundled helper went missing |
-| `main_outside_lib_e2e_test.dart` | macOS + Chrome | An app whose `main` sits outside its package's `lib/` (`e2e/macos_example :driver_app`, a `flutter_application_variant` of `:app_flutter`, and `e2e/apps` `//web_example:app_test_driver`, both `test_driver/app.dart`) hot reloads an edit to that `main` and to the sibling it imports by relative path, each asserted by its exact text and by the reload answering `runningCode: updated`, then hot restarts. Before the build declared those files (`appSources` in `_dev_config.json`) the app ran and every such edit was dropped: reloads answered "no changes detected" and a restart recompiled nothing. On web a debug build of the shape was refused outright |
+| `main_outside_lib_e2e_test.dart` | macOS + Chrome | An app whose `main` sits outside its package's `lib/` (`e2e/apps` `//macos_example:driver_app`, a `flutter_application_variant` of `:app_flutter`, and `e2e/apps` `//web_example:app_test_driver`, both `test_driver/app.dart`) hot reloads an edit to that `main` and to the sibling it imports by relative path, each asserted by its exact text and by the reload answering `runningCode: updated`, then hot restarts. Before the build declared those files (`appSources` in `_dev_config.json`) the app ran and every such edit was dropped: reloads answered "no changes detected" and a restart recompiled nothing. On web a debug build of the shape was refused outright |
 | `start_paused_e2e_test.dart` | macOS + Chrome | `--start-paused` really holds `main()` (asserted from the isolate's own `pauseEvent`, and on web from the framework being absent), an `app.*` command answers instead of hanging, and resuming starts the app |
 | `agent_e2e_test.dart` | macOS + Chrome | Full `app.*` agent surface (tap/enterText/getText/…), and that it still works **after `app.restart`** (engine-hook registrant re-registers extensions). The Chrome case takes the other route in — the build stages the agent source and the dev tool's synthetic entrypoint registers it — and issues every command from `app.started` onward, which on web is before the VM service, the extensions or the widget tree exist |
 | `press_key_e2e_test.dart` | macOS + Chrome | `app.pressKey` on both routes, each asserting the reply's `route`. **macOS** (`hello_world`, framework route): typing, Backspace, ArrowLeft and ArrowDown — which the framework leaves unhandled on macOS, so they only edit through the Cocoa selectors the extension sends as `TextInputClient.performSelectors` — and Enter firing `onSubmitted`, read back with `app.getText`; plus `Meta+A` as a shortcut the framework handles, and an unknown key refused by name. **Chrome DDC** (`web_example`, browser route): the same editing through real CDP key events, with `Control+K`, checked with `app.getText`, and a key typed with no field focused coming back with a `warning`. **Chrome `--wasm`**: the agent surface is advertised, `app.pressKey` answers `settled: yes` through the page bridge, focus reaches the field by Tab alone, and the result is read off a screenshot — the fixture draws one magenta square per submitted character, counted by `countColourRuns`. Both Chrome cases run `--web-run-headless`, because a hidden headed window draws no frames. Seen red: with the Mac editing commands turned off, the `--wasm` page submitted `abcd` (four squares) instead of `ab` |
@@ -827,11 +827,11 @@ cd e2e/packages && bazel test //codegen/...
 cd e2e/packages && bazel test //ffi_example/...
 cd e2e/packages && bazel test //plugin_example/...
 cd e2e/packages && bazel test //plugin_example/... --config=deep  # before a merge: the live Gradle metadata check, the Gradle-built host app
-cd e2e/macos_example && bazel test //...
+cd e2e/apps && bazel test //macos_example/...
 cd e2e/integration_test && bazel test //...  # the tests that need no desktop, simulator or emulator
 cd e2e/integration_test && bazel test --config=machine //...  # all of them: macOS needs an unlocked, awake desktop; Windows ones run on the VM (below)
-cd e2e/ios_example && bazel test //...
-cd e2e/multi_window_example && bazel test //...
+cd e2e/apps && bazel test //ios_example/...
+cd e2e/apps && bazel test //multi_window_example/...
 cd e2e/android_example && bazel test //...
 cd e2e/apps && bazel test //web_example/...
 cd e2e/pub_resolve && bazel test //...  # macOS, Linux (:render_test)
@@ -1148,7 +1148,7 @@ finds a gap before a push.
 | `packages` (`//plugin_example/...`) | macOS, Linux, Windows (the tests tagged `windows_host`) | each platform's implementations of real pub plugins; on Windows also one arm64 APK, whose AAR resources are the longest paths aapt2 opens ("Windows and MAX_PATH") | |
 | `packages` (`//ffi_example/...`) | macOS, Linux, Windows | native libraries in each platform's bundle, and a plugin with a Dart plugin class and `native_deps` (`//ffi_example/plugin_class`) | |
 | `cross_compile_example` | macOS | the Mac-to-Linux cross toolchain | Linux: a native build is `hello_world`'s; Windows: no such pair |
-| `macos_example`, `ios_example`, `multi_window_example` | macOS | Apple-only features | Linux, Windows: Apple-only |
+| `apps` (`//macos_example/...`, `//ios_example/...`, `//multi_window_example/...`) | macOS | Apple-only features | Linux, Windows: Apple-only |
 | `integration_test` | macOS, Linux, Windows | the integration test rules building the app and test of each case, the Android and iOS apps included on macOS; on macOS and Linux the web tests in headless Chrome, and on Linux the Linux ones on the pinned Linux runtime, fetched with every file of it and of the Chrome that loads it checked against the oldest supported host; on Windows the Windows ones building (the Android tests, which run on an emulator pinned for macOS and Linux only, are skipped there). The tests that need a desktop session, a simulator or an emulator are built and not run: CI never runs a test that needs one | |
 | `pub_resolve` | Linux | a monorepo's path pub packages and a fork of a hosted one, built from the workspace targets the lock maps (platform-neutral); its `:render_test` runs the app in the pinned headless Chrome with the pinned Linux runtime | macOS, Windows: the same again |
 | `packages` (`//dual_hub/...`), `apps` (`//web_example/...`), `android_example` | Linux | their platform-neutral subject, once, on the cheapest runner; web_example's `:render_test` runs the app in the pinned headless Chrome with the pinned Linux runtime | macOS, Windows: the same again |
@@ -1236,12 +1236,12 @@ instead of extracting it.
 | packages: codegen | Per-file and aggregate dart_codegen, custom generators, hot-reload-with-codegen; `go_router_codegen` (`@rules_flutter//flutter/ext/go_router`) writing the routes `:routes_test` drives |
 | packages: ffi_example | Both FFI mechanisms — Native Assets (`add_plugin`, `@Native` asset-id bind) and `native_deps` (`mul_plugin`, conventional-path open) — bundle structure on macOS/Linux plus manual runtime proof on iOS simulator and macOS; and, in `//plugin_class`, a third: `native_deps` with a `dart_plugin_class` (`multiply_plugin`), with FFI plugin build + macOS/Linux bundle structure with `libmultiply.dylib`/`.so` |
 | packages: plugin_example | Real pub.dev plugins (`path_provider`, `url_launcher`, `package_info_plus`) plus the hand-written `:greeting_plugin` regression case; per-platform bundle builds; web plugin assertions via the e2e suite; macOS runtime verifier asserting the four plugin-result strings. See **Plugin verification matrix** below. |
-| macos_example | Full macOS app build + bundle structure verification (Info.plist, ObjC symbols, framework linkage, AOT dylib, flutter_assets, and a native library built in a subdirectory of its package landing flat at `Contents/Frameworks/libsub.dylib`) |
-| ios_example | iOS app build (requires Xcode) |
+| apps: macos_example | Full macOS app build + bundle structure verification (Info.plist, ObjC symbols, framework linkage, AOT dylib, flutter_assets, and a native library built in a subdirectory of its package landing flat at `Contents/Frameworks/libsub.dylib`) |
+| apps: ios_example | iOS app build (requires Xcode) |
 | packages: asset_bundle | Every asset a pubspec declares reaches the `flutter_assets/` tree under the key, variants, stored name and platform set `flutter build` gives it: an application at the root and below it, a library below the root and in an external module, and pub packages served by a fixture registry (variants, directory entries, URI-encoded names, `platforms:` and `flavors:` (in builds of each flavor and of none), on Android, iOS, Linux, macOS, Windows and the web); the `NOTICES` asset (`NOTICES.Z` gzip, `NOTICES` on the web) holds the engine's licences, sorted as flutter_tools sorts them, with the licence of every package the program depends on among the entries (a `NOTICES` over a `LICENSE`, one text under several names as one entry, none for a package without a file or one the program does not use) and its `additional_licenses` after them. `hello_world`'s `licences_test` and the `licences_test` of `integration_test` read the registry the framework builds from it. |
 | pub_resolve | A monorepo: the lock at `apps/greeter/pubspec.lock`, and the app's `path:` packages built from workspace targets `flutter_pub.from_lock(resolve = ...)` maps: a `flutter_library` with an asset, a hosted dependency (`intl`) replaced by a fork whose output differs, and a path dependency of its own (a `dart_library` named otherwise than the package). `:greeter_test` and `:render_test` (headless Chrome) read the greeting those three make; `:bundle_test` checks the asset is bundled at `packages/greeting/assets/greeting.txt` |
 | apps: web_example | Web app builds with web_assets: WASM with the default dart2js fallback (`:app_wasm`), WASM only (`:app_wasm_only`, `js_fallback = False`, no `main.dart.js`), and dart2js alone; `//int64:int64_app`, a WASM-only app dart2js cannot compile (`:int64_app_with_fallback`, the default, manual, is the proof it fails) |
-| multi_window_example | Multi-window macOS + multi-scene iOS builds with FlutterEngineGroup; macOS bundle verification |
+| apps: multi_window_example | Multi-window macOS + multi-scene iOS builds with FlutterEngineGroup; macOS bundle verification |
 | android_example | Android APK build (3 approaches: flutter_android_app, Bazel-generated manifest, custom manifest) + APK content verification + web build |
 | apps: desktop_example | Linux desktop app (2 approaches: flutter_linux_app, Bazel-generated runner, with its window title) and Windows desktop app (3 approaches: flutter_windows_app, Bazel-generated runner, custom cc_binary), each with bundle structure verification |
 | packages: package_assets | Package link hooks over a release compile's recorded uses (data assets dropped and kept, native and web, a hook that fails the build, an app's own hook), and a code asset and a data asset declared on an app's own package (`//package_assets/own_assets`), with a macOS runtime test |
@@ -1370,8 +1370,8 @@ Launches the app, polls for a window, and verifies dimensions > 100x100. Catches
 It also reads the app's stdout for `macos_example_native sum=7 difference=3`, which `main()` prints only after calling into both bundled native libraries: `libadd.dylib` (built at its package root) and `libsub.dylib` (built at `vendor/lib/` in its package). The window check cannot see this on its own — a library that fails to load throws in `main()` before `runApp`, and the runner still opens its 800x632 window (measured with the library renamed out of reach).
 
 ```sh
-cd e2e/macos_example
-bazel test :verify_macos_app_test --test_tag_filters= --strategy=TestRunner=standalone
+cd e2e/apps
+bazel test //macos_example:verify_macos_app_test --test_tag_filters= --strategy=TestRunner=standalone
 ```
 
 **When to run:** After any change to macOS runner code (`flutter/private/runners/macos/`) or to what the macOS bundle carries (`flutter_macos_application.bzl`).
@@ -1402,8 +1402,8 @@ is built or installed on it.
 `//tools/e2e_testing:ssh_test_runner`.
 
 ```sh
-cd e2e/macos_example
-bazel test :verify_macos_app_test --test_tag_filters= --strategy=TestRunner=standalone \
+cd e2e/apps
+bazel test //macos_example:verify_macos_app_test --test_tag_filters= --strategy=TestRunner=standalone \
   --run_under=@rules_flutter//tools/e2e_testing:ssh_test_runner \
   --test_env=RULES_FLUTTER_TEST_HOST=<ssh destination>
 ```
@@ -1518,9 +1518,9 @@ bazel test //package_assets/own_assets:verify_macos_app_test -c dbg --test_tag_f
 Launches the app binary directly, captures stdout/stderr, takes a screenshot, and prints structured JSON output. The screenshot file can be opened for visual verification.
 
 ```sh
-cd e2e/macos_example && bazel build :app
+cd e2e/apps && bazel build //macos_example:app
 # Extract the app
-mkdir -p /tmp/macos_app && unzip -oq bazel-bin/app.zip -d /tmp/macos_app
+mkdir -p /tmp/macos_app && unzip -oq bazel-bin/macos_example/app.zip -d /tmp/macos_app
 # Run the diagnostic
 dart run ../../e2e/_macos_test/verify_macos_app.dart /tmp/macos_app/app.app "Flutter App"
 ```
@@ -1680,13 +1680,13 @@ it, run all generated code — distinct from the dev tool's compiler, and from t
 Tests the full dev tool hot reload cycle: launch app, take screenshot, edit source, hot reload, take screenshot, verify the change rendered, revert source.
 
 ```sh
-cd e2e/macos_example
+cd e2e/apps
 
 # 1. Start the dev tool with --machine for structured JSON events on stdout.
 #    Run the built binary (`bazel build //tools/dev_tool:flutter_bazel` in the
 #    root first): under `dart run` the bundled macOS screenshot tool is missing
 #    and screenshot/native answers "Could not find bundled macOS screenshot tool".
-../../bazel-bin/tools/dev_tool/flutter_bazel run -t :app -d macos --machine &
+../../bazel-bin/tools/dev_tool/flutter_bazel run -t //macos_example:app -d macos --machine &
 
 # 2. Read stdout for the app.started event (contains appId) and
 #    http_control_channel event on stderr. Its `endpoints` each carry a `url`
@@ -2207,7 +2207,7 @@ runner needs both).
 | Change area | Minimum test scope |
 |-------------|-------------------|
 | Starlark rules (`flutter/*.bzl`) | Root `//...` + all e2e workspaces |
-| macOS runner (`flutter/private/runners/macos/`) | macos_example `//...` + manual runtime test |
+| macOS runner (`flutter/private/runners/macos/`) | `apps`' `//macos_example/...` + manual runtime test |
 | Linux runner / bundle (`flutter/private/*linux*`) | `apps`' `//desktop_example/...` (on Linux), cross_compile_example, GCP VM visual test |
 | Windows runner / bundle (`flutter/private/*windows*`) | `apps`' `//desktop_example/...` (on Windows), GCP VM visual test |
 | Windows integration tests (`flutter_windows_integration_test`, `WindowsDevice`) | `e2e/integration_test`'s Windows targets on the GCP VM (§ Windows integration tests), `apps`' `//desktop_example/...` on Windows, and the platform-neutral integration row |
@@ -2217,7 +2217,7 @@ runner needs both).
 | Integration tests (`flutter/integration_test.bzl`, `flutter/private/flutter_integration_*.bzl`, `flutter/private/integration_test/support/`, `tools/dev_tool/lib/integration/`, `bin/integration_test_runner.dart`) | `e2e/integration_test` `//...` on each platform the change touches (macOS, with an unlocked screen, for macOS desktop; the Windows VM for Windows; macOS for web; for Android, the emulator tests on macOS, and on the attached phone with `--@rules_flutter//flutter/integration_test:android_device=attached` and `ANDROID_SERIAL` when the Android runner changed), dev_tool unit, plus the platform's row; for web, `e2e/apps` `//web_example:render_test` and the Web support row |
 | The `flutter_test` runner and its suite protocol (`flutter/private/tools/flutter_test_runner.dart`, `flutter/private/tools/lib/`: tag selection, `--test_filter`, shards, the no-tests failure) | Root `//...`, `e2e/integration_test` `//...` (its `tags_*` and `no_tests_test` outcome tests, and `web_*`), dev_tool unit |
 | `bazel coverage` of a `flutter_test` (the runner's `CoverageRun` and `collectCoverage`, `COVERAGE_ATTRS` and `test_coverage` in `flutter_program_test.bzl`, a rule's `instrumented_files_info`) | Root `//...`, and in `e2e/apps` the coverage commands of § 3 |
-| `flutter_application_variant` (`flutter/private/flutter_application_variant.bzl`, `flutter_program_inputs` in `common.bzl`) | Root `//...`, macos_example `//...` and `bazel run //tools/dev_tool:e2e -- test/e2e/main_outside_lib_e2e_test.dart --plain-name="macOS"`, which reloads and restarts a variant; plus the macOS manual runtime test |
+| `flutter_application_variant` (`flutter/private/flutter_application_variant.bzl`, `flutter_program_inputs` in `common.bzl`) | Root `//...`, `apps`' `//macos_example/...` and `bazel run //tools/dev_tool:e2e -- test/e2e/main_outside_lib_e2e_test.dart --plain-name="macOS"`, which reloads and restarts a variant; plus the macOS manual runtime test |
 | Dart compilation / AOT | hello_world, ffi_example, macos_example |
 | Asset bundling | hello_world, plugin_example |
 | Shader compilation, bundling or hot reload, or how a workspace plugin is wired | `glass_plugin_e2e_test.dart` on every platform it covers, and plugin_example's `//plugin_example/impeller_shader:app_flutter_sksl_required_test`: with SkSL required, the shader compile of `//plugin_example/impeller_shader:app_flutter_sksl_required` (`manual`, since it does not build) fails, saying the shader does not compile for Skia |
@@ -2441,7 +2441,7 @@ flutter_bazel run -t //ffi_example:ffi_ios -d ios-simulator
 ```
 
 For Android and a physical iPhone, copy those files and targets into a copy of
-`e2e/android_example` or `e2e/ios_example` (`//:app_device`), add
+`e2e/android_example` or `e2e/apps/ios_example` (`//ios_example:app_device`), add
 `:mul_native` to the app's `native_deps`, and render `mul(3, 4)` in a widget's
 `build` with `DynamicLibrary.open('libmul.so')` (Android) or
 `DynamicLibrary.open('mul.framework/mul')` (iOS).
@@ -2511,10 +2511,10 @@ question unanswered: the launch must attach through the console regardless. All 
 `mdns_vm_service_discovery.dart` changes.
 
 ```sh
-cd e2e/ios_example   # needs device/BUILD.bazel and the --//:device_profile line in .bazelrc.user — see device.example/
+cd e2e/apps   # needs ios_example/device/BUILD.bazel and the --//ios_example:device_profile line in .bazelrc.user — see ios_example/device.example/
 
-flutter_bazel run -t //:app -d ios-simulator   # log-stream discovery
-flutter_bazel run -t //:app_device -d ios      # console or mDNS + iproxy wired; mDNS wireless
+flutter_bazel run -t //ios_example:app -d ios-simulator   # log-stream discovery
+flutter_bazel run -t //ios_example:app_device -d ios      # console or mDNS + iproxy wired; mDNS wireless
 ```
 
 For each: confirm the app renders, then press `r` (hot reload) and `R` (hot

@@ -10,7 +10,7 @@ import 'package:vm_service/vm_service_io.dart';
 import 'dev_tool_e2e_harness.dart';
 
 /// The apps under test.
-const _macosExample = E2eApp('macos_example');
+const _macosExample = E2eApp('apps', 'macos_example');
 const _webExample = E2eApp('apps', 'web_example');
 
 /// End-to-end: `--start-paused` really holds the app at `main()`.
@@ -30,7 +30,7 @@ void main() {
       () async {
         final dt = await startDevTool(
           workspace: _macosExample.moduleRoot,
-          target: ':app',
+          target: '//macos_example:app',
           device: 'macos',
           extraArgs: ['--start-paused'],
         );

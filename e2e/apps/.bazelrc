@@ -35,6 +35,10 @@ common --@rules_android//flags:android_platforms=@rules_android//:arm64-v8a
 # whole, unshrunk desugar_jdk_libs runtime into every APK.
 common --@rules_android//flags:desugar_java8_libs=false
 
+# A named config for the dev tool's `--config` e2e test: the define it sets
+# reaches macos_example's app only if the tool passes the config to its builds.
+build:e2e_define --@rules_dart//dart:extra_dart_defines=E2E_MESSAGE=from,config
+
 # Swift compiles use explicit Clang modules, each precompiled by an action of
 # its own, rather than rules_swift's shared, undeclared module cache. See
 # README.md, "Explicit Clang modules on macOS and iOS".

@@ -9,8 +9,8 @@ import 'package:test/test.dart';
 import 'dev_tool_e2e_harness.dart';
 
 /// The apps under test.
-const _iosExample = E2eApp('ios_example');
-const _macosExample = E2eApp('macos_example');
+const _iosExample = E2eApp('apps', 'ios_example');
+const _macosExample = E2eApp('apps', 'macos_example');
 
 /// An app that dies under a connected `run` ends the run, failed, with the
 /// platform's account of why; one that is closed ends it cleanly.
@@ -54,7 +54,7 @@ void main() {
       () async {
         final dt = await startDevTool(
           workspace: _macosExample.moduleRoot,
-          target: ':app',
+          target: '//macos_example:app',
           device: 'macos',
         );
         await dt.waitForEvent('app.started');
@@ -139,7 +139,7 @@ void main() {
       () async {
         final dt = await startDevTool(
           workspace: _iosExample.moduleRoot,
-          target: ':app',
+          target: '//ios_example:app',
           device: 'ios-simulator',
         );
         await dt.waitForEvent('app.started');
@@ -165,7 +165,7 @@ void main() {
       () async {
         final dt = await startDevTool(
           workspace: _iosExample.moduleRoot,
-          target: ':app',
+          target: '//ios_example:app',
           device: 'ios-simulator',
         );
         await dt.waitForEvent('app.started');

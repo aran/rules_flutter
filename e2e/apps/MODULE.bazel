@@ -1,4 +1,4 @@
-"E2e regression: Flutter apps per platform, what the platform rules make. The root package is hello_world, a minimal app on every platform (kernel, AOT, assets, tests, profile builds, macOS, iOS, Android, Linux, Windows and web), at the module root as `flutter create` lays one out; `//web_example` is web applications (WASM only, WASM with a JS fallback, and JS); `//desktop_example` is Linux and Windows desktop apps, each with the runner flutter create makes, a Bazel-generated runner and (on Windows) a custom cc_binary runner."
+"E2e regression: Flutter apps per platform, what the platform rules make. `//macos_example`, `//ios_example` and `//multi_window_example` are full macOS and iOS apps composed with rules_apple and rules_swift (multi-window and multi-scene with FlutterEngineGroup for the last); the root package is hello_world, a minimal app on every platform (kernel, AOT, assets, tests, profile builds, macOS, iOS, Android, Linux, Windows and web), at the module root as `flutter create` lays one out; `//web_example` is web applications (WASM only, WASM with a JS fallback, and JS); `//desktop_example` is Linux and Windows desktop apps, each with the runner flutter create makes, a Bazel-generated runner and (on Windows) a custom cc_binary runner."
 
 module(name = "rules_flutter_e2e_apps")
 
@@ -10,6 +10,20 @@ bazel_dep(name = "rules_apple", version = "5.4.0")
 bazel_dep(name = "rules_swift", version = "4.2.2")
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_cc", version = "0.2.28")
+bazel_dep(name = "rules_swift_package_manager", version = "1.25.0")
+
+# rules_apple 5.4.0's macos_extension has no `app_intents` attribute, so a
+# macOS widget extension (`//macos_example/extensions`) cannot carry the App Intents metadata its Control
+# Center control runs. rules_apple's main branch has it (#3112) and no release
+# does yet. An override only applies in the root module: an app that needs
+# this adds it to its own MODULE.bazel. Every Apple app of this module builds
+# on that commit; the packages module, the root and external_module build on
+# the release. Drop it once a rules_apple release has #3112.
+git_override(
+    module_name = "rules_apple",
+    commit = "7610d32139667a06a77d448e6b24b1a34c3e8d2e",
+    remote = "https://github.com/bazelbuild/rules_apple.git",
+)
 
 local_path_override(
     module_name = "rules_flutter",
@@ -29,13 +43,35 @@ flutter_pub.from_lock(
     lock = "//:pubspec.lock",
 )
 flutter_pub.from_lock(
+    name = "ios_deps",
+    # A path package with no Bazel build, built from its pubspec.
+    build_from_pubspec = [
+        "ffi_dynamic_plugin",
+        "resource_plugin",
+        "script_phase_plugin",
+        "swift6_plugin",
+    ],
+    lock = "//ios_example:pubspec.lock",
+    # The pins of the Swift packages the Apple plugins depend on
+    # (firebase_core's firebase-ios-sdk), which swift_deps below declares.
+    swift_package_resolved = "//ios_example:Package.resolved",
+)
+flutter_pub.from_lock(
+    name = "macos_deps",
+    lock = "//macos_example:pubspec.lock",
+)
+flutter_pub.from_lock(
+    name = "multi_window_deps",
+    lock = "//multi_window_example:pubspec.lock",
+)
+flutter_pub.from_lock(
     name = "web_deps",
     lock = "//web_example:pubspec.lock",
 )
 
 use_repo(flutter, "flutter_ios_engine", "flutter_macos_engine", "flutter_web_sdk")
 
-use_repo(flutter_pub, "desktop_deps", "hello_world_deps", "web_deps")
+use_repo(flutter_pub, "desktop_deps", "hello_world_deps", "ios_deps", "macos_deps", "multi_window_deps", "web_deps")
 
 # Android, as the README's Android section sets it up.
 bazel_dep(name = "rules_android", version = "0.8.1")
@@ -122,6 +158,49 @@ register_toolchains(
     "@androidsdk//:all",
     dev_dependency = True,
 )
+
+# The Swift packages `//ios_example`'s Apple plugins depend on, and its own
+# Swift code (//ios_example/native_firebase) too: one repository of each,
+# declared from Package.swift and Package.resolved, which
+# `bazel run @ios_deps//swift:packages` prints the lines of. The plugins reach
+# the repositories they name through `inject_repo`.
+swift_deps = use_extension("@rules_swift_package_manager//:extensions.bzl", "swift_deps")
+swift_deps.from_package(
+    resolved = "//ios_example:Package.resolved",
+    swift = "//ios_example:Package.swift",
+)
+
+# firebase-ios-sdk (checked at 13.1.1) under explicit Clang modules (.bazelrc).
+# Its header-only `Firebase` target imports FirebaseCore, yet Package.swift has
+# FirebaseCore depend on Firebase, so that `import Firebase` works for any user
+# of FirebaseCore. Each module is precompiled with only its declared
+# dependencies, so `Firebase`'s precompile fails with
+# `'FirebaseCore/FirebaseCore.h' file not found`. These reverse the edge:
+# `Firebase` depends on FirebaseCore, and FirebaseCore's library carries
+# `Firebase` beside it. The `set` restates FirebaseCore's other dependencies
+# as Package.swift declares them; another version may need them changed.
+swift_deps.bazel_target_set_string_list(
+    attr = "deps",
+    target = "@swiftpkg_firebase_ios_sdk//:FirebaseCore.rspm_objc",
+    value = [
+        "@swiftpkg_firebase_ios_sdk//:FirebaseCoreInternal.rspm",
+        "@swiftpkg_googleutilities//:GULEnvironment",
+        "@swiftpkg_googleutilities//:GULLogger",
+    ],
+)
+swift_deps.bazel_target_add(
+    attr = "deps",
+    target = "@swiftpkg_firebase_ios_sdk//:Firebase.rspm_objc",
+    values = [":FirebaseCore.rspm_objc"],
+)
+swift_deps.bazel_target_add(
+    attr = "deps",
+    target = "@swiftpkg_firebase_ios_sdk//:FirebaseCore.rspm.__impl",
+    values = [":Firebase.rspm_objc"],
+)
+use_repo(swift_deps, "swift_package", "swiftpkg_firebase_ios_sdk")
+
+inject_repo(flutter_pub, "swiftpkg_firebase_ios_sdk")
 
 # Hermetic C++ toolchain for Linux arm64 execution platforms, so a C++ tool
 # built for the exec platform (zipper, xmllint) can be compiled when Bazel runs

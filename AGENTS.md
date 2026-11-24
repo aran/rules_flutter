@@ -98,7 +98,7 @@ change done:
 5. For Linux and Windows changes, run the VM-based visual checks where you can.
 6. For changes to the dev tool's reload path (`tools/dev_tool/lib/run_command.dart`,
    `vm_service_client.dart`, `hot_reload/**`, `session.dart`), check both hot
-   reload and hot restart by hand against `e2e/macos_example` through
+   reload and hot restart by hand against `e2e/apps/macos_example` through
    `flutter_bazel`, as docs/TESTING.md's "Hot reload / hot restart (manual)"
    describes.
 

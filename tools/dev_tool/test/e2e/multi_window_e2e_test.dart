@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 import 'dev_tool_e2e_harness.dart';
 
 /// The app under test.
-const _app = E2eApp('multi_window_example');
+const _app = E2eApp('apps', 'multi_window_example');
 
 void main() {
   final workspace = _app.moduleRoot;
@@ -17,7 +17,7 @@ void main() {
       () async {
         final dt = await startDevTool(
           workspace: workspace,
-          target: ':app_macos',
+          target: '//multi_window_example:app_macos',
           device: 'macos',
         );
 
@@ -38,7 +38,7 @@ void main() {
     test('?window= selects a single planner window by exact title', () async {
       final dt = await startDevTool(
         workspace: workspace,
-        target: ':app_macos',
+        target: '//multi_window_example:app_macos',
         device: 'macos',
       );
 
@@ -75,7 +75,7 @@ void main() {
       () async {
         final dt = await startDevTool(
           workspace: workspace,
-          target: ':app_macos',
+          target: '//multi_window_example:app_macos',
           device: 'macos',
         );
 

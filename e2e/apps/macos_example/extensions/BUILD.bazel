@@ -1,13 +1,13 @@
 # The app's extensions: a widget extension that holds a WidgetKit widget and a
 # Control Center control, and a share extension. They are plain Swift; nothing
-# Flutter runs inside an extension. //:app_extensions embeds them.
+# Flutter runs inside an extension. //macos_example:app_extensions embeds them.
 load("@rules_flutter//flutter:macos.bzl", "flutter_entitlements_merge")
 load("@rules_swift//swift:swift.bzl", "swift_library")
 load(":defs.bzl", "example_macos_extension")
 
 exports_files(
     ["AppGroup.entitlements"],
-    visibility = ["//:__pkg__"],
+    visibility = ["//macos_example:__pkg__"],
 )
 
 # macOS loads a widget or share extension only if it is sandboxed, and it
@@ -20,10 +20,10 @@ flutter_entitlements_merge(
 )
 
 # The same for the team-signed build, with the team-prefixed group from the
-# per-developer //device package, reached through the `//:device_app_group` flag.
+# per-developer //macos_example/device package, reached through the `//macos_example:device_app_group` flag.
 flutter_entitlements_merge(
     name = "extension_entitlements_team",
-    additions = ["//:device_app_group"],
+    additions = ["//macos_example:device_app_group"],
     base = "Sandbox.entitlements",
     tags = ["manual"],
 )

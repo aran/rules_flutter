@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 import 'dev_tool_e2e_harness.dart';
 
 /// The app under test.
-const _app = E2eApp('ios_example');
+const _app = E2eApp('apps', 'ios_example');
 
 void main() {
   final workspace = _app.moduleRoot;
@@ -17,7 +17,7 @@ void main() {
       test('HTTP control channel screenshot captures Flutter UI', () async {
         final dt = await startDevTool(
           workspace: workspace,
-          target: ':app',
+          target: '//ios_example:app',
           device: 'ios-simulator',
         );
 
