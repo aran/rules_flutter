@@ -16,7 +16,7 @@ import 'dev_tool_e2e_harness.dart';
 import 'macos_gui.dart';
 
 /// The apps under test.
-const _helloWorld = E2eApp('hello_world');
+const _helloWorld = E2eApp('apps');
 const _webExample = E2eApp('apps', 'web_example');
 
 const _pngSignature = <int>[0x89, 0x50, 0x4E, 0x47];

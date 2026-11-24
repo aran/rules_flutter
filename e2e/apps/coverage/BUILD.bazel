@@ -29,6 +29,6 @@ flutter_test(
     package = ":pubspec-metadata",
     deps = [
         ":shapes",
-        "@deps//:flutter_test",
+        "@hello_world_deps//:flutter_test",
     ],
 )

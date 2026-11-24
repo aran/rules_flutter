@@ -9,7 +9,7 @@ import 'dev_tool_e2e_harness.dart';
 import 'editable_workspace.dart';
 
 /// The app under test.
-const _app = E2eApp('hello_world');
+const _app = E2eApp('apps');
 
 /// End-to-end: a session whose FIRST compile failed still reloads.
 ///

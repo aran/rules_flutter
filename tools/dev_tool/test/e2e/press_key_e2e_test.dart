@@ -23,7 +23,7 @@ import 'package:test/test.dart';
 import 'dev_tool_e2e_harness.dart';
 
 /// The apps under test.
-const _helloWorld = E2eApp('hello_world');
+const _helloWorld = E2eApp('apps');
 const _webExample = E2eApp('apps', 'web_example');
 
 /// The fixture's submitted-text marker, `Color(0xFFFF00FF)`.

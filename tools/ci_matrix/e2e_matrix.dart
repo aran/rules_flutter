@@ -175,9 +175,20 @@ const e2eEntries = <E2eEntry>[
     },
     skips: {Os.windows: 'platform-neutral; Linux runs it'},
   ),
-  // Also the one job per system that saves the repository cache (ci.yaml).
+  // hello_world, the module's root package and the packages below it that are
+  // its own. Also the one job per system that saves the repository cache, and
+  // on Linux the coverage step (ci.yaml), both found by `//coverage/...`.
   E2eEntry(
-    'hello_world',
+    'apps',
+    patterns: [
+      '//:all',
+      '//asserts_dep/...',
+      '//asserts_violation_dep/...',
+      '//asset_keys/...',
+      '//coverage/...',
+      '//dart_plugin/...',
+      '//data_dep/...',
+    ],
     runs: {
       Os.macos:
           'Tier-1 flutter_macos_app and flutter_ios_app over the `flutter '

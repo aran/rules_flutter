@@ -35,11 +35,12 @@ concurrency:
 # cache only grows that way. Every setup-bazel step also passes CACHE_VERSION as
 # its `cache-version`, part of every key: bump it to start the caches over.
 #
-# Only e2e hello_world saves it, on pushes to main. It builds for every
-# platform and so fetches the most; were every job allowed to save, the first
-# to finish (smoke, fetching almost nothing) would take the key and the rest
-# could not replace it. Every other job, and every pull request, only restores,
-# then downloads whatever its own workspace needs beyond that.
+# Only e2e hello_world (apps' entry with `//coverage/...`) saves it, on pushes
+# to main. It builds for every platform and so fetches the most; were every job
+# allowed to save, the first to finish (smoke, fetching almost nothing) would
+# take the key and the rest could not replace it. Every other job, and every
+# pull request, only restores, then downloads whatever its own workspace needs
+# beyond that.
 #
 # GitHub keeps 10 GB of caches per repository and evicts the least recently
 # used beyond that. Each OS's cache was 5.2-5.7 GB, so the three evicted one
@@ -367,7 +368,7 @@ jobs:
           cache-version: ${{ env.CACHE_VERSION }}
           bazelrc: ${{ env.CI_BAZELRC }}
           repository-cache: ${{ runner.os != 'Windows' && env.BAZEL_REPOSITORY_CACHE_KEY_FILES }}
-          cache-save: ${{ github.event_name == 'push' && matrix.workspace == 'hello_world' }}
+          cache-save: ${{ github.event_name == 'push' && matrix.workspace == 'apps' && contains(matrix.targets, '//coverage/...') }}
       - name: Install GTK3 (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev
@@ -387,9 +388,9 @@ jobs:
       # `--instrumentation_filter` narrows it to that library. On one system:
       # what is checked is Bazel's coverage model, and the runner's collection
       # is the same on every flutter_tester.
-      - name: bazel coverage, combined LCOV report (e2e/hello_world)
-        if: matrix.workspace == 'hello_world' && runner.os == 'Linux'
-        working-directory: e2e/hello_world
+      - name: bazel coverage, combined LCOV report (e2e/apps, hello_world)
+        if: matrix.workspace == 'apps' && contains(matrix.targets, '//coverage/...') && runner.os == 'Linux'
+        working-directory: e2e/apps
         run: |
           report="$(bazel info output_path)/_coverage/_coverage_report.dat"
           bazel coverage --combined_report=lcov //coverage/...

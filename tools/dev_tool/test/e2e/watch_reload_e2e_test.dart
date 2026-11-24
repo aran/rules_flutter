@@ -10,7 +10,7 @@ import 'editable_workspace.dart';
 
 /// The apps under test.
 const _codegen = E2eApp('packages', 'codegen');
-const _helloWorld = E2eApp('hello_world');
+const _helloWorld = E2eApp('apps');
 
 /// Watch-mode (filesystem-watcher-driven) reload over the codegen example.
 ///

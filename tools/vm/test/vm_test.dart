@@ -77,7 +77,7 @@ void main() {
 
     test('--rules-dart overrides rules_dart, and overhead in the root', () {
       final items = flutterItems(
-        parse(['--folders=.,e2e/hello_world', '--rules-dart=x']),
+        parse(['--folders=.,e2e/apps', '--rules-dart=x']),
         rulesDart: true,
       );
       expect(

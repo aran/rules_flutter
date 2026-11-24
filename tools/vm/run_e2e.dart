@@ -2,7 +2,7 @@
 /// (`@overhead//vm`, `lib/e2e.dart`):
 ///
 ///     bazel run //tools/vm:run_e2e -- <vm-name> [--windows] \
-///         [--folders=.,e2e/hello_world] [--keep-going] [--rules-dart=../rules_dart]
+///         [--folders=.,e2e/apps] [--keep-going] [--rules-dart=../rules_dart]
 ///
 /// The VM gets the committed tree (commit first), and each folder runs what
 /// `.github/workflows/ci.yaml` runs there, which `tools/ci_matrix/e2e_matrix.dart`

@@ -11,7 +11,7 @@ flag, so a debug app also reports whether it was compiled with it in the
 A `flutter_test` always tracks, as `flutter test` does: it sets
 `--@rules_dart//dart:track_creation_locations` for itself and its `deps`, which
 puts the transform in its entry compile (and in every module of `deps`, which
-the runtime test in `e2e/hello_world`, `:widget_creation_builds`, shows) or,
+the runtime test in `e2e/apps`, `//:widget_creation_builds`, shows) or,
 compiled as one program, in its whole-program compile.
 """
 

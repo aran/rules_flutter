@@ -3549,7 +3549,7 @@ flutter_macos_app(
 
 ### flutter_test
 
-Compiles and runs widget and unit tests on Flutter's headless test engine, `flutter_tester`, as `flutter test` does. Assertions are on. This is [`e2e/hello_world`](e2e/hello_world/BUILD.bazel)'s:
+Compiles and runs widget and unit tests on Flutter's headless test engine, `flutter_tester`, as `flutter test` does. Assertions are on. This is [`e2e/apps`](e2e/apps/BUILD.bazel)'s:
 
 ```starlark
 flutter_test(
@@ -4988,7 +4988,7 @@ The `e2e/` directory holds working workspaces, each with its own tests:
 | Directory | What it shows |
 |---|---|
 | `e2e/smoke` | The smallest check: the Flutter toolchains resolve. |
-| `e2e/hello_world` | A minimal app on every platform: kernel, AOT, assets, tests, profile builds, macOS, iOS, Android, Linux, Windows and web. |
+| `e2e/apps` (root package, hello_world) | A minimal app on every platform: kernel, AOT, assets, tests, profile builds, macOS, iOS, Android, Linux, Windows and web. |
 | `e2e/packages/asset_bundle` | Every asset a pubspec declares reaching the bundle under the key, variants and platforms `flutter build` gives it. |
 | `e2e/packages/codegen` | Per-file and aggregate code generation, generated code in dependency packages, and hot reload over generated sources. |
 | `e2e/packages/ffi_example` | Every way a Flutter app carries native code: Dart Native Assets, `native_deps`, and a `flutter_plugin` with a Dart plugin class and `native_deps` (`plugin_class`), plus native hot patching. |

@@ -17,7 +17,7 @@ Both failure modes are covered by the same assertion:
 
   * `flutter_kernel` and `flutter_aot_snapshot` never declared the attr
     while `flutter_compile_kernel` read it off their `ctx`, so they failed at
-    analysis — `//:hello_world` and `//:hello_world_aot` in `e2e/hello_world`
+    analysis — `//:hello_world` and `//:hello_world_aot` in `e2e/apps`
     could not be built at all;
   * `flutter_test` and `flutter_web_bundle` declared it, then called
     `synthesize_app_package` without it, so widget tests and web builds

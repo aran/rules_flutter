@@ -43,7 +43,7 @@ MIRRORED = {
         "e2e/macos_example/assets/message.txt",
     ],
     "indexed.frag": [
-        "e2e/hello_world/shaders/indexed.frag",
+        "e2e/apps/shaders/indexed.frag",
         "e2e/packages/plugin_example/impeller_shader/pkg/shaders/indexed.frag",
     ],
     # Native sources: the dev loop watches a native library's declared sources

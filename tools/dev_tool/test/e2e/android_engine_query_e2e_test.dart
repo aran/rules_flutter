@@ -14,9 +14,10 @@
 /// does: without an SDK, rules_android declares no `androidsdk` targets and a
 /// query fails for that reason instead.
 ///
-/// This runs the query in `e2e/hello_world`, whose `MODULE.bazel` must not
-/// name every ABI's engine (the guard below), so a query that passes proves
-/// the labels resolve from somewhere other than the user's module.
+/// This runs the query in `e2e/apps`, hello_world's module, whose
+/// `MODULE.bazel` must not name every ABI's engine (the guard below), so a
+/// query that passes proves the labels resolve from somewhere other than the
+/// user's module.
 @Tags(['e2e'])
 library;
 
@@ -28,7 +29,7 @@ import 'package:test/test.dart';
 import 'dev_tool_e2e_harness.dart';
 
 /// The app under test.
-const _app = E2eApp('hello_world');
+const _app = E2eApp('apps');
 
 const _abis = ['arm64', 'x64'];
 

@@ -24,8 +24,8 @@ Map<String, dynamic> _group(
   if (fixtures) 'tearDownAll': _test('$name (tearDownAll)'),
 };
 
-/// A suite shaped like `bazel_protocol_test.dart` in e2e/hello_world, with a
-/// fourth test so three shards split it unevenly.
+/// A suite shaped like `bazel_protocol_test.dart` in e2e/apps (hello_world),
+/// with a fourth test so three shards split it unevenly.
 Map<String, dynamic> _suite() => _group('', [
   _group('outer', [
     _test('outer runs its setUpAll once'),
