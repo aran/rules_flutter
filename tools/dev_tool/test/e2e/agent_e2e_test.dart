@@ -1105,6 +1105,11 @@ void main() {
               contains('something else is on top of it'),
               contains('Dismiss or move whatever covers it'),
               isNot(contains('app.scrollIntoView')),
+              // It names what the event would land on, here the opaque
+              // GestureDetector's Listener, and the covered widget's rect:
+              // a caller cannot otherwise tell a keyboard from a sheet.
+              contains('the pointer would reach a Listener at '),
+              contains('its rect is '),
             ),
             reason: 'covered tap: ${covered['error']}',
           );

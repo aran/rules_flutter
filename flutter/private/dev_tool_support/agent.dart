@@ -2337,11 +2337,63 @@ String? _pointerWouldMiss(Element el, Offset point, String label) {
             'laid out off-screen. Bring it into view first with '
             'app.scrollIntoView'
       : 'something else is on top of it there, or it does not accept pointer '
-            'events. Dismiss or move whatever covers it';
+            'events: the pointer would reach ${_frontmostHit(result)} '
+            'instead. Dismiss or move whatever covers it';
+  final rect = _rectOf(el);
+  final bounds = rect == null
+      ? ''
+      : ' (its rect is ${_rectText(rect)}, in a '
+            '${size.width.toStringAsFixed(1)}x'
+            '${size.height.toStringAsFixed(1)} view)';
   return '$label is at (${point.dx.toStringAsFixed(1)}, '
-      '${point.dy.toStringAsFixed(1)}), where a pointer event does not reach '
-      'it: $because. Nothing would have received this event — or pass '
+      '${point.dy.toStringAsFixed(1)})$bounds, where a pointer event does not '
+      'reach it: $because. Nothing would have received this event — or pass '
       '"requireHit": "false" to dispatch at that point anyway.';
+}
+
+String _rectText(Rect r) =>
+    '${r.left.toStringAsFixed(1)},${r.top.toStringAsFixed(1)} '
+    '${r.width.toStringAsFixed(1)}x${r.height.toStringAsFixed(1)}';
+
+/// What a pointer event that misses its target lands on: the frontmost render
+/// object hit, named by the widget that made it and the nearest keyed widget
+/// above that, since a key is what a caller can select it by.
+///
+/// A covered widget's caller knows only that something is in the way; a
+/// keyboard, a sheet or a sibling pane each want a different remedy, and the
+/// refusal is the one place that sees which it is.
+String _frontmostHit(HitTestResult result) {
+  for (final entry in result.path) {
+    final target = entry.target;
+    if (target is! RenderObject || target is RenderView) continue;
+    final creator = target.debugCreator;
+    final where = target is RenderBox && target.hasSize
+        ? ' at ${_rectText(target.localToGlobal(Offset.zero) & target.size)}'
+        : '';
+    if (creator is! DebugCreator) {
+      // No creator without asserts (a profile build): the render object is
+      // all there is to name.
+      return 'a ${target.runtimeType}$where';
+    }
+    final element = creator.element;
+    final key = element.widget.key;
+    String? keyed;
+    if (key == null) {
+      element.visitAncestorElements((ancestor) {
+        final k = ancestor.widget.key;
+        if (k is LocalKey) {
+          keyed = '${ancestor.widget.runtimeType} $k';
+          return false;
+        }
+        return true;
+      });
+    }
+    final self = key == null
+        ? 'a ${element.widget.runtimeType}'
+        : 'the ${element.widget.runtimeType} $key';
+    return keyed == null ? '$self$where' : '$self$where, under the $keyed';
+  }
+  return 'nothing';
 }
 
 /// Whether a pointer event at [el]'s centre would now reach it.
