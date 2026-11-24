@@ -520,7 +520,7 @@ dart_test(
 # reason they cannot be *analyzed*: the analysis aspect reads
 # `DartAnalyzableInfo` and stages sources, and never asks for the target's
 # compiled output, so a handle that is never run still carries them to the
-# analyzer. `e2e/codegen` already does this for its generator scripts —
+# analyzer. `e2e/packages/codegen` already does this for its generator scripts —
 # existing only to be analyzed is the point.
 #
 # `main` is `tool/e2e.dart` because a `dart_binary` needs one, and the suite's

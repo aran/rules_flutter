@@ -2,7 +2,7 @@ load("@rules_dart//dart:defs.bzl", "dart_binary", "dart_codegen")
 load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata", "flutter_library")
 
 # Dependency package whose hand-written source IMPORTS a generated standalone
-# library (catalog.g.dart). Consumed by //:app — exercises the import-as-library
+# library (catalog.g.dart). Consumed by //codegen:app — exercises the import-as-library
 # codegen shape in a non-app package.
 
 dart_package_metadata(
@@ -29,14 +29,14 @@ flutter_library(
 )
 
 # The generator: a Builder behind rules_dart's shim runner, over the shim and
-# pub packages the workspace's `//tools` package resolves.
+# pub packages `//codegen/tools` resolves.
 dart_binary(
     name = "catalog_generator",
     srcs = ["tools/catalog_generator.dart"],
     code_assets_from_packages = False,
     main = "tools/catalog_generator.dart",
     deps = [
-        "//tools:builder_shim",
+        "//codegen/tools:builder_shim",
         "@generator_pub_deps//:build",
     ],
 )

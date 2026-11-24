@@ -58,10 +58,11 @@ import 'dart:io';
 /// field of a const-instantiated class, say — fails identically in `solo` and
 /// `pair` and proves nothing about concurrency.
 class _Fixture {
+  /// The module under `e2e/` the sessions run in.
   final String workspace;
   final String target;
 
-  /// Workspace-relative source to edit, and the text replaced in it.
+  /// Module-relative source to edit, and the text replaced in it.
   final String probeFile;
   final String marker;
 
@@ -72,9 +73,9 @@ const _fixtures = <String, _Fixture>{
   // A codegen INPUT: every edit re-runs the `dart_codegen` action, so the peer
   // session's build has real work to do rather than reporting a cache hit.
   'codegen': _Fixture(
-    'codegen',
-    ':app_macos',
-    'dep_lib/lib/catalog.dart',
+    'packages',
+    '//codegen:app_macos',
+    'codegen/dep_lib/lib/catalog.dart',
     "catalogFields.join(',')",
   ),
   // No codegen anywhere in the graph, so the generated-sources collision cannot

@@ -9,7 +9,7 @@ import 'dev_tool_e2e_harness.dart';
 import 'editable_workspace.dart';
 
 /// The apps under test.
-const _codegen = E2eApp('codegen');
+const _codegen = E2eApp('packages', 'codegen');
 const _helloWorld = E2eApp('hello_world');
 
 /// Watch-mode (filesystem-watcher-driven) reload over the codegen example.
@@ -48,7 +48,7 @@ void main() {
 
         final dt = await startDevTool(
           workspace: ws.root,
-          target: ':app_macos',
+          target: ws.label(':app_macos'),
           device: 'macos',
           watch: true,
         );

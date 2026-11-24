@@ -641,11 +641,11 @@ When re-running to reproduce, use `--nocache_test_results` and read the
 | `start_paused_e2e_test.dart` | macOS + Chrome | `--start-paused` really holds `main()` (asserted from the isolate's own `pauseEvent`, and on web from the framework being absent), an `app.*` command answers instead of hanging, and resuming starts the app |
 | `agent_e2e_test.dart` | macOS + Chrome | Full `app.*` agent surface (tap/enterText/getText/…), and that it still works **after `app.restart`** (engine-hook registrant re-registers extensions). The Chrome case takes the other route in — the build stages the agent source and the dev tool's synthetic entrypoint registers it — and issues every command from `app.started` onward, which on web is before the VM service, the extensions or the widget tree exist |
 | `press_key_e2e_test.dart` | macOS + Chrome | `app.pressKey` on both routes, each asserting the reply's `route`. **macOS** (`hello_world`, framework route): typing, Backspace, ArrowLeft and ArrowDown — which the framework leaves unhandled on macOS, so they only edit through the Cocoa selectors the extension sends as `TextInputClient.performSelectors` — and Enter firing `onSubmitted`, read back with `app.getText`; plus `Meta+A` as a shortcut the framework handles, and an unknown key refused by name. **Chrome DDC** (`web_example`, browser route): the same editing through real CDP key events, with `Control+K`, checked with `app.getText`, and a key typed with no field focused coming back with a `warning`. **Chrome `--wasm`**: the agent surface is advertised, `app.pressKey` answers `settled: yes` through the page bridge, focus reaches the field by Tab alone, and the result is read off a screenshot — the fixture draws one magenta square per submitted character, counted by `countColourRuns`. Both Chrome cases run `--web-run-headless`, because a hidden headed window draws no frames. Seen red: with the Mac editing commands turned off, the `--wasm` page submitted `abcd` (four squares) instead of `ab` |
-| `reload_after_failure_e2e_test.dart` | macOS | A rejected hot reload does not wedge the resident compiler — the next reload still answers and `app.restart` recovers the session. Runs over `e2e/codegen`, which makes it the only automated check that a **source-assembled** app re-registers the engine's pre-main plugin registrant: the dev compiler feeds that registrant as a `file://` `--source` while a multi-root file system is mounted for the app's own package, and the post-restart `app.waitFor` can only be answered by extensions that registrant brought up. With the registrant suppressed, this test fails |
-| `watch_reload_e2e_test.dart` | macOS | The **filesystem watcher** (`--watch`) reload path — one of three tests that deliberately run the watcher — the others are `initial_compile_recovery_e2e_test.dart` and `dev_build_recovery_e2e_test.dart`; every other reload test issues an explicit `app.hotReload`. Two guards. (1) Over `e2e/codegen`: an edit to a **dependency package's** source must key to a `package:` URI through the build-emitted `sourcePackages`, or the watcher drops the path before the pipeline sees it and nothing reloads at all — silently, which is the whole difficulty. With that URI dropped from the watcher's list, the test fails with `Saw 0 app.reloadResult event(s)`. (2) Over `e2e/hello_world`: an edit made the instant `app.started` arrives still reloads, pinning that the watcher is created before the app launches rather than inside the session loop, where the startup window swallows the edit outright. Also asserts `--machine --watch` writes no prose onto the JSON-RPC stdout stream (the `log`-callback regression). **Not** the plugin registrant, deliberately: a hot reload never re-runs the engine's pre-main registrant hook, so that path is reached only by `reload_after_failure_e2e_test.dart`'s restart |
+| `reload_after_failure_e2e_test.dart` | macOS | A rejected hot reload does not wedge the resident compiler — the next reload still answers and `app.restart` recovers the session. Runs over `e2e/packages/codegen`, which makes it the only automated check that a **source-assembled** app re-registers the engine's pre-main plugin registrant: the dev compiler feeds that registrant as a `file://` `--source` while a multi-root file system is mounted for the app's own package, and the post-restart `app.waitFor` can only be answered by extensions that registrant brought up. With the registrant suppressed, this test fails |
+| `watch_reload_e2e_test.dart` | macOS | The **filesystem watcher** (`--watch`) reload path — one of three tests that deliberately run the watcher — the others are `initial_compile_recovery_e2e_test.dart` and `dev_build_recovery_e2e_test.dart`; every other reload test issues an explicit `app.hotReload`. Two guards. (1) Over `e2e/packages/codegen`: an edit to a **dependency package's** source must key to a `package:` URI through the build-emitted `sourcePackages`, or the watcher drops the path before the pipeline sees it and nothing reloads at all — silently, which is the whole difficulty. With that URI dropped from the watcher's list, the test fails with `Saw 0 app.reloadResult event(s)`. (2) Over `e2e/hello_world`: an edit made the instant `app.started` arrives still reloads, pinning that the watcher is created before the app launches rather than inside the session loop, where the startup window swallows the edit outright. Also asserts `--machine --watch` writes no prose onto the JSON-RPC stdout stream (the `log`-callback regression). **Not** the plugin registrant, deliberately: a hot reload never re-runs the engine's pre-main registrant hook, so that path is reached only by `reload_after_failure_e2e_test.dart`'s restart |
 | `initial_compile_recovery_e2e_test.dart` | macOS | A session whose **first** compile failed still reloads. Breaks `hello_world/lib/main.dart` inside the window the initial compile reads it in — on the `package_roots_stabilized` log line, after the launch build and before the compile — then fixes it and requires the watcher-driven reload to land and the app to render the fix. Also pins the reload in between as *answering* with the compiler's diagnostics, and `initial_compile_failed` as carrying `recoverable: true` (JSON mode drops the human `text`, so that field is all a machine client gets). Without the fix, the reload afterwards fails with `Initial compile failed; hot reload is unavailable.` |
 | `dev_build_recovery_e2e_test.dart` | macOS | A session whose **launch-time `bazel build`** failed still reloads — one step earlier than the row above, on the wider window. The assembler builds the flutter_application (whose `DefaultInfo` carries the app kernel under `is_debug`) before it starts any compiler, so a source that does not compile fails it; between `run`'s own launch build and this one sits an entire app launch, which is the window a developer saving a typo while the app comes up actually lands in. Breaks `hello_world/lib/main.dart` on the `resolving_toolchain` log line — the last thing logged before the cquery and the build, and **not** the build's own `bazel_command` record, since an edit racing bazel's file read is a coin flip whose lost half lands in the *other* recovery path. Asserts `dev_build_failed` carrying `recoverable: true` (JSON mode drops the human `text`), that it does not name the frontend server, and that the fix reloads and renders. Every edit is derived from the pristine file and asserted to have changed something, so a no-op edit cannot pass |
-| `native_libs_reload_e2e_test.dart` | macOS | Both directions of a hot reload whose **own rebuild** moved a native library. Over `e2e/codegen`, the one workspace that is source-assembled (so a reload runs `bazel build`) *and* bundles a `dlopen`ed library — through a `flutter_native_library` wrapper whose binding contract is `:native_add_ir`, one line per exported declaration extracted from the C header — *generated*, which is the shape a real binding generator has and the one that needs the app target to declare the contract as an output (see `flutter_application`). That is what makes both directions drivable from one fixture: editing `native_add.c` moves the library alone, editing a declaration in `native_add.h` moves both, and editing a comment in it moves neither. Case A (code only) asserts the reload **succeeds**, the window shows the new Dart, and `nativeLibsStale` names the library anyway — then that a restart relaunches and the reload after it is clean, which is the guard against a relaunch that failed to re-baseline and would report the library stale forever. Case B (contract too) asserts the reload is **withheld** and the window still shows case A's Dart, which is what makes `runningCode: unchanged` checkable rather than self-reported. Waits for `frontend_server_ready` before editing, because an edit inside the assembler's own build window is compiled into the baseline (see `NativeLibsWatch.of`). A second group does the same two verdicts over **Chrome**, against a `native_modules` entry on `codegen`'s web bundle (an eight-byte wasm header plus a text contract — the tool compares bytes and parses neither), and ends by asserting that a web *restart* re-baselines: the page re-runs `main()` and re-fetches the module, so the reload after it must report nothing stale |
+| `native_libs_reload_e2e_test.dart` | macOS | Both directions of a hot reload whose **own rebuild** moved a native library. Over `e2e/packages/codegen`, the one app that is source-assembled (so a reload runs `bazel build`) *and* bundles a `dlopen`ed library — through a `flutter_native_library` wrapper whose binding contract is `:native_add_ir`, one line per exported declaration extracted from the C header — *generated*, which is the shape a real binding generator has and the one that needs the app target to declare the contract as an output (see `flutter_application`). That is what makes both directions drivable from one fixture: editing `native_add.c` moves the library alone, editing a declaration in `native_add.h` moves both, and editing a comment in it moves neither. Case A (code only) asserts the reload **succeeds**, the window shows the new Dart, and `nativeLibsStale` names the library anyway — then that a restart relaunches and the reload after it is clean, which is the guard against a relaunch that failed to re-baseline and would report the library stale forever. Case B (contract too) asserts the reload is **withheld** and the window still shows case A's Dart, which is what makes `runningCode: unchanged` checkable rather than self-reported. Waits for `frontend_server_ready` before editing, because an edit inside the assembler's own build window is compiled into the baseline (see `NativeLibsWatch.of`). A second group does the same two verdicts over **Chrome**, against a `native_modules` entry on `codegen`'s web bundle (an eight-byte wasm header plus a text contract — the tool compares bytes and parses neither), and ends by asserting that a web *restart* re-baselines: the page re-runs `main()` and re-fetches the module, so the reload after it must report nothing stale |
 | `native_hot_patch_e2e_test.dart` | macOS | A native edit **patched into the running app** by a hot reload, over `ffi_example`'s hand-written C `hot_patch` (`native/mul_hot_patch.c`, `tools/c_patch_tool.dart`). `ffi_example` is not source-assembled, so the only thing that can notice the edit is the patcher's content hash of the manifest's `sources`. Asserts, in one run: an edit to `native/mul.c` answers `nativePatched` and the `live 3 × 4` line shows the new value (which also pins the reassemble a reload with no Dart delta needs), the value `main` computed at launch is still on screen (no restart), a reload with nothing new says nothing native, an edit to `native/mul.h` that **adds a declaration** is withheld in the builder's own words (a moved contract with a `hot_patch` builder is asked, not refused — the dev tool never reads what about the contract moved), an edit that moves the contract *without* changing what it declares is **delivered** and the next reload over the same moved bytes is clean (the watch advances a patched library's contract with it), and undoing the edit answers `nativeReverted` and shows the launched value again. Then the same for `sub`, which reaches the app as a **code asset** (a stand-in for a bridge generator's own code-asset rule, `code_asset.bzl`) in the `code_assets` of a plain `dart_library` package's `dart_package_metadata`, called through `@Native`: an edit to `native/sub.c` is patched (`live 9 - 4`), a new declaration in `native/sub.h` is withheld in the builder's words, and undoing it reverts. That proves the `flutter_native_library` wrapper's contract and `hot_patch` reach the dev tool when the wrapper sits in a package's `code_assets` rather than in `native_deps`. Then `counter`, **one library serving two asset ids** (`package:count_a`, `package:count_b`) through one `flutter_native_library` per id that all name one `hot_patch`: it is armed once, an edit to `native/counter.c` is one patch (`nativePatched` names `libcounter.dylib` once), and taps bumping through each id show the new code running on the count from before the patch, still shared. A body that defines a `static` of its own, or an edit to `native/counter_state.h` (the layout of the state the launched image holds), is withheld in the builder's words, since either would fork state between the launched image and the patch. Waits for `native_hot_patch_armed` before editing, because the snapshot is taken at assembly |
 | `relaunch_e2e_test.dart` | macOS (the same cases on the macOS app and on a booted iOS simulator), Linux (the Linux app, under Xvfb) or Windows (the Windows app, built and run on a Windows host) | `app.restart`'s **relaunch** branch: edits `ffi_example/native/mul.c` so the rebuilt dylib differs, then asserts the HTTP control channel survives the process swap and the relaunched app answers on it. The only test that reaches this branch — it needs a real native-library change. Also: an edit to a header (`native/add.h`, which `add.c` includes) that changes the library built from it relaunches into a process running the rebuilt library; a Dart-only edit keeps the process and the restart's only build is of the bundle's parts (`flutter_macos_bundle_parts`, through `flutter/macos_bundle_parts.bzl`; `flutter_ios_bundle_parts`, through `flutter/ios_bundle_parts.bzl`), never of the bundle, whose `App.framework` carries the kernel (a 10 s rebuild per edit on a loaded machine, against 0.2–0.4 s for the parts) |
 | `linux_e2e_test.dart` | Linux (needs a display: Xvfb with `DISPLAY`, `LIBGL_ALWAYS_SOFTWARE=1`, `GALLIUM_DRIVER=llvmpipe`) | `e2e/desktop_example :linux_app` under the dev tool: a hot reload and then a hot restart each land in the window (read with `app.waitFor`), and the native screenshot, the dev tool's own X11 capture, returns a PNG that changes with each |
@@ -823,7 +823,7 @@ cd e2e/hello_world && bazel coverage --combined_report=lcov //coverage/... \
   && bazel run //coverage/check -- "$(bazel info output_path)/_coverage/_coverage_report.dat" coverage/lib/shapes.dart coverage/units/lib/units.dart
 cd e2e/hello_world && bazel coverage --combined_report=lcov --instrumentation_filter=//coverage/units //coverage/... \
   && bazel run //coverage/check -- "$(bazel info output_path)/_coverage/_coverage_report.dat" coverage/units/lib/units.dart
-cd e2e/codegen && bazel test //...
+cd e2e/packages && bazel test //codegen/...
 cd e2e/ffi_example && bazel test //...
 cd e2e/plugin_example && bazel test //...
 cd e2e/plugin_example && bazel test //... --config=deep  # before a merge: the live Gradle metadata check, the Gradle-built host app
@@ -1144,7 +1144,7 @@ finds a gap before a push.
 |---|---|---|---|
 | `smoke` | macOS, Linux, Windows | the BCR presubmit module, which BCR runs on each | |
 | `hello_world` | macOS, Linux, Windows | the Tier-1 app over each `flutter create` runner; profile bundles on Linux and Windows; Android and web from each host | |
-| `codegen` | macOS, Linux, Windows | Native Assets loaded by each host's `flutter_tester` | |
+| `packages` (`//codegen/...`) | macOS, Linux, Windows | Native Assets loaded by each host's `flutter_tester` | |
 | `plugin_example` | macOS, Linux, Windows (the tests tagged `windows_host`) | each platform's implementations of real pub plugins; on Windows also one arm64 APK, whose AAR resources are the longest paths aapt2 opens ("Windows and MAX_PATH") | |
 | `ffi_example` | macOS, Linux, Windows | native libraries in each platform's bundle, and a plugin with a Dart plugin class and `native_deps` (`//plugin_class`) | |
 | `cross_compile_example` | macOS | the Mac-to-Linux cross toolchain | Linux: a native build is `hello_world`'s; Windows: no such pair |
@@ -1233,7 +1233,7 @@ instead of extracting it.
 |-----------|-----------|
 | smoke | Toolchain resolution for all platforms |
 | hello_world | Kernel, AOT, application, and per-platform bundle builds; flutter_test; `bazel coverage` of a flutter_test (`//coverage/...`: workspace paths, a library in another package, `--instrumentation_filter`, the merged report; CI runs it on Linux); on Linux, Windows and macOS, a profile-mode bundle whose AOT snapshot is a profile one (`verify_linux_profile_bundle_test`, `verify_windows_profile_bundle_test`, `verify_macos_profile_bundle_test`); `reproducible_notices_<mode>_test`: each mode's `NOTICES.Z` gzip header names no host OS and no time (on every host, Windows included) |
-| codegen | Per-file and aggregate dart_codegen, custom generators, hot-reload-with-codegen; `go_router_codegen` (`@rules_flutter//flutter/ext/go_router`) writing the routes `:routes_test` drives |
+| packages: codegen | Per-file and aggregate dart_codegen, custom generators, hot-reload-with-codegen; `go_router_codegen` (`@rules_flutter//flutter/ext/go_router`) writing the routes `:routes_test` drives |
 | ffi_example | Both FFI mechanisms — Native Assets (`add_plugin`, `@Native` asset-id bind) and `native_deps` (`mul_plugin`, conventional-path open) — bundle structure on macOS/Linux plus manual runtime proof on iOS simulator and macOS; and, in `//plugin_class`, a third: `native_deps` with a `dart_plugin_class` (`multiply_plugin`), with FFI plugin build + macOS/Linux bundle structure with `libmultiply.dylib`/`.so` |
 | plugin_example | Real pub.dev plugins (`path_provider`, `url_launcher`, `package_info_plus`) plus the hand-written `:greeting_plugin` regression case; per-platform bundle builds; web plugin assertions via the e2e suite; macOS runtime verifier asserting the four plugin-result strings. See **Plugin verification matrix** below. |
 | macos_example | Full macOS app build + bundle structure verification (Info.plist, ObjC symbols, framework linkage, AOT dylib, flutter_assets, and a native library built in a subdirectory of its package landing flat at `Contents/Frameworks/libsub.dylib`) |
@@ -1592,7 +1592,7 @@ Verify all four:
    different — the dev tool's generated entrypoint registers them itself — and
    `agent_e2e_test.dart`'s Chrome case covers it, so there is no manual step.
 
-**Source-assembled (codegen) apps** — also verify against `e2e/codegen :app_macos`.
+**Source-assembled (codegen) apps** — also verify against `e2e/packages` `//codegen:app_macos`.
 This is the coverage for apps that mix hand-written + generated sources, including
 **dependency packages** that do so:
 - app package `codegen_e2e`: `lib/user.dart` + `:user_json` → `lib/user.g.dart`
@@ -1654,10 +1654,6 @@ is reload-observable. Verify:
 > [Stale staged sources (a poisoned action cache)](#stale-staged-sources-a-poisoned-action-cache)
 > for the signature, the one-command diagnosis, and the fix.
 
-Requires a `local_path_override` for `rules_dart` in `e2e/codegen/MODULE.bazel`
-until the new rules_dart (`generate_dev_package_config` + `source_packages`) ships
-in a release.
-
 **Watch mode (filesystem-watcher-driven reload).** Machine mode defaults the watcher
 off; pass `--watch` to drive reloads from on-disk edits instead of explicit
 `app.hotReload` commands. Edit `lib/main.dart` and a **dependency** source on disk →
@@ -1671,7 +1667,7 @@ edit fires a debounced build, so the revert rule in
 [Stale staged sources (a poisoned action cache)](#stale-staged-sources-a-poisoned-action-cache)
 applies to each one — wait for the reload to complete before reverting.
 
-**Release/AOT codegen run.** `bazel build //:app_macos -c opt` (release/AOT), launch
+**Release/AOT codegen run.** `bazel build //codegen:app_macos -c opt` (release/AOT), launch
 the extracted `.app`, and capture its window (e.g. the bundled
 `//tools/macos_screenshot:screenshot --pid <pid>`): the generated output from the
 app package + both dep packages must render. This verifies that the release kernel
@@ -1758,15 +1754,15 @@ The build-emitted package config gives the mapping with no guessing:
 root.
 
 ```sh
-cd e2e/codegen
+cd e2e/packages
 
 # Loud variant — the error names the exact staged path; diff that one file.
-diff dep_part/lib/settings.dart \
-  bazel-out/darwin_arm64-dbg/bin/__web_app_branches.dep_part.pkgsrcs/lib/settings.dart
+diff codegen/dep_part/lib/settings.dart \
+  bazel-out/darwin_arm64-dbg/bin/codegen/__web_app_branches.dep_part.pkgsrcs/lib/settings.dart
 
 # Quiet variant — nothing names a configuration, so check every staged copy.
-for t in bazel-out/*/bin/__web_app_branches.dep_part.pkgsrcs; do
-  diff -q dep_part/lib/settings.dart "$t/lib/settings.dart"
+for t in bazel-out/*/bin/codegen/__web_app_branches.dep_part.pkgsrcs; do
+  diff -q codegen/dep_part/lib/settings.dart "$t/lib/settings.dart"
 done
 ```
 
@@ -2361,7 +2357,7 @@ library it depends on, which in the modular build compiles apart), are
 
 ### Golden regeneration (manual)
 
-`e2e/codegen`'s `//:golden_test` and `//:golden_undeclared_test` cover the
+`e2e/packages`' `//codegen:golden_test` and `//codegen:golden_undeclared_test` cover the
 comparator under `bazel test`: that one is installed, that a missing golden
 fails, that a declared golden is found while an undeclared one is not, and that
 diffs reach `bazel-testlogs`. What they cannot cover is `update()`, which writes
@@ -2375,18 +2371,18 @@ rewrite that fixture to this machine's rendering, which is exactly what the
 suite avoids committing.
 
 ```sh
-cd e2e/codegen
+cd e2e/packages
 # ... add a scratch flutter_test with data = glob(["test/goldens/**"]) and a
 # matchesGoldenFile('goldens/scratch_only.png') that nothing else references.
 
-bazel run //:scratch_golden_test -- --update-goldens
-#  → "flutter_test: wrote golden <workspace>/e2e/codegen/test/goldens/scratch_only.png"
+bazel run //codegen:scratch_golden_test -- --update-goldens
+#  → "flutter_test: wrote golden <workspace>/e2e/packages/codegen/test/goldens/scratch_only.png"
 
-bazel test //:scratch_golden_test
+bazel test //codegen:scratch_golden_test
 #  → PASSED. Regenerate-then-compare on the same host is the whole bar; it is
 #    NOT evidence the PNG would match on another OS.
 
-bazel test //:scratch_golden_test --test_arg=--update-goldens
+bazel test //codegen:scratch_golden_test --test_arg=--update-goldens
 #  → FAILED, exit 64, "only works under bazel run".
 
 # Then delete the scratch target, its source, and the generated PNG.

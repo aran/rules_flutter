@@ -44,19 +44,19 @@ dart_library(
     name = "shared_counter",
     srcs = ["lib/shared_counter.dart"],
     package = ":pubspec-metadata",
-    visibility = ["//:__pkg__"],
+    visibility = ["//codegen:__pkg__"],
 )
 
 dart_code_asset(
     name = "package_combined",
     asset_id = "package:shared_counter/shared_counter",
     file = ":counter",
-    visibility = ["//:__pkg__"],
+    visibility = ["//codegen:__pkg__"],
 )
 
 dart_code_asset(
     name = "test_combined",
     asset_id = "package:codegen_e2e/shared_counter",
     file = ":counter",
-    visibility = ["//:__pkg__"],
+    visibility = ["//codegen:__pkg__"],
 )

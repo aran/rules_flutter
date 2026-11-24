@@ -37,8 +37,8 @@ dart_package_metadata(
 # through the analysis aspect, which reads the provider, so nothing is built
 # or run.
 #
-# The running `test_api`-only configuration lives at `e2e/codegen`'s root
-# instead; see `//:test_api_only_test` there.
+# The running `test_api`-only configuration lives in `e2e/packages` instead;
+# see `//codegen:test_api_only_test` there.
 flutter_test(
     name = "fixture_test",
     srcs = ["lib/counter.dart"],

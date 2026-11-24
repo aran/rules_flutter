@@ -59,10 +59,10 @@ MIRRORED = {
     ],
     "native/counter.c": [
         "e2e/android_example/native/counter.c",
-        "e2e/codegen/shared_counter/native/counter.c",
+        "e2e/packages/codegen/shared_counter/native/counter.c",
     ],
     "native/counter.h": [
         "e2e/android_example/native/counter.h",
-        "e2e/codegen/shared_counter/native/counter.h",
+        "e2e/packages/codegen/shared_counter/native/counter.h",
     ],
 }

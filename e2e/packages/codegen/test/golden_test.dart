@@ -54,7 +54,7 @@ void main() {
 
       // Upstream's convention, which the Bazel wiring has to reproduce: goldens
       // are relative to the *directory of the test file*. Here that is the
-      // runfiles copy of `e2e/codegen/test/`.
+      // runfiles copy of `e2e/packages/codegen/test/`.
       final basedir = (goldenFileComparator as LocalFileComparator).basedir;
       expect(basedir.path, endsWith('/test/'));
       expect(await _declaredGolden(Uri.parse(_standIn)), isNotEmpty);

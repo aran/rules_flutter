@@ -1,7 +1,7 @@
 load("@bazel_lib//lib:transitions.bzl", "platform_transition_test")
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@rules_apple//apple:macos.bzl", "macos_application")
-load("@rules_dart//dart:defs.bzl", "dart_aggregate_codegen", "dart_analysis_config", "dart_analysis_options", "dart_codegen", "dart_library")
+load("@rules_dart//dart:defs.bzl", "dart_aggregate_codegen", "dart_analysis_options", "dart_codegen", "dart_library")
 load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata", "flutter_application", "flutter_gen_l10n", "flutter_library", "flutter_native_library", "flutter_test", "flutter_tester_binary")
 load(
     "@rules_flutter//flutter:macos.bzl",
@@ -23,6 +23,8 @@ load(":whole_program_test.bzl", "whole_program_test")
 # Generates a .g.dart companion for each source file independently.
 # dart_codegen is single-source, so each input file gets its own target.
 
+exports_files(["pubspec.lock"])
+
 dart_package_metadata(
     name = "pubspec-metadata",
     package_name = "codegen_e2e",
@@ -31,7 +33,7 @@ dart_package_metadata(
 dart_codegen(
     name = "model_generated",
     src = "lib/model.dart",
-    generator = "//tools:simple_generator",
+    generator = "//codegen/tools:simple_generator",
     output_suffixes = [".g.dart"],
     package = ":pubspec-metadata",
 )
@@ -39,7 +41,7 @@ dart_codegen(
 dart_codegen(
     name = "order_generated",
     src = "lib/order.dart",
-    generator = "//tools:simple_generator",
+    generator = "//codegen/tools:simple_generator",
     output_suffixes = [".g.dart"],
     package = ":pubspec-metadata",
 )
@@ -53,7 +55,7 @@ dart_aggregate_codegen(
         "lib/model.dart",
         "lib/order.dart",
     ],
-    generator = "//tools:aggregate_generator",
+    generator = "//codegen/tools:aggregate_generator",
     outputs = ["lib/registry.g.dart"],
     package = ":pubspec-metadata",
 )
@@ -66,7 +68,7 @@ dart_aggregate_codegen(
 dart_codegen(
     name = "user_json",
     src = "lib/user.dart",
-    generator = "//tools:json_generator",
+    generator = "//codegen/tools:json_generator",
     output_suffixes = [".g.dart"],
     package = ":pubspec-metadata",
 )
@@ -88,9 +90,9 @@ flutter_application(
     native_deps = [":native_add_lib"],
     package = ":pubspec-metadata",
     deps = [
-        "//dep_lib",
-        "//dep_part",
-        "@deps//:material_ui",
+        "//codegen/dep_lib",
+        "//codegen/dep_part",
+        "@codegen_deps//:material_ui",
         "@rules_flutter//flutter:material_icons",
     ],
 )
@@ -126,7 +128,7 @@ flutter_application(
 # tool is pointed at a path nothing writes. See `flutter_application`.
 genrule(
     name = "native_add_ir",
-    srcs = ["//native_add:native/native_add.h"],
+    srcs = ["//codegen/native_add:native/native_add.h"],
     outs = ["native_add.ir"],
     cmd = "grep -E '^NATIVE_ADD_EXPORT ' $< > $@",
 )
@@ -134,7 +136,7 @@ genrule(
 flutter_native_library(
     name = "native_add_lib",
     binding_contract = [":native_add_ir"],
-    library = "//native_add:native_add_shared",
+    library = "//codegen/native_add:native_add_shared",
 )
 
 flutter_macos_app_framework_gen(
@@ -241,7 +243,7 @@ flutter_test(
     ],
     main = "test/user_test.dart",
     package = ":pubspec-metadata",
-    deps = ["@deps//:flutter_test"],
+    deps = ["@codegen_deps//:flutter_test"],
 )
 
 # --- A builder rules_flutter ships: go_router_builder ---
@@ -252,9 +254,9 @@ flutter_test(
 go_router_codegen(
     name = "routes_gen",
     srcs = ["lib/routes.dart"],
-    annotation_dep = "@deps//:go_router",
+    annotation_dep = "@codegen_deps//:go_router",
     package = ":pubspec-metadata",
-    deps = ["@deps//:flutter"],
+    deps = ["@codegen_deps//:flutter"],
 )
 
 flutter_test(
@@ -266,9 +268,9 @@ flutter_test(
     main = "test/routes_test.dart",
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:flutter",
-        "@deps//:flutter_test",
-        "@deps//:go_router",
+        "@codegen_deps//:flutter",
+        "@codegen_deps//:flutter_test",
+        "@codegen_deps//:go_router",
     ],
 )
 
@@ -280,10 +282,10 @@ flutter_test(
 dart_codegen(
     name = "swatch_gen",
     src = "lib/swatch.dart",
-    generator = "//tools:ui_type_generator",
+    generator = "//codegen/tools:ui_type_generator",
     output_suffixes = [".g.dart"],
     package = ":pubspec-metadata",
-    deps = ["@deps//:flutter"],
+    deps = ["@codegen_deps//:flutter"],
 )
 
 flutter_test(
@@ -295,8 +297,8 @@ flutter_test(
     main = "test/swatch_test.dart",
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:flutter",
-        "@deps//:flutter_test",
+        "@codegen_deps//:flutter",
+        "@codegen_deps//:flutter_test",
     ],
 )
 
@@ -311,8 +313,8 @@ flutter_test(
     main = "test/native_asset_test.dart",
     package = ":pubspec-metadata",
     deps = [
-        "//native_add",
-        "@deps//:flutter_test",
+        "//codegen/native_add",
+        "@codegen_deps//:flutter_test",
     ],
 )
 
@@ -334,8 +336,8 @@ flutter_test(
     # Fails untransitioned, by design; only the transition below runs it.
     tags = ["manual"],
     deps = [
-        "//native_add",
-        "@deps//:flutter_test",
+        "//codegen/native_add",
+        "@codegen_deps//:flutter_test",
     ],
 )
 
@@ -354,8 +356,8 @@ flutter_tester_binary(
     main = "test/native_asset_test.dart",
     package = ":pubspec-metadata",
     deps = [
-        "//native_add",
-        "@deps//:flutter_test",
+        "//codegen/native_add",
+        "@codegen_deps//:flutter_test",
     ],
 )
 
@@ -377,14 +379,14 @@ build_test(
 flutter_test(
     name = "shared_library_asset_test",
     code_assets = [
-        "//shared_counter:package_combined",
-        "//shared_counter:test_combined",
+        "//codegen/shared_counter:package_combined",
+        "//codegen/shared_counter:test_combined",
     ],
     main = "test/shared_library_asset_test.dart",
     package = ":pubspec-metadata",
     deps = [
-        "//shared_counter",
-        "@deps//:flutter_test",
+        "//codegen/shared_counter",
+        "@codegen_deps//:flutter_test",
     ],
 )
 
@@ -420,22 +422,16 @@ build_test(
     targets = [":web_app"],
 )
 
-# The workspace's lint ruleset, bundled with the pub package whose YAML its
+# The package's lint ruleset, bundled with the pub package whose YAML its
 # `include:` resolves against. Named here rather than in a library's `deps`: a
 # lint ruleset is not a dependency of the code it lints, and listing it there
-# carries it into the `DartInfo` of every binary and test downstream.
+# carries it into the `DartInfo` of every binary and test downstream. Listed in
+# the module's `//:analysis_config`.
 dart_analysis_options(
     name = "options",
     src = "analysis_options.yaml",
-    deps = ["@deps//:very_good_analysis"],
-)
-
-# Every `analysis_options.yaml` in this workspace, for the `dart_analyze`
-# aspect `.bazelrc` enables: each Dart file is checked against the nearest
-# listed one above it.
-dart_analysis_config(
-    name = "analysis_config",
-    options = [":options"],
+    visibility = ["//:__pkg__"],
+    deps = ["@codegen_deps//:very_good_analysis"],
 )
 
 # Static analysis over this example's Dart. The app rule is a bundle and
@@ -455,9 +451,9 @@ flutter_library(
     ],
     package = ":pubspec-metadata",
     deps = [
-        "//dep_lib",
-        "//dep_part",
-        "@deps//:material_ui",
+        "//codegen/dep_lib",
+        "//codegen/dep_part",
+        "@codegen_deps//:material_ui",
         "@rules_flutter//flutter:material_icons",
     ],
 )
@@ -505,10 +501,10 @@ flutter_test(
     main = "test/l10n_test.dart",
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:flutter",
-        "@deps//:flutter_localizations",
-        "@deps//:flutter_test",
-        "@deps//:intl",
+        "@codegen_deps//:flutter",
+        "@codegen_deps//:flutter_localizations",
+        "@codegen_deps//:flutter_test",
+        "@codegen_deps//:intl",
     ],
 )
 
@@ -521,8 +517,8 @@ flutter_test(
     main = "test/golden_test.dart",
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:flutter_test",
-        "@deps//:material_ui",
+        "@codegen_deps//:flutter_test",
+        "@codegen_deps//:material_ui",
     ],
 )
 
@@ -533,20 +529,20 @@ flutter_test(
     main = "test/golden_undeclared_test.dart",
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:flutter_test",
-        "@deps//:material_ui",
+        "@codegen_deps//:flutter_test",
+        "@codegen_deps//:material_ui",
     ],
 )
 
 # Exercises: the `test_api`-only configuration the rule documents as supported.
 # It is what fails if the bootstrap's golden block stops being gated on
 # `package:flutter_test`, since nothing here can resolve that package. Do not
-# add `@deps//:flutter_test` to it.
+# add `@codegen_deps//:flutter_test` to it.
 flutter_test(
     name = "test_api_only_test",
     main = "test/test_api_only_test.dart",
     package = ":pubspec-metadata",
-    deps = ["@deps//:test_api"],
+    deps = ["@codegen_deps//:test_api"],
 )
 
 # The same tests compiled whole-program, as `--@rules_dart//dart:modular_kernel=false`

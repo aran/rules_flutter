@@ -3628,7 +3628,7 @@ What differs:
 **Where a test runs.** A test runs where its target platform runs, as a `cc_test` does. Its `deps`, native code included, and `flutter_tester` are built for the target platform, and Bazel runs the test on an execution platform that matches it. On a Mac, that is the Mac. To run tests elsewhere, such as on a Linux remote worker:
 
 - `--platforms` builds every test for that platform, and Bazel runs them on a matching execution platform.
-- For one test, wrap it in `platform_transition_test` from `@bazel_lib//lib:transitions.bzl` with `target_platform` set, and tag the `flutter_test` `manual`. `e2e/codegen`'s `:transitioned_native_asset_test` does this.
+- For one test, wrap it in `platform_transition_test` from `@bazel_lib//lib:transitions.bzl` with `target_platform` set, and tag the `flutter_test` `manual`. `e2e/packages`' `//codegen:transitioned_native_asset_test` does this.
 - `exec_group_compatible_with = {"test": [...]}` limits the execution platforms a test may run on, and a tag such as `no-remote-exec` keeps it local. Pin a test this way when its result depends on the machine, as a golden's does, or when it loads an FFI library from `data`.
 - A toolchain of `@bazel_tools//tools/test:default_test_toolchain_type` in your root module changes where every test may run, `flutter_test` included.
 
@@ -4146,7 +4146,7 @@ dart_pub.from_lock(
 use_repo(dart_pub, "generator_pub_deps")
 ```
 
-It must resolve the packages the shim runner links: `analyzer`, `args`, `bazel_worker`, `build`, `crypto`, `glob`, `logging`, `package_config`, `path`, `pub_semver` and `yaml`. [`e2e/codegen`](e2e/codegen) is the worked example these come from, with generated code in dependency packages and hot reload over regenerated sources. Its `tools/pubspec.yaml` lists those packages.
+It must resolve the packages the shim runner links: `analyzer`, `args`, `bazel_worker`, `build`, `crypto`, `glob`, `logging`, `package_config`, `path`, `pub_semver` and `yaml`. [`e2e/packages/codegen`](e2e/packages/codegen) is the worked example these come from, with generated code in dependency packages and hot reload over regenerated sources. Its `tools/pubspec.yaml` lists those packages.
 
 #### go_router_builder
 
@@ -4990,7 +4990,7 @@ The `e2e/` directory holds working workspaces, each with its own tests:
 | `e2e/smoke` | The smallest check: the Flutter toolchains resolve. |
 | `e2e/hello_world` | A minimal app on every platform: kernel, AOT, assets, tests, profile builds, macOS, iOS, Android, Linux, Windows and web. |
 | `e2e/asset_bundle` | Every asset a pubspec declares reaching the bundle under the key, variants and platforms `flutter build` gives it. |
-| `e2e/codegen` | Per-file and aggregate code generation, generated code in dependency packages, and hot reload over generated sources. |
+| `e2e/packages/codegen` | Per-file and aggregate code generation, generated code in dependency packages, and hot reload over generated sources. |
 | `e2e/ffi_example` | Every way a Flutter app carries native code: Dart Native Assets, `native_deps`, and a `flutter_plugin` with a Dart plugin class and `native_deps` (`plugin_class`), plus native hot patching. |
 | `e2e/plugin_example` | Pub plugins from the hub, plugins that register a Dart class or a native one, and Android plugin Maven dependencies. |
 | `e2e/pub_resolve` | A monorepo app whose `path:` packages, and a fork of a hosted one, are workspace targets mapped with `resolve`. |

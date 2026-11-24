@@ -4,7 +4,7 @@
 # `generator_pub_deps` in MODULE.bazel reads the lock beside this file. Resolve
 # it with the Flutter toolchain, as every lock here is:
 #
-#   bazel run //flutter/pub -- get --directory e2e/codegen/tools
+#   bazel run //flutter/pub -- get --directory e2e/packages/codegen/tools
 name: codegen_e2e_tools
 publish_to: none
 

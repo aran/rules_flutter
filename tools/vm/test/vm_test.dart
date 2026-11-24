@@ -21,10 +21,17 @@ void main() {
             rulesDart: false,
           );
           final os = windows ? Os.windows : Os.linux;
+          final runs = [
+            for (final e in e2eEntries)
+              if (e.runs.containsKey(os)) e.module,
+          ];
+          // A module's entries run together, in the order the module first
+          // appears in the matrix.
           expect(items.map((i) => i.folder).toList(), [
             if (!windows) '.',
-            for (final e in e2eEntries)
-              if (e.runs.containsKey(os)) 'e2e/${e.module}',
+            for (final module in {...runs})
+              for (final m in runs)
+                if (m == module) 'e2e/$module',
           ]);
         }
       },

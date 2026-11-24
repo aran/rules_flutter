@@ -6,6 +6,7 @@ load("@rules_dart//dart:defs.bzl", "dart_analysis_config")
 dart_analysis_config(
     name = "analysis_config",
     options = [
+        "//codegen:options",
         "//dual_hub:options",
         "//package_assets:options",
     ],

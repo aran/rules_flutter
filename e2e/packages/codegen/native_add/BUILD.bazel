@@ -19,7 +19,7 @@ load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata")
 
 # The header is this library's binding contract: the signatures live there, so a
 # change to it is a change to what a caller may call, and a change to the `.c`
-# alone is not. `//:native_add_lib` declares it as such for the dev tool — see
+# alone is not. `//codegen:native_add_lib` declares it as such for the dev tool — see
 # the comment there.
 exports_files(["native/native_add.h"])
 
@@ -36,10 +36,10 @@ cc_shared_library(
         "@platforms//os:windows": "native_add.dll",
         "//conditions:default": "libnative_add.so",
     }),
-    # Visible to the app as well as to this package's code asset: `//:app`
+    # Visible to the app as well as to this package's code asset: `//codegen:app`
     # bundles it through `native_deps` so the workspace covers a codegen app
     # with a `dlopen`ed library. See the comment there.
-    visibility = ["//:__pkg__"],
+    visibility = ["//codegen:__pkg__"],
     deps = [":native_add_cc"],
 )
 
@@ -61,5 +61,5 @@ dart_library(
     name = "native_add",
     srcs = ["lib/native_add.dart"],
     package = ":pubspec-metadata",
-    visibility = ["//:__pkg__"],
+    visibility = ["//codegen:__pkg__"],
 )

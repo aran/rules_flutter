@@ -58,7 +58,7 @@ import 'dev_tool_e2e_harness.dart';
 import 'editable_workspace.dart';
 
 /// The app under test.
-const _app = E2eApp('codegen');
+const _app = E2eApp('packages', 'codegen');
 
 void main() {
   group('native library rebuilt under a hot reload', () {
@@ -93,7 +93,7 @@ void main() {
 
         final dt = await startDevTool(
           workspace: ws.root,
-          target: ':app_macos',
+          target: ws.label(':app_macos'),
           device: 'macos',
         );
         try {
@@ -237,7 +237,7 @@ void main() {
 
       final dt = await startDevTool(
         workspace: ws.root,
-        target: ':web_app',
+        target: ws.label(':web_app'),
         device: 'chrome',
         extraArgs: ['--web-run-headless'],
       );

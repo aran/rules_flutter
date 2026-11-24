@@ -198,9 +198,10 @@ const e2eEntries = <E2eEntry>[
   ),
   // The codegen, gen-l10n and golden tests here are platform-neutral and ride
   // along; what each system adds is how its flutter_tester loads a native
-  // library, which only this workspace tests.
+  // library, which only these tests check.
   E2eEntry(
-    'codegen',
+    'packages',
+    patterns: ['//codegen/...'],
     runs: {
       Os.macos:
           'Native Assets under the macOS flutter_tester (a .dylib by runfiles '

@@ -9,7 +9,7 @@ import 'dev_tool_e2e_harness.dart';
 import 'editable_workspace.dart';
 
 /// The app under test.
-const _app = E2eApp('codegen');
+const _app = E2eApp('packages', 'codegen');
 
 /// End-to-end: a session survives a failed hot reload.
 ///
@@ -75,7 +75,7 @@ void main() {
 
         final dt = await startDevTool(
           workspace: ws.root,
-          target: ':app_macos',
+          target: ws.label(':app_macos'),
           device: 'macos',
         );
         final start = await dt.waitForEvent(

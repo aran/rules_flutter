@@ -1,9 +1,10 @@
-"E2e regression: what a package brings. `//package_assets` is what a package declares besides its Dart code (data assets, a hand-linked code asset, link hooks over recorded uses); `//dual_hub` is two pub hubs sharing packages."
+"E2e regression: what a package brings. `//package_assets` is what a package declares besides its Dart code (data assets, a hand-linked code asset, link hooks over recorded uses); `//dual_hub` is two pub hubs sharing packages; `//codegen` is generated code (dart_codegen, dart_aggregate_codegen, gen-l10n, go_router) in an app and its dependency packages, with a macOS runner for hot reload over an assembled .pkgsrcs package."
 
 module(name = "rules_flutter_e2e_packages")
 
 bazel_dep(name = "rules_flutter", version = "0.0.0")
 bazel_dep(name = "rules_dart", version = "0.10.0")
+bazel_dep(name = "bazel_lib", version = "3.7.2")
 bazel_dep(name = "bazel_skylib", version = "1.9.2")
 bazel_dep(name = "apple_support", version = "2.12.0")
 bazel_dep(name = "rules_apple", version = "5.4.0")
@@ -23,6 +24,10 @@ flutter_pub = use_extension("@rules_flutter//flutter/pub:extensions.bzl", "pub")
 flutter_pub.from_lock(
     name = "package_assets_deps",
     lock = "//package_assets:pubspec.lock",
+)
+flutter_pub.from_lock(
+    name = "codegen_deps",
+    lock = "//codegen:pubspec.lock",
 )
 
 # Two pub hubs for `//dual_hub`, sharing packages: the shape a consumer reaches
@@ -57,9 +62,20 @@ flutter_pub.from_lock(
     lock = "//dual_hub/hub_b:pubspec.lock",
 )
 
-use_repo(flutter, "flutter_macos_engine")
+use_repo(flutter, "flutter_macos_engine", "flutter_web_sdk")
 
-use_repo(flutter_pub, "hub_a", "hub_b", "package_assets_deps")
+use_repo(flutter_pub, "codegen_deps", "hub_a", "hub_b", "package_assets_deps")
+
+# The generators' own pub resolution (`//codegen/tools:pubspec.lock`):
+# `package:build` and the packages rules_dart's shim runner links. They are
+# tools of the build, so rules_dart's extension supplies them rather than the
+# Flutter one.
+dart_pub = use_extension("@rules_dart//dart/pub:extensions.bzl", "pub")
+dart_pub.from_lock(
+    name = "generator_pub_deps",
+    lock = "//codegen/tools:pubspec.lock",
+)
+use_repo(dart_pub, "generator_pub_deps")
 
 # Explicit Clang modules (.bazelrc) precompile the SDK's system modules. Xcode
 # 27.2's SDKs ship private modules whose Swift interfaces do not compile.
