@@ -63,7 +63,7 @@ import 'dev_tool_e2e_harness.dart';
 import 'editable_workspace.dart';
 
 /// The app under test.
-const _app = E2eApp('ffi_example');
+const _app = E2eApp('packages', 'ffi_example');
 
 void main() {
   group('native hot patch', () {
@@ -84,7 +84,7 @@ void main() {
 
         final dt = await startDevTool(
           workspace: ws.root,
-          target: ':ffi_macos',
+          target: ws.label(':ffi_macos'),
           device: 'macos',
         );
         try {

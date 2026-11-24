@@ -4,14 +4,14 @@ load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata")
 dart_package_metadata(
     name = "pubspec-metadata",
     package_name = "sub_asset",
-    code_assets = ["//:sub_native"],
+    code_assets = ["//ffi_example:sub_native"],
 )
 
 # A package that owns a native code asset and knows nothing of Flutter: a plain
 # `dart_library`, the shape a bridge generator that does not depend on
-# rules_flutter produces. Its code asset is `//:sub_native`, a
+# rules_flutter produces. Its code asset is `//ffi_example:sub_native`, a
 # `flutter_native_library` over the generator-style code asset
-# `//:sub_code_asset`, which is what lets a hot reload patch `native/sub.c` into
+# `//ffi_example:sub_code_asset`, which is what lets a hot reload patch `native/sub.c` into
 # a running app.
 dart_library(
     name = "sub_asset",

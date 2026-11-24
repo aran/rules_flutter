@@ -4,10 +4,10 @@ load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata")
 dart_package_metadata(
     name = "pubspec-metadata",
     package_name = "count_b",
-    code_assets = ["//:count_b_own"],
+    code_assets = ["//ffi_example:count_b_own"],
 )
 
-# The second bindings package; see `//count_a`.
+# The second bindings package; see `//ffi_example/count_a`.
 dart_library(
     name = "count_b",
     srcs = ["lib/count_b.dart"],

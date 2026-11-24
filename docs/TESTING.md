@@ -824,7 +824,7 @@ cd e2e/hello_world && bazel coverage --combined_report=lcov //coverage/... \
 cd e2e/hello_world && bazel coverage --combined_report=lcov --instrumentation_filter=//coverage/units //coverage/... \
   && bazel run //coverage/check -- "$(bazel info output_path)/_coverage/_coverage_report.dat" coverage/units/lib/units.dart
 cd e2e/packages && bazel test //codegen/...
-cd e2e/ffi_example && bazel test //...
+cd e2e/packages && bazel test //ffi_example/...
 cd e2e/plugin_example && bazel test //...
 cd e2e/plugin_example && bazel test //... --config=deep  # before a merge: the live Gradle metadata check, the Gradle-built host app
 cd e2e/macos_example && bazel test //...
@@ -1146,7 +1146,7 @@ finds a gap before a push.
 | `hello_world` | macOS, Linux, Windows | the Tier-1 app over each `flutter create` runner; profile bundles on Linux and Windows; Android and web from each host | |
 | `packages` (`//codegen/...`) | macOS, Linux, Windows | Native Assets loaded by each host's `flutter_tester` | |
 | `plugin_example` | macOS, Linux, Windows (the tests tagged `windows_host`) | each platform's implementations of real pub plugins; on Windows also one arm64 APK, whose AAR resources are the longest paths aapt2 opens ("Windows and MAX_PATH") | |
-| `ffi_example` | macOS, Linux, Windows | native libraries in each platform's bundle, and a plugin with a Dart plugin class and `native_deps` (`//plugin_class`) | |
+| `packages` (`//ffi_example/...`) | macOS, Linux, Windows | native libraries in each platform's bundle, and a plugin with a Dart plugin class and `native_deps` (`//ffi_example/plugin_class`) | |
 | `cross_compile_example` | macOS | the Mac-to-Linux cross toolchain | Linux: a native build is `hello_world`'s; Windows: no such pair |
 | `macos_example`, `ios_example`, `multi_window_example` | macOS | Apple-only features | Linux, Windows: Apple-only |
 | `integration_test` | macOS, Linux, Windows | the integration test rules building the app and test of each case, the Android and iOS apps included on macOS; on macOS and Linux the web tests in headless Chrome, and on Linux the Linux ones on the pinned Linux runtime, fetched with every file of it and of the Chrome that loads it checked against the oldest supported host; on Windows the Windows ones building (the Android tests, which run on an emulator pinned for macOS and Linux only, are skipped there). The tests that need a desktop session, a simulator or an emulator are built and not run: CI never runs a test that needs one | |
@@ -1234,7 +1234,7 @@ instead of extracting it.
 | smoke | Toolchain resolution for all platforms |
 | hello_world | Kernel, AOT, application, and per-platform bundle builds; flutter_test; `bazel coverage` of a flutter_test (`//coverage/...`: workspace paths, a library in another package, `--instrumentation_filter`, the merged report; CI runs it on Linux); on Linux, Windows and macOS, a profile-mode bundle whose AOT snapshot is a profile one (`verify_linux_profile_bundle_test`, `verify_windows_profile_bundle_test`, `verify_macos_profile_bundle_test`); `reproducible_notices_<mode>_test`: each mode's `NOTICES.Z` gzip header names no host OS and no time (on every host, Windows included) |
 | packages: codegen | Per-file and aggregate dart_codegen, custom generators, hot-reload-with-codegen; `go_router_codegen` (`@rules_flutter//flutter/ext/go_router`) writing the routes `:routes_test` drives |
-| ffi_example | Both FFI mechanisms — Native Assets (`add_plugin`, `@Native` asset-id bind) and `native_deps` (`mul_plugin`, conventional-path open) — bundle structure on macOS/Linux plus manual runtime proof on iOS simulator and macOS; and, in `//plugin_class`, a third: `native_deps` with a `dart_plugin_class` (`multiply_plugin`), with FFI plugin build + macOS/Linux bundle structure with `libmultiply.dylib`/`.so` |
+| packages: ffi_example | Both FFI mechanisms — Native Assets (`add_plugin`, `@Native` asset-id bind) and `native_deps` (`mul_plugin`, conventional-path open) — bundle structure on macOS/Linux plus manual runtime proof on iOS simulator and macOS; and, in `//plugin_class`, a third: `native_deps` with a `dart_plugin_class` (`multiply_plugin`), with FFI plugin build + macOS/Linux bundle structure with `libmultiply.dylib`/`.so` |
 | plugin_example | Real pub.dev plugins (`path_provider`, `url_launcher`, `package_info_plus`) plus the hand-written `:greeting_plugin` regression case; per-platform bundle builds; web plugin assertions via the e2e suite; macOS runtime verifier asserting the four plugin-result strings. See **Plugin verification matrix** below. |
 | macos_example | Full macOS app build + bundle structure verification (Info.plist, ObjC symbols, framework linkage, AOT dylib, flutter_assets, and a native library built in a subdirectory of its package landing flat at `Contents/Frameworks/libsub.dylib`) |
 | ios_example | iOS app build (requires Xcode) |
@@ -1483,16 +1483,16 @@ to its temp dir; the tests read it back (via `simctl get_app_container` on
 iOS).
 
 ```sh
-cd e2e/ffi_example
-bazel test :verify_ios_simulator_test --test_tag_filters= --strategy=TestRunner=standalone
-bazel test :verify_macos_runtime_test --test_tag_filters= --strategy=TestRunner=standalone
+cd e2e/packages
+bazel test //ffi_example:verify_ios_simulator_test --test_tag_filters= --strategy=TestRunner=standalone
+bazel test //ffi_example:verify_macos_runtime_test --test_tag_filters= --strategy=TestRunner=standalone
 # Linux (headless boxes need Xvfb; XAUTHORITY must pass through):
 xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 \
-  bazel test :verify_linux_runtime_test --test_tag_filters= \
+  bazel test //ffi_example:verify_linux_runtime_test --test_tag_filters= \
     --strategy=TestRunner=standalone \
     --test_env=DISPLAY --test_env=XAUTHORITY --test_env=LIBGL_ALWAYS_SOFTWARE
 # Windows (needs a display adapter — on GCP create the VM with --enable-display-device):
-bazel test :verify_windows_runtime_test --test_tag_filters= --strategy=TestRunner=standalone
+bazel test //ffi_example:verify_windows_runtime_test --test_tag_filters= --strategy=TestRunner=standalone
 ```
 
 **When to run:** After any change to native-assets manifest emission
@@ -2221,9 +2221,9 @@ runner needs both).
 | Asset bundling | hello_world, plugin_example |
 | Shader compilation, bundling or hot reload, or how a workspace plugin is wired | `glass_plugin_e2e_test.dart` on every platform it covers, and plugin_example's `//impeller_shader:app_flutter_sksl_required_test`: with SkSL required, the shader compile of `:app_flutter_sksl_required` (`manual`, since it does not build) fails, saying the shader does not compile for Skia |
 | Web support | web_example `//...` (a WASM-only bundle, an `Int64List` app that keeps the dart2js fallback through a per-compiler `select()`, and `:render_test`, the render check in headless Chrome) + `web_smoke_e2e_test.dart` (render) + `web_per_compiler_e2e_test.dart` (both programs of a per-compiler app, in Chrome) + `plugin_example_e2e_test.dart` (plugins on web) + `native_libs_reload_e2e_test.dart`'s web group if the change touches `native_modules` or the web reload arms |
-| FFI / native deps / native assets | ffi_example (incl. manual iOS-sim + macOS runtime tests, and `//plugin_class`), `packages`' `//package_assets/...` (incl. `//package_assets/own_assets:verify_macos_app_test`, manual, in debug and release) |
+| FFI / native deps / native assets | `packages`' `//ffi_example/...` (incl. manual iOS-sim + macOS runtime tests, and `//ffi_example/plugin_class`), `packages`' `//package_assets/...` (incl. `//package_assets/own_assets:verify_macos_app_test`, manual, in debug and release) |
 | Data assets and link hooks (`dart_data_asset` handling, `link_hook_assets` on package metadata, `flutter_build_assets`' data assets) | root `//flutter/tests:data_asset_test`, `packages`' `//package_assets/...` with and without `-c dbg` plus its `//package_assets/own_assets:verify_macos_app_test` |
-| Plugins | plugin_example, ffi_example (`//plugin_class`) |
+| Plugins | plugin_example, `packages`' `//ffi_example/plugin_class` |
 | Apple add-to-app (`flutter/private/apple_add_to_app.bzl`, `flutter_apple_xcframeworks.bzl`, `flutter_apple_plugin_xcframeworks.bzl`, `flutter_apple_registrant.bzl`, `apple_xcframeworks_*.bzl`, `flutter_plugin.bzl`'s Apple entries, `flutter_apple_plugin_library.bzl`, the `apple_*` tools) | Root `//flutter/private/tools/...`, plugin_example's `:add_to_app_{ios,macos}_{debug,release}[_signed]_test` (layout, modules, signatures, Swift package), **and** its `manual` Xcode hosts with a booted simulator and an unlocked screen: `bazel test :add_to_app_ios_host_debug_test :add_to_app_macos_host_debug_test :add_to_app_macos_host_release_test --test_tag_filters=`, whose screenshots are in each test's `test.outputs/` |
 | Android release (`flutter_android_release`, `flutter_android_app`'s `app_bundle`/`bundle_config`/`proguard_specs`, `flutter/android_proguard_rules.pro`, `flutter/android_bundle_config.pb.json`, `release_transition.bzl`, `android_release.dart`, `flutter_android_bundle_install.bzl`, `android_bundle_install.dart`) | Root `//...` (`android_release_test`), android_example `//...` (`verify_android_release_test` signs with a key it makes), plugin_example `//...` for an R8 change, **and** "Android release (manual)" in § 4: both signed installs render on the phone |
 | `flutter_android_app`'s `android_binary` arguments (`custom_package`, `assets`), `flutter_android_bundle`'s outputs, or a bump of `rules_android` | android_example `//...` **and** "Android mobile-install (manual)" in § 4 |
@@ -2429,14 +2429,14 @@ none of that is reachable from the host test. Check it by hand whenever
 `native_patch_delivery.dart`, `dev_tool_support/native_patch.dart` or a device's
 `nativePatchDelivery` changes.
 
-The fixture is `e2e/ffi_example`'s patchable `mul`: `native/mul.c`,
+The fixture is `e2e/packages/ffi_example`'s patchable `mul`: `native/mul.c`,
 `native/mul_body.h`, `native/mul_hot_patch.c`, `c_hot_patch.bzl`,
 `tools/c_patch_tool.dart`, and the `mul_*` targets in its `BUILD.bazel`. The
 iOS simulator runs it in place:
 
 ```sh
-cd e2e/ffi_example
-flutter_bazel run -t //:ffi_ios -d ios-simulator
+cd e2e/packages
+flutter_bazel run -t //ffi_example:ffi_ios -d ios-simulator
 ```
 
 For Android and a physical iPhone, copy those files and targets into a copy of
@@ -2459,7 +2459,7 @@ change `return a * b;` to `return a * b + 1000;`, press `r`, and confirm:
   the value is still 12);
 - editing `native/mul.h` withholds the reload, and `R` relaunches.
 
-The shared counter checks state on a device the same way. In `e2e/ffi_example`
+The shared counter checks state on a device the same way. In `e2e/packages/ffi_example`
 the iOS simulator runs it in place; for Android, copy `native/counter*.h`,
 `native/counter*.c`, `native/hot_patch_router.h`, `c_hot_patch.bzl`,
 `tools/c_patch_tool.dart` and the `counter*`/`count_*_native` targets into the

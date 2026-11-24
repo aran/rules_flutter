@@ -4,11 +4,11 @@ load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata")
 dart_package_metadata(
     name = "pubspec-metadata",
     package_name = "prebuilt_asset",
-    code_assets = ["//:negate_asset"],
+    code_assets = ["//ffi_example:negate_asset"],
 )
 
 # A package whose code asset is a prebuilt library file, as a vendored or
-# downloaded `.so`/`.dylib`/`.dll` is: see `//:negate_prebuilt`.
+# downloaded `.so`/`.dylib`/`.dll` is: see `//ffi_example:negate_prebuilt`.
 dart_library(
     name = "prebuilt_asset",
     srcs = ["lib/prebuilt_asset.dart"],

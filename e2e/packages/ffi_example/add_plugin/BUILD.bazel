@@ -8,15 +8,15 @@ load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata", "flutter_plugi
 # `lib/add_plugin.dart` (the library's URI), which is exactly how hook-built
 # pub packages behave, so the same Dart source works under `flutter run`.
 #
-# The library ships under the name `//:add` gives it on each platform:
+# The library ships under the name `//ffi_example:add` gives it on each platform:
 # `libadd.dylib`, `libadd.so`, `add.dll`. On iOS it is wrapped in a signed
 # `add.framework` (loose embedded dylibs are forbidden there), and the manifest
 # records `add.framework/add`. Runtime binds are proven by
-# //:verify_ios_simulator_test and //:verify_macos_runtime_test.
+# //ffi_example:verify_ios_simulator_test and //ffi_example:verify_macos_runtime_test.
 dart_code_asset(
     name = "add_native_asset",
     asset_id = "package:add_plugin/add_plugin.dart",
-    file = "//:add",
+    file = "//ffi_example:add",
 )
 
 dart_package_metadata(

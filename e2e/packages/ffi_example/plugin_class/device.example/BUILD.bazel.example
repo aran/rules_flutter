@@ -2,15 +2,15 @@
 #
 # This whole `device/` directory is git-ignored so your Apple Team ID and
 # provisioning profile never land in version control. It holds nothing but the
-# credential: the device app itself is `//plugin_class:plugin_class_ios_device`
+# credential: the device app itself is `//ffi_example/plugin_class:plugin_class_ios_device`
 # in the BUILD.bazel beside this folder, which is the simulator's
-# `//plugin_class:plugin_class_ios` — the same hand-assembled Tier-2
+# `//ffi_example/plugin_class:plugin_class_ios` — the same hand-assembled Tier-2
 # `ios_application`, sharing every `_gen` target with it — plus
 # `provisioning_profile`.
 #
 # Setup:
-#   1. cp -r plugin_class/device.example plugin_class/device
-#   2. mv plugin_class/device/BUILD.bazel.example plugin_class/device/BUILD.bazel
+#   1. cp -r ffi_example/plugin_class/device.example ffi_example/plugin_class/device
+#   2. mv ffi_example/plugin_class/device/BUILD.bazel.example ffi_example/plugin_class/device/BUILD.bazel
 #   3. Install a development provisioning profile covering
 #      com.example.ffiplugin into
 #      ~/Library/Developer/Xcode/UserData/Provisioning Profiles/ — from the
@@ -18,9 +18,9 @@
 #      against any Xcode project whose PRODUCT_BUNDLE_IDENTIFIER is that id.
 #   4. Set profile_name below to that profile's own name — see the note.
 #   5. Point the device targets at the profile (.bazelrc.user is git-ignored):
-#        echo 'common --//plugin_class:device_profile=//plugin_class/device:profile' >> .bazelrc.user
-#   6. Build:  bazel build //plugin_class:plugin_class_ios_device -c opt --ios_multi_cpus=arm64
-#      Or run: flutter_bazel run -t //plugin_class:plugin_class_ios_device -d ios
+#        echo 'common --//ffi_example/plugin_class:device_profile=//ffi_example/plugin_class/device:profile' >> .bazelrc.user
+#   6. Build:  bazel build //ffi_example/plugin_class:plugin_class_ios_device -c opt --ios_multi_cpus=arm64
+#      Or run: flutter_bazel run -t //ffi_example/plugin_class:plugin_class_ios_device -d ios
 #
 # Naming the profile: `profile_name` matches the profile's `Name` field, which
 # is *not* always "iOS Team Provisioning Profile: <bundle id>". Xcode mints a
@@ -36,7 +36,7 @@
 # Entitlements your profile cannot grant. A device build is signed against the
 # profile, and an entitlement it does not grant fails the build:
 #
-#   Target "//:..." uses entitlements with the "aps-environment" key, but the
+#   Target "//ffi_example/plugin_class:..." uses entitlements with the "aps-environment" key, but the
 #   profile does not have this key
 #
 # `aps-environment` is the usual one. Xcode writes it into

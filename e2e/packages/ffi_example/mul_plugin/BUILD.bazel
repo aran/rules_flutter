@@ -9,11 +9,11 @@ load("@rules_flutter//flutter:defs.bzl", "flutter_plugin")
 # Flutter FFI plugin template. This is the mechanism for libraries the Dart
 # side loads by path (e.g. third-party packages you can't edit) and for
 # support dylibs that are never opened directly; for asset-id binding see
-# `add_plugin`. Runtime loads are proven by //:verify_ios_simulator_test and
-# //:verify_macos_runtime_test.
+# `add_plugin`. Runtime loads are proven by //ffi_example:verify_ios_simulator_test and
+# //ffi_example:verify_macos_runtime_test.
 flutter_plugin(
     name = "mul_plugin",
     srcs = ["lib/mul_plugin.dart"],
-    native_deps = ["//:mul_native"],
+    native_deps = ["//ffi_example:mul_native"],
     visibility = ["//visibility:public"],
 )

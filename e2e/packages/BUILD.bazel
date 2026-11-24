@@ -26,6 +26,7 @@ dart_analysis_config(
         "//asset_bundle:options",
         "//codegen:options",
         "//dual_hub:options",
+        "//ffi_example:options",
         "//package_assets:options",
     ],
 )

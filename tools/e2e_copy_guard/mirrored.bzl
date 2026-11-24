@@ -50,7 +50,7 @@ MIRRORED = {
     # by their workspace paths, so they stay files of the workspace.
     "native/add.c": [
         "e2e/android_example/native/add.c",
-        "e2e/ffi_example/native/add.c",
+        "e2e/packages/ffi_example/native/add.c",
         "e2e/macos_example/native/add.c",
     ],
     "native/add.h": [

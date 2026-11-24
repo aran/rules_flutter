@@ -5,13 +5,13 @@ dart_package_metadata(
     name = "pubspec-metadata",
     package_name = "chain_asset",
     code_assets = [
-        "//:chain_base_asset",
-        "//:chain_top_asset",
+        "//ffi_example:chain_base_asset",
+        "//ffi_example:chain_top_asset",
     ],
 )
 
-# A package with two code assets, one linking the other: `//:chain_top` loads
-# `//:chain_base` by the install name it had when `chain_top` was linked, which
+# A package with two code assets, one linking the other: `//ffi_example:chain_top` loads
+# `//ffi_example:chain_base` by the install name it had when `chain_top` was linked, which
 # the iOS bundle rewrites to the framework `chain_base` ships in.
 dart_library(
     name = "chain_asset",

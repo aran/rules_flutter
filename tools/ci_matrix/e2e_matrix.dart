@@ -251,23 +251,25 @@ const e2eEntries = <E2eEntry>[
         'metadata against the live Maven repositories',
   ),
   E2eEntry(
-    'ffi_example',
+    'packages',
+    patterns: ['//ffi_example/...'],
     runs: {
       Os.macos:
           'native_deps libraries and Native Assets code assets linked by the '
           'Apple toolchain into the macOS .app\'s Frameworks and the iOS '
-          'simulator bundle, and, in //plugin_class, a flutter_plugin that '
-          'carries native_deps with a dart_plugin_class, statically linked '
-          'into the iOS app',
+          'simulator bundle, and, in //ffi_example/plugin_class, a '
+          'flutter_plugin that carries native_deps with a dart_plugin_class, '
+          'statically linked into the iOS app',
       Os.linux:
           'native_deps libraries and Native Assets code assets as ELF shared '
           'libraries (with -ldl) in the Linux bundle\'s lib/, and, in '
-          '//plugin_class, a flutter_plugin that carries native_deps with a '
-          'dart_plugin_class, its library bundled into the app',
+          '//ffi_example/plugin_class, a flutter_plugin that carries '
+          'native_deps with a dart_plugin_class, its library bundled into the '
+          'app',
       Os.windows:
           'native_deps libraries and Native Assets code assets as DLLs beside '
-          'the Windows bundle\'s .exe; //plugin_class builds no Windows '
-          'bundle, and its platform-neutral targets build here too',
+          'the Windows bundle\'s .exe; //ffi_example/plugin_class builds no '
+          'Windows bundle, and its platform-neutral targets build here too',
     },
   ),
   E2eEntry(

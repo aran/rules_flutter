@@ -7,7 +7,7 @@ load("@rules_flutter//flutter:defs.bzl", "flutter_plugin", "flutter_plugin_platf
 flutter_plugin(
     name = "multiply_plugin",
     srcs = ["lib/multiply_plugin.dart"],
-    native_deps = ["//:multiply"],
+    native_deps = ["//ffi_example:multiply"],
     platforms = [
         ":ios",
         ":linux",

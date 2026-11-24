@@ -1269,7 +1269,7 @@ A restart (`R`) is still the reset. If any patch is live, or the rebuilt bundle 
 
 Patches reach apps on macOS, the iOS simulator, iOS devices and Android. On Linux, Windows and the web, a native edit is reported as stale until you restart.
 
-What a `hot_patch` target builds, and what the library exports, is a small contract, documented on the attribute in `flutter/private/flutter_native_library.bzl`. [`e2e/ffi_example`](e2e/ffi_example/BUILD.bazel) implements it by hand for a C library, in `native/mul_hot_patch.c` and `tools/c_patch_tool.dart`. Its `live 3 × 4` line changes on screen when you edit `native/mul.c` and press `r`.
+What a `hot_patch` target builds, and what the library exports, is a small contract, documented on the attribute in `flutter/private/flutter_native_library.bzl`. [`e2e/packages/ffi_example`](e2e/packages/ffi_example/BUILD.bazel) implements it by hand for a C library, in `native/mul_hot_patch.c` and `tools/c_patch_tool.dart`. Its `live 3 × 4` line changes on screen when you edit `native/mul.c` and press `r`.
 
 On the web the same wrapper goes in `flutter_web_bundle`'s `native_modules`, which both serves the `.wasm` module and declares it. The page instantiates the module once, and a hot reload doesn't re-run `main()`, so a native edit is stale there too. A web hot restart does re-run `main()`, so it fetches the module again, with no relaunch.
 
@@ -3514,7 +3514,7 @@ Dart code that imports the plugin goes under the same `select()`, in a `flutter_
 
 A plugin's native code is a target of its own. Swift goes in a `flutter_apple_plugin_library`. Kotlin or Java goes in a `flutter_android_plugin_library`, whose `flutter_engine` is a `flutter_android_engine(neverlink = True)`: the plugin compiles against the engine, and each app ships an engine for its own ABI. An Android app that depends on the plugin packages the library, registers its plugin class, and merges its `manifest` (receivers, services, permissions) into the app's. The library gets a `BuildConfig` in its `java_package`, with `DEBUG` and `BUILD_TYPE` as Gradle would set them for the build's mode.
 
-More plugins in the examples: [`e2e/plugin_example/greeting_plugin`](e2e/plugin_example/greeting_plugin/BUILD.bazel) has a Dart plugin class and no native code. [`e2e/ffi_example`](e2e/ffi_example) has plugins built on Native Assets, and [`multiply_plugin`](e2e/ffi_example/multiply_plugin/BUILD.bazel) there has a Dart plugin class with `native_deps`.
+More plugins in the examples: [`e2e/plugin_example/greeting_plugin`](e2e/plugin_example/greeting_plugin/BUILD.bazel) has a Dart plugin class and no native code. [`e2e/packages/ffi_example`](e2e/packages/ffi_example) has plugins built on Native Assets, and [`multiply_plugin`](e2e/packages/ffi_example/multiply_plugin/BUILD.bazel) there has a Dart plugin class with `native_deps`.
 
 ### flutter_application_variant
 
@@ -4991,7 +4991,7 @@ The `e2e/` directory holds working workspaces, each with its own tests:
 | `e2e/hello_world` | A minimal app on every platform: kernel, AOT, assets, tests, profile builds, macOS, iOS, Android, Linux, Windows and web. |
 | `e2e/packages/asset_bundle` | Every asset a pubspec declares reaching the bundle under the key, variants and platforms `flutter build` gives it. |
 | `e2e/packages/codegen` | Per-file and aggregate code generation, generated code in dependency packages, and hot reload over generated sources. |
-| `e2e/ffi_example` | Every way a Flutter app carries native code: Dart Native Assets, `native_deps`, and a `flutter_plugin` with a Dart plugin class and `native_deps` (`plugin_class`), plus native hot patching. |
+| `e2e/packages/ffi_example` | Every way a Flutter app carries native code: Dart Native Assets, `native_deps`, and a `flutter_plugin` with a Dart plugin class and `native_deps` (`plugin_class`), plus native hot patching. |
 | `e2e/plugin_example` | Pub plugins from the hub, plugins that register a Dart class or a native one, and Android plugin Maven dependencies. |
 | `e2e/pub_resolve` | A monorepo app whose `path:` packages, and a fork of a hosted one, are workspace targets mapped with `resolve`. |
 | `e2e/packages/dual_hub` | Two pub hubs in one module that differ on a package version: one repository per package, at the higher version. |

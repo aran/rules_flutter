@@ -1,9 +1,9 @@
 # A Dart plugin class and `native_deps` together, the third way a plugin
-# carries native code in this workspace (beside `//add_plugin`, a Native Assets
-# code asset, and `//mul_plugin`, `native_deps` alone).
+# carries native code in this workspace (beside `//ffi_example/add_plugin`, a Native Assets
+# code asset, and `//ffi_example/mul_plugin`, `native_deps` alone).
 #
-# `//multiply_plugin` registers a `dart_plugin_class` on every platform and ships
-# its `//:multiply` library through `native_deps`. The generated registrant
+# `//ffi_example/multiply_plugin` registers a `dart_plugin_class` on every platform and ships
+# its `//ffi_example:multiply` library through `native_deps`. The generated registrant
 # calls `MultiplyPlugin.registerWith()` at startup, and Dart opens the library
 # by its per-platform name: a loose `libmultiply.dylib`/`.so` in the bundle on
 # macOS and Linux, and on iOS the code linked statically into the app binary and
@@ -11,7 +11,7 @@
 #
 # The app is hand-assembled from the Tier-2 `_gen` targets on macOS and iOS and
 # built with `flutter_linux_app` on Linux. There is no Windows bundle here:
-# `//:ffi_windows` is this workspace's Windows app.
+# `//ffi_example:ffi_windows` is this workspace's Windows app.
 
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@rules_apple//apple:ios.bzl", "ios_application")
@@ -55,8 +55,8 @@ flutter_application(
     main = "lib/main.dart",
     package = ":pubspec-metadata",
     deps = [
-        "//multiply_plugin",
-        "@deps//:material_ui",
+        "//ffi_example/multiply_plugin",
+        "@ffi_deps//:material_ui",
         "@rules_flutter//flutter:material_icons",
     ],
 )
@@ -175,7 +175,7 @@ _IOS_DEPS = [
     # FFI C library (dart:ffi). alwayslink keeps symbols referenced only
     # from Dart; on iOS the native code links statically into the app binary
     # and Dart reaches it through DynamicLibrary.process().
-    "//:multiply_cc",
+    "//ffi_example:multiply_cc",
 ]
 
 ios_application(
@@ -195,14 +195,14 @@ ios_application(
 # the simulator's `:plugin_class_ios` above rather than re-deriving them.
 #
 # Signed with the developer's own profile, which is not in this repository:
-# `//plugin_class:device_profile` is a flag whose default fails with the setup
-# steps (copy device.example/ to the git-ignored device/, then set
-# `--//plugin_class:device_profile=//plugin_class/device:profile` in
-# .bazelrc.user). The flag keeps `bazel query 'deps(//...)'` from following a
-# label into the //plugin_class/device package a fresh clone lacks. The target
-# is `manual`, so `bazel build //...` skips it. (`//:ffi_ios_device` is the
-# workspace's other device build, signed with a stand-in profile and never run
-# on a device.)
+# `:device_profile` is a flag whose default fails with the setup steps (copy
+# device.example/ to the git-ignored device/, then set
+# `--//ffi_example/plugin_class:device_profile=//ffi_example/plugin_class/device:profile`
+# in the module's .bazelrc.user). The flag keeps `bazel query 'deps(//...)'`
+# from following a label into the device package a fresh clone lacks. The
+# target is `manual`, so `bazel build //...` skips it.
+# (`//ffi_example:ffi_ios_device` is the other device build here, signed with a
+# stand-in profile and never run on a device.)
 device_profile()
 
 ios_application(
@@ -255,8 +255,8 @@ build_test(
     name = "plugin_class_build_test",
     targets = [
         ":plugin_class_app",
-        "//:multiply",
-        "//multiply_plugin",
+        "//ffi_example:multiply",
+        "//ffi_example/multiply_plugin",
     ],
 )
 
@@ -278,16 +278,17 @@ build_test(
     targets = [":plugin_class_linux"],
 )
 
-# Static analysis over this app's Dart, under the workspace's lint ruleset
-# (`//:analysis_config`). The app rule is a bundle and carries no DartInfo, so
-# the sources are declared once more as a library for the analyzer to stage.
+# Static analysis over this app's Dart, under `//ffi_example`'s lint ruleset
+# (the module's `//:analysis_config`). The app rule is a bundle and carries no
+# DartInfo, so the sources are declared once more as a library for the
+# analyzer to stage.
 flutter_library(
     name = "app_lib",
     srcs = glob(["lib/**/*.dart"]),
     package = ":pubspec-metadata",
     deps = [
-        "//multiply_plugin",
-        "@deps//:material_ui",
+        "//ffi_example/multiply_plugin",
+        "@ffi_deps//:material_ui",
         "@rules_flutter//flutter:material_icons",
     ],
 )

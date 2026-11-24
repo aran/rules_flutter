@@ -4,12 +4,12 @@ load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata")
 dart_package_metadata(
     name = "pubspec-metadata",
     package_name = "count_a",
-    code_assets = ["//:count_a_own"],
+    code_assets = ["//ffi_example:count_a_own"],
 )
 
 # A bindings package with a standalone library of its own, as a bridge declares
-# one for its own tests. `//:ffi_app` serves this package's id from the
-# combined `//:counter` instead.
+# one for its own tests. `//ffi_example:ffi_app` serves this package's id from the
+# combined `//ffi_example:counter` instead.
 dart_library(
     name = "count_a",
     srcs = ["lib/count_a.dart"],

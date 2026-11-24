@@ -21,7 +21,7 @@ import 'dev_tool_e2e_harness.dart';
 import 'editable_workspace.dart';
 
 /// The app under test.
-const _app = E2eApp('ffi_example');
+const _app = E2eApp('packages', 'ffi_example');
 
 /// A platform this test drives: where the app runs and what its launch is
 /// called, and the output group of the bundle parts its restart builds.
@@ -71,7 +71,7 @@ void main() {
 
             final dt = await startDevTool(
               workspace: ws.root,
-              target: platform.target,
+              target: ws.label(platform.target),
               device: platform.device,
               // Never pass `viaDartRun` here, whatever the default becomes: this
               // workspace is itself a pub package whose deps carry native-asset
@@ -213,7 +213,7 @@ void main() {
 
             final dt = await startDevTool(
               workspace: ws.root,
-              target: platform.target,
+              target: ws.label(platform.target),
               device: platform.device,
             );
             await dt.waitForEvent(
@@ -283,7 +283,7 @@ void main() {
 
             final dt = await startDevTool(
               workspace: ws.root,
-              target: platform.target,
+              target: ws.label(platform.target),
               device: platform.device,
             );
             await dt.waitForEvent(

@@ -1,16 +1,17 @@
-# How native code reaches a Flutter app, each way in a package of its own:
+# How native code reaches a Flutter app, each way in a package of its own
+# below `//ffi_example`:
 #
-#   //add_plugin        a Native Assets code asset, bound with `@Native`
-#   //mul_plugin        `native_deps` alone, opened by its per-platform path
-#   //multiply_plugin   `native_deps` and a `dart_plugin_class`, statically
-#                       linked on iOS (the app is `//plugin_class`)
-#   //sub_asset, //prebuilt_asset, //count_a, //count_b
-#                       code assets from a wrapper rule, a prebuilt file and one
-#                       library bound under two ids
-#   //chain_asset       two code assets, one linking the other
-#   //pick              code assets and the link hook that drops one
+#   add_plugin        a Native Assets code asset, bound with `@Native`
+#   mul_plugin        `native_deps` alone, opened by its per-platform path
+#   multiply_plugin   `native_deps` and a `dart_plugin_class`, statically
+#                     linked on iOS (the app is `plugin_class`)
+#   sub_asset, prebuilt_asset, count_a, count_b
+#                     code assets from a wrapper rule, a prebuilt file and one
+#                     library bound under two ids
+#   chain_asset       two code assets, one linking the other
+#   pick              code assets and the link hook that drops one
 #
-# The app below uses all of them but `//multiply_plugin`, and this file builds
+# The app below uses all of them but `multiply_plugin`, and this file builds
 # its bundles on every platform, with the runtime tests that load the libraries.
 # Hot patching of `mul`, `sub` and `counter` is further down.
 
@@ -19,7 +20,7 @@ load("@rules_apple//apple:ios.bzl", "ios_application")
 load("@rules_apple//apple:macos.bzl", "macos_application")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_cc//cc:cc_shared_library.bzl", "cc_shared_library")
-load("@rules_dart//dart:defs.bzl", "dart_analysis_config", "dart_analysis_options", "dart_analysis_test", "dart_binary", "dart_code_asset", "dart_test")
+load("@rules_dart//dart:defs.bzl", "dart_analysis_options", "dart_analysis_test", "dart_binary", "dart_code_asset", "dart_test")
 load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata", "flutter_application", "flutter_library", "flutter_native_library")
 load(
     "@rules_flutter//flutter:ios.bzl",
@@ -65,18 +66,18 @@ cc_library(
 
 cc_shared_library(
     name = "add",
-    visibility = ["//add_plugin:__pkg__"],
+    visibility = ["//ffi_example/add_plugin:__pkg__"],
     deps = [":add_cc"],
 )
 
-# `multiply` belongs to `//multiply_plugin`, a plugin that also has a Dart
-# plugin class; `//plugin_class` is the app that uses it, which on iOS links
+# `multiply` belongs to `//ffi_example/multiply_plugin`, a plugin that also has a Dart
+# plugin class; `//ffi_example/plugin_class` is the app that uses it, which on iOS links
 # `:multiply_cc` statically.
 cc_library(
     name = "multiply_cc",
     srcs = ["native/multiply.c"],
     hdrs = ["native/multiply.h"],
-    visibility = ["//plugin_class:__pkg__"],
+    visibility = ["//ffi_example/plugin_class:__pkg__"],
     # alwayslink ensures the linker keeps symbols even when only
     # referenced via dart:ffi (no static ObjC/Swift references).
     alwayslink = True,
@@ -85,8 +86,8 @@ cc_library(
 cc_shared_library(
     name = "multiply",
     visibility = [
-        "//multiply_plugin:__pkg__",
-        "//plugin_class:__pkg__",
+        "//ffi_example/multiply_plugin:__pkg__",
+        "//ffi_example/plugin_class:__pkg__",
     ],
     deps = [":multiply_cc"],
 )
@@ -153,13 +154,13 @@ flutter_native_library(
     binding_contract = ["native/mul.h"],
     hot_patch = ":mul_hot_patch",
     library = ":mul",
-    visibility = ["//mul_plugin:__pkg__"],
+    visibility = ["//ffi_example/mul_plugin:__pkg__"],
 )
 
 # `sub` is patchable the same way, and reaches the app the way a bridge
 # generator's library does: as a Dart code asset, from a rule that is not
 # rules_dart's (`code_asset.bzl`), on a `dart_library` that owns its asset id
-# (`//sub_asset`), and called through `@Native`. The wrapper goes in that
+# (`//ffi_example/sub_asset`), and called through `@Native`. The wrapper goes in that
 # package's `code_assets`, where the bare asset would have gone, and an edit to
 # `native/sub.c` reaches a running app on a hot reload exactly as one to
 # `native/mul.c` does.
@@ -219,14 +220,14 @@ flutter_native_library(
     binding_contract = ["native/sub.h"],
     hot_patch = ":sub_hot_patch",
     library = ":sub_code_asset",
-    visibility = ["//sub_asset:__pkg__"],
+    visibility = ["//ffi_example/sub_asset:__pkg__"],
 )
 
 # A prebuilt library: a plain file with no `CcSharedLibraryInfo`, linked from
 # nothing the build knows, as a vendored `.so`/`.dylib`/`.dll` or an
 # `http_file` is (`prebuilt_library.bzl`). Taken from a `cc_shared_library` so
 # it is built for whichever platform the app is, with no checked-in binary.
-# It reaches the app as the code asset of `//prebuilt_asset`.
+# It reaches the app as the code asset of `//ffi_example/prebuilt_asset`.
 cc_library(
     name = "negate_cc",
     srcs = ["native/negate.c"],
@@ -246,7 +247,7 @@ dart_code_asset(
     name = "negate_asset",
     asset_id = "package:prebuilt_asset/negate",
     file = ":negate_prebuilt",
-    visibility = ["//prebuilt_asset:__pkg__"],
+    visibility = ["//ffi_example/prebuilt_asset:__pkg__"],
 )
 
 # One counter, bound by two packages under two asset ids. Each package declares
@@ -320,7 +321,7 @@ c_hot_patch(
         name = "count_%s_%s" % (package, which),
         asset_id = "package:count_%s/count_%s" % (package, package),
         file = library,
-        visibility = ["//count_%s:__pkg__" % package],
+        visibility = ["//ffi_example/count_%s:__pkg__" % package],
     )
     for package in [
         "a",
@@ -382,7 +383,7 @@ cc_shared_library(
         name = "chain_%s_asset" % which,
         asset_id = "package:chain_asset/" + which,
         file = ":chain_" + which,
-        visibility = ["//chain_asset:__pkg__"],
+        visibility = ["//ffi_example/chain_asset:__pkg__"],
     )
     for which in [
         "base",
@@ -432,20 +433,20 @@ flutter_application(
     native_deps = [":linked_top"],
     package = ":pubspec-metadata",
     deps = [
-        "//add_plugin",
-        "//chain_asset",
-        "//count_a",
-        "//count_b",
-        "//mul_plugin",
-        "//pick",
-        "//prebuilt_asset",
-        "//sub_asset",
+        "//ffi_example/add_plugin",
+        "//ffi_example/chain_asset",
+        "//ffi_example/count_a",
+        "//ffi_example/count_b",
+        "//ffi_example/mul_plugin",
+        "//ffi_example/pick",
+        "//ffi_example/prebuilt_asset",
+        "//ffi_example/sub_asset",
         # No code asset is named anywhere in this workspace. drift pulls
         # package:sqlite3, and the curated registry attaches sqlite3's
         # Bazel-built library to that package, so it arrives here the way pub's
         # own hook output would.
-        "@deps//:drift",
-        "@deps//:material_ui",
+        "@ffi_deps//:drift",
+        "@ffi_deps//:material_ui",
         "@rules_flutter//flutter:material_icons",
     ],
 )
@@ -824,8 +825,8 @@ build_test(
         ":ffi_app",
         ":add",
         ":mul",
-        "//add_plugin",
-        "//mul_plugin",
+        "//ffi_example/add_plugin",
+        "//ffi_example/mul_plugin",
     ],
 )
 
@@ -847,22 +848,16 @@ build_test(
     targets = [":ffi_windows"],
 )
 
-# The workspace's lint ruleset, bundled with the pub package whose YAML its
+# The package's lint ruleset, bundled with the pub package whose YAML its
 # `include:` resolves against. Named here rather than in a library's `deps`: a
 # lint ruleset is not a dependency of the code it lints, and listing it there
-# carries it into the `DartInfo` of every binary and test downstream.
+# carries it into the `DartInfo` of every binary and test downstream. Listed in
+# the module's `//:analysis_config`.
 dart_analysis_options(
     name = "options",
     src = "analysis_options.yaml",
-    deps = ["@deps//:very_good_analysis"],
-)
-
-# Every `analysis_options.yaml` in this workspace, for the `dart_analyze`
-# aspect `.bazelrc` enables: each Dart file is checked against the nearest
-# listed one above it.
-dart_analysis_config(
-    name = "analysis_config",
-    options = [":options"],
+    visibility = ["//:__pkg__"],
+    deps = ["@ffi_deps//:very_good_analysis"],
 )
 
 # Static analysis over this example's Dart. The app rule is a bundle and
@@ -873,16 +868,16 @@ flutter_library(
     srcs = glob(["lib/**/*.dart"]),
     package = ":pubspec-metadata",
     deps = [
-        "//add_plugin",
-        "//chain_asset",
-        "//count_a",
-        "//count_b",
-        "//mul_plugin",
-        "//pick",
-        "//prebuilt_asset",
-        "//sub_asset",
-        "@deps//:drift",
-        "@deps//:material_ui",
+        "//ffi_example/add_plugin",
+        "//ffi_example/chain_asset",
+        "//ffi_example/count_a",
+        "//ffi_example/count_b",
+        "//ffi_example/mul_plugin",
+        "//ffi_example/pick",
+        "//ffi_example/prebuilt_asset",
+        "//ffi_example/sub_asset",
+        "@ffi_deps//:drift",
+        "@ffi_deps//:material_ui",
         "@rules_flutter//flutter:material_icons",
     ],
 )

@@ -1,4 +1,4 @@
-"E2e regression: what a package brings. `//package_assets` is what a package declares besides its Dart code (data assets, a hand-linked code asset, link hooks over recorded uses); `//dual_hub` is two pub hubs sharing packages; `//asset_bundle` (with `//:app_root`, an app at the module root) is every asset a pubspec declares reaching the bundle under the key, variants and platform set `flutter build` gives it; `//codegen` is generated code (dart_codegen, dart_aggregate_codegen, gen-l10n, go_router) in an app and its dependency packages, with a macOS runner for hot reload over an assembled .pkgsrcs package."
+"E2e regression: what a package brings. `//package_assets` is what a package declares besides its Dart code (data assets, a hand-linked code asset, link hooks over recorded uses); `//dual_hub` is two pub hubs sharing packages; `//asset_bundle` (with `//:app_root`, an app at the module root) is every asset a pubspec declares reaching the bundle under the key, variants and platform set `flutter build` gives it; `//ffi_example` is every way a Flutter app carries native code (Native Assets, `native_deps`, a plugin with a Dart plugin class and `native_deps`, native hot patching); `//codegen` is generated code (dart_codegen, dart_aggregate_codegen, gen-l10n, go_router) in an app and its dependency packages, with a macOS runner for hot reload over an assembled .pkgsrcs package."
 
 module(name = "rules_flutter_e2e_packages")
 
@@ -38,6 +38,10 @@ flutter_pub.from_lock(
     lock = "//asset_bundle:pubspec.lock",
 )
 flutter_pub.from_lock(
+    name = "ffi_deps",
+    lock = "//ffi_example:pubspec.lock",
+)
+flutter_pub.from_lock(
     name = "codegen_deps",
     lock = "//codegen:pubspec.lock",
 )
@@ -74,9 +78,9 @@ flutter_pub.from_lock(
     lock = "//dual_hub/hub_b:pubspec.lock",
 )
 
-use_repo(flutter, "flutter_macos_engine", "flutter_web_sdk")
+use_repo(flutter, "flutter_ios_engine", "flutter_macos_engine", "flutter_web_sdk")
 
-use_repo(flutter_pub, "asset_bundle_deps", "codegen_deps", "hub_a", "hub_b", "package_assets_deps")
+use_repo(flutter_pub, "asset_bundle_deps", "codegen_deps", "ffi_deps", "hub_a", "hub_b", "package_assets_deps")
 
 # The packages `//asset_bundle/registry` holds, served as a pub registry and
 # fetched by the repository rule that fetches a pub.dev package.
