@@ -3,15 +3,14 @@ load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata")
 
 dart_package_metadata(
     name = "pubspec-metadata",
-    package_name = "prebuilt_asset",
-    code_assets = ["//:negate_asset"],
+    package_name = "count_b",
+    code_assets = ["//android_example:count_b_own"],
 )
 
-# A package whose code asset is a prebuilt library file, as a vendored or
-# downloaded `.so` is: see `//:negate_prebuilt`.
+# The second package; see `//android_example/count_a`.
 dart_library(
-    name = "prebuilt_asset",
-    srcs = ["lib/prebuilt_asset.dart"],
+    name = "count_b",
+    srcs = ["lib/count_b.dart"],
     package = ":pubspec-metadata",
     visibility = ["//visibility:public"],
 )

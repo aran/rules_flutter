@@ -49,20 +49,20 @@ MIRRORED = {
     # Native sources: the dev loop watches a native library's declared sources
     # by their workspace paths, so they stay files of the workspace.
     "native/add.c": [
-        "e2e/android_example/native/add.c",
+        "e2e/apps/android_example/native/add.c",
         "e2e/packages/ffi_example/native/add.c",
         "e2e/apps/macos_example/native/add.c",
     ],
     "native/add.h": [
-        "e2e/android_example/native/add.h",
+        "e2e/apps/android_example/native/add.h",
         "e2e/apps/macos_example/native/add.h",
     ],
     "native/counter.c": [
-        "e2e/android_example/native/counter.c",
+        "e2e/apps/android_example/native/counter.c",
         "e2e/packages/codegen/shared_counter/native/counter.c",
     ],
     "native/counter.h": [
-        "e2e/android_example/native/counter.h",
+        "e2e/apps/android_example/native/counter.h",
         "e2e/packages/codegen/shared_counter/native/counter.h",
     ],
 }

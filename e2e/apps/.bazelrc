@@ -35,6 +35,15 @@ common --@rules_android//flags:android_platforms=@rules_android//:arm64-v8a
 # whole, unshrunk desugar_jdk_libs runtime into every APK.
 common --@rules_android//flags:desugar_java8_libs=false
 
+# This module, alone of the e2e modules, is set up for remote execution
+# (README, "Remote execution"), for android_example's sake: the setting below,
+# and the rules_go patch its MODULE.bazel applies.
+#
+# Start py_binary tools with their hermetic interpreter, not python3 from
+# PATH, which a remote worker does not have. The canonical label needs no
+# direct bazel_dep on rules_python.
+common --@@rules_python+//python/config_settings:bootstrap_impl=script
+
 # A named config for the dev tool's `--config` e2e test: the define it sets
 # reaches macos_example's app only if the tool passes the config to its builds.
 build:e2e_define --@rules_dart//dart:extra_dart_defines=E2E_MESSAGE=from,config
@@ -78,6 +87,14 @@ common --@rules_dart//dart:analysis_config=//:analysis_config
 # machine (rules_dart README, "Faster tests and builds"). `build`, not `test`:
 # see the root .bazelrc.
 build --@rules_dart//dart:runner_snapshot
+
+# Tests tagged for what they need from the machine, a desktop session
+# (`requires-gui`), an iOS simulator (`requires-simulator`) or an Android
+# emulator (`requires-emulator`), are built by `bazel test //...` but not run,
+# so that it passes on any host, CI's included. `--config=machine` runs them
+# too (docs/TESTING.md, "What a test needs from the machine").
+test --test_tag_filters=-requires-gui,-requires-simulator,-requires-emulator
+test:machine --test_tag_filters=
 
 # Last, so a checkout's own settings override everything above.
 try-import %workspace%/.bazelrc.user

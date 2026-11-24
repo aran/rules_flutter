@@ -1,4 +1,4 @@
-load("@rules_dart//dart:defs.bzl", "dart_analysis_config", "dart_analysis_options", "dart_analysis_test", "dart_binary")
+load("@rules_dart//dart:defs.bzl", "dart_analysis_options", "dart_analysis_test", "dart_binary")
 load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata", "flutter_application", "flutter_test")
 load("@rules_flutter//flutter:integration_test.bzl", "flutter_android_integration_test", "flutter_ios_simulator_integration_test", "flutter_linux_integration_test", "flutter_macos_integration_test", "flutter_web_integration_test", "flutter_windows_integration_test")
 load(":android_analysis_test.bzl", "android_test_analyzed_test")
@@ -7,17 +7,14 @@ load(":web_tier2.bzl", "web_tier2_test")
 
 exports_files(["pubspec.lock"])
 
-# The workspace's lint ruleset, bundled with the pub package whose YAML its
-# `include:` resolves against, as the other e2e workspaces do.
+# The package's lint ruleset, bundled with the pub package whose YAML its
+# `include:` resolves against, as the other e2e packages do. Listed in the
+# module's `//:analysis_config`.
 dart_analysis_options(
     name = "options",
     src = "analysis_options.yaml",
-    deps = ["@deps//:very_good_analysis"],
-)
-
-dart_analysis_config(
-    name = "analysis_config",
-    options = [":options"],
+    visibility = ["//:__pkg__"],
+    deps = ["@integration_test_deps//:very_good_analysis"],
 )
 
 dart_package_metadata(
@@ -67,7 +64,7 @@ flutter_application(
     ),
     main = "lib/main.dart",
     package = ":pubspec-metadata",
-    deps = ["@deps//:material_ui"],
+    deps = ["@integration_test_deps//:material_ui"],
 )
 
 # The same app as a flavor's target.
@@ -76,14 +73,14 @@ flutter_application(
     flavor = "paid",
     main = "lib/main.dart",
     package = ":pubspec-metadata",
-    deps = ["@deps//:material_ui"],
+    deps = ["@integration_test_deps//:material_ui"],
 )
 
 _TEST_DEPS = [
-    "@deps//:flutter",
-    "@deps//:flutter_test",
-    "@deps//:integration_test",
-    "@deps//:material_ui",
+    "@integration_test_deps//:flutter",
+    "@integration_test_deps//:flutter_test",
+    "@integration_test_deps//:integration_test",
+    "@integration_test_deps//:material_ui",
 ]
 
 # The golden tests' own files. A golden is a function of the platform that
@@ -114,7 +111,7 @@ _MISMATCH_SAYS = [
 
 # -- Tag selection and an empty suite (`flutter_test`) ---------------------
 
-_TAGS_TEST_DEPS = ["@deps//:flutter_test"]
+_TAGS_TEST_DEPS = ["@integration_test_deps//:flutter_test"]
 
 # Three cases, tagged `golden`, `slow` and neither, and
 # `library_tag` on every one. Passes as a whole.
@@ -150,7 +147,7 @@ flutter_test(
     main = "test/no_tests_test.dart",
     package = ":pubspec-metadata",
     tags = ["manual"],
-    deps = ["@deps//:flutter_test"],
+    deps = ["@integration_test_deps//:flutter_test"],
 )
 
 # `--test_env=DART_TEST_TAGS=golden` runs the case tagged so.
@@ -450,7 +447,7 @@ outcome_test(
 
 # A flat swatch compared with `goldens/macOS/swatch.png`: the golden is
 # compared on the host, where the app's `matchesGoldenFile` sends the picture.
-# Regenerated with `bazel run //:macos_golden_test -- --update-goldens`.
+# Regenerated with `bazel run //integration_test:macos_golden_test -- --update-goldens`.
 flutter_macos_integration_test(
     name = "macos_golden_test",
     src = "integration_test/golden_test.dart",
@@ -590,7 +587,7 @@ outcome_test(
 
 # The swatch in a window, against `goldens/windows/swatch.png`: the golden is
 # compared on the host, where the app's `matchesGoldenFile` sends the picture.
-# Regenerated with `bazel run //:windows_golden_test -- --update-goldens`.
+# Regenerated with `bazel run //integration_test:windows_golden_test -- --update-goldens`.
 flutter_windows_integration_test(
     name = "windows_golden_test",
     src = "integration_test/golden_test.dart",
@@ -705,7 +702,7 @@ outcome_test(
 
 # The swatch in a window, against `goldens/linux/swatch.png`: the golden is
 # compared on the host, where the app's `matchesGoldenFile` sends the picture.
-# Regenerated with `bazel run //:linux_golden_test -- --update-goldens`.
+# Regenerated with `bazel run //integration_test:linux_golden_test -- --update-goldens`.
 flutter_linux_integration_test(
     name = "linux_golden_test",
     src = "integration_test/golden_test.dart",
@@ -1056,7 +1053,7 @@ outcome_test(
 # on x86_64, with its hypervisor; skipped on other hosts), built for the image's
 # ABI. The same tests run on an attached phone with
 #
-#     bazel test --config=machine //:android_pass_test //:android_filter_test //:android_red_twin_test \
+#     bazel test --config=machine //integration_test:android_pass_test //integration_test:android_filter_test //integration_test:android_red_twin_test \
 #         --@rules_flutter//flutter/integration_test:android_device=attached \
 #         --test_env=ANDROID_SERIAL=<serial>
 #

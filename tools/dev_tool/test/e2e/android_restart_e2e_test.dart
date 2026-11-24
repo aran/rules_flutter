@@ -24,7 +24,7 @@ import 'dev_tool_e2e_harness.dart';
 import 'editable_workspace.dart';
 
 /// The app under test.
-const _app = E2eApp('android_example');
+const _app = E2eApp('apps', 'android_example');
 
 /// The line `main()` prints, whose suffix the Dart edit changes.
 const _marker = "debugPrint('android_example shared=\$shared');";
@@ -41,7 +41,7 @@ void main() {
       print('e2e: Android device ${probe.serial} (via ${probe.adb})');
       final dt = await startDevTool(
         workspace: ws.root,
-        target: target,
+        target: ws.label(target),
         device: 'android:${probe.serial}',
       );
       await dt.waitForEvent(
@@ -323,7 +323,7 @@ void main() {
       final ws = await editableWorkspace(_app);
       final dt = await startDevTool(
         workspace: ws.root,
-        target: ':app',
+        target: ws.label(':app'),
         device: 'android:${probe.serial}',
         extraArgs: ['--start-paused'],
       );

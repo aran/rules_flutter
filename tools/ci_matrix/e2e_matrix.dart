@@ -326,7 +326,8 @@ const e2eEntries = <E2eEntry>[
     skips: {Os.macos: _webElsewhere, Os.windows: _webElsewhere},
   ),
   E2eEntry(
-    'android_example',
+    'apps',
+    patterns: ['//android_example/...'],
     runs: {
       Os.linux:
           'Android app variants (a second app, permissions, the Bazel-generated '
@@ -374,7 +375,8 @@ const e2eEntries = <E2eEntry>[
   // `bazel test` (docs/TESTING.md, "What a test needs from the machine"). The
   // Linux and web tests need none of these, on the pinned Linux runtime.
   E2eEntry(
-    'integration_test',
+    'apps',
+    patterns: ['//integration_test/...'],
     runs: {
       Os.macos:
           'the integration test rules building: the bootstrap, the variant of '

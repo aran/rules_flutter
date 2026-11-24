@@ -903,7 +903,9 @@ dart_analysis_config(
     name = "analysis_config",
     options = [
         ":options",
+        "//android_example:options",
         "//desktop_example:options",
+        "//integration_test:options",
         "//ios_example:options",
         "//macos_example:options",
         "//multi_window_example:options",

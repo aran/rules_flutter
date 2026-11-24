@@ -4,7 +4,7 @@ load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_import.bzl", "cc_import")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_cc//cc:cc_shared_library.bzl", "cc_shared_library")
-load("@rules_dart//dart:defs.bzl", "dart_analysis_config", "dart_analysis_options", "dart_analysis_test", "dart_code_asset", "dart_test")
+load("@rules_dart//dart:defs.bzl", "dart_analysis_options", "dart_analysis_test", "dart_code_asset", "dart_test")
 load(
     "@rules_flutter//flutter:android.bzl",
     "flutter_android_aar",
@@ -73,7 +73,7 @@ cc_library(
         name = "count_%s_%s" % (package, which),
         asset_id = "package:count_%s/count_%s" % (package, package),
         file = library,
-        visibility = ["//count_%s:__pkg__" % package],
+        visibility = ["//android_example/count_%s:__pkg__" % package],
     )
     for package in [
         "a",
@@ -91,7 +91,7 @@ cc_library(
 # A prebuilt library: a plain file with no `CcSharedLibraryInfo`, as a vendored
 # `.so` or an `http_file` is. Taken from a `cc_shared_library` so it is built
 # for each ABI the APK carries, with no checked-in binary per ABI. It reaches
-# the app as the code asset of `//prebuilt_asset`; see `lib/negate_ffi.dart`.
+# the app as the code asset of `//android_example/prebuilt_asset`; see `lib/negate_ffi.dart`.
 cc_library(
     name = "negate_cc",
     srcs = ["native/negate.c"],
@@ -112,7 +112,7 @@ dart_code_asset(
     name = "negate_asset",
     asset_id = "package:prebuilt_asset/negate",
     file = ":negate_prebuilt",
-    visibility = ["//prebuilt_asset:__pkg__"],
+    visibility = ["//android_example/prebuilt_asset:__pkg__"],
 )
 
 dart_package_metadata(
@@ -138,10 +138,10 @@ flutter_application(
     native_deps = [":add"],
     package = ":pubspec-metadata",
     deps = [
-        "//count_a",
-        "//count_b",
-        "//prebuilt_asset",
-        "@deps//:material_ui",
+        "//android_example/count_a",
+        "//android_example/count_b",
+        "//android_example/prebuilt_asset",
+        "@android_deps//:material_ui",
         "@rules_flutter//flutter:material_icons",
     ],
 )
@@ -154,7 +154,7 @@ flutter_application(
     testonly = True,
     main = "lib/testonly_main.dart",
     package = ":pubspec-metadata",
-    deps = ["@deps//:flutter"],
+    deps = ["@android_deps//:flutter"],
 )
 
 # =============================================================================
@@ -455,7 +455,7 @@ build_test(
     targets = [":lint_clean_android"],
 )
 
-# Property: `bazel mobile-install //:app` builds what it installs. rules_android's
+# Property: `bazel mobile-install //android_example:app` builds what it installs. rules_android's
 # aspect walks the app's graph as that command does, so a rule it cannot walk
 # fails here rather than on a developer's device.
 mobile_install_build(
@@ -695,22 +695,16 @@ dart_analysis_test(
     targets = [":verify_android_app_test"],
 )
 
-# The workspace's lint ruleset, bundled with the pub package whose YAML its
+# The package's lint ruleset, bundled with the pub package whose YAML its
 # `include:` resolves against. Named here rather than in a library's `deps`: a
 # lint ruleset is not a dependency of the code it lints, and listing it there
-# carries it into the `DartInfo` of every binary and test downstream.
+# carries it into the `DartInfo` of every binary and test downstream. Listed in
+# the module's `//:analysis_config`.
 dart_analysis_options(
     name = "options",
     src = "analysis_options.yaml",
-    deps = ["@deps//:very_good_analysis"],
-)
-
-# Every `analysis_options.yaml` in this workspace, for the `dart_analyze`
-# aspect `.bazelrc` enables: each Dart file is checked against the nearest
-# listed one above it.
-dart_analysis_config(
-    name = "analysis_config",
-    options = [":options"],
+    visibility = ["//:__pkg__"],
+    deps = ["@android_deps//:very_good_analysis"],
 )
 
 # Static analysis over this example's Dart. The app rule is a bundle and
@@ -721,7 +715,7 @@ flutter_library(
     srcs = glob(["lib/**/*.dart"]),
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:flutter",
-        "@deps//:material_ui",
+        "@android_deps//:flutter",
+        "@android_deps//:material_ui",
     ],
 )

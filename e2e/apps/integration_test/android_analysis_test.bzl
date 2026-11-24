@@ -15,16 +15,17 @@ def _impl(ctx):
     asserts.true(env, DartAnalyzableInfo in target, "the test gives the analyzer its program's files")
     if DartAnalyzableInfo in target:
         entries = [f.short_path for f in target[DartAnalyzableInfo].entry_srcs.to_list()]
+        src = ctx.label.package + "/" + ctx.attr.src if ctx.label.package else ctx.attr.src
         asserts.true(
             env,
-            ctx.attr.src in entries,
-            "the test file %s is among the program's own: %s" % (ctx.attr.src, entries),
+            src in entries,
+            "the test file %s is among the program's own: %s" % (src, entries),
         )
     return analysistest.end(env)
 
 android_test_analyzed_test = analysistest.make(
     _impl,
     attrs = {
-        "src": attr.string(doc = "The test file's short path."),
+        "src": attr.string(doc = "The test file's path in the test's package."),
     },
 )

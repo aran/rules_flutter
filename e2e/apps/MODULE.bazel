@@ -1,4 +1,4 @@
-"E2e regression: Flutter apps per platform, what the platform rules make. `//macos_example`, `//ios_example` and `//multi_window_example` are full macOS and iOS apps composed with rules_apple and rules_swift (multi-window and multi-scene with FlutterEngineGroup for the last); the root package is hello_world, a minimal app on every platform (kernel, AOT, assets, tests, profile builds, macOS, iOS, Android, Linux, Windows and web), at the module root as `flutter create` lays one out; `//web_example` is web applications (WASM only, WASM with a JS fallback, and JS); `//desktop_example` is Linux and Windows desktop apps, each with the runner flutter create makes, a Bazel-generated runner and (on Windows) a custom cc_binary runner."
+"E2e regression: Flutter apps per platform, what the platform rules make. `//android_example` is an Android APK built three ways, with APK content checks; `//integration_test` is package:integration_test suites run in a real app, reported per test, by `flutter_*_integration_test`; `//macos_example`, `//ios_example` and `//multi_window_example` are full macOS and iOS apps composed with rules_apple and rules_swift (multi-window and multi-scene with FlutterEngineGroup for the last); the root package is hello_world, a minimal app on every platform (kernel, AOT, assets, tests, profile builds, macOS, iOS, Android, Linux, Windows and web), at the module root as `flutter create` lays one out; `//web_example` is web applications (WASM only, WASM with a JS fallback, and JS); `//desktop_example` is Linux and Windows desktop apps, each with the runner flutter create makes, a Bazel-generated runner and (on Windows) a custom cc_binary runner."
 
 module(name = "rules_flutter_e2e_apps")
 
@@ -10,6 +10,7 @@ bazel_dep(name = "rules_apple", version = "5.4.0")
 bazel_dep(name = "rules_swift", version = "4.2.2")
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_cc", version = "0.2.28")
+bazel_dep(name = "rules_kotlin", version = "2.4.21")
 bazel_dep(name = "rules_swift_package_manager", version = "1.25.0")
 
 # rules_apple 5.4.0's macos_extension has no `app_intents` attribute, so a
@@ -35,12 +36,20 @@ flutter.toolchain(flutter_version = "3.50.0")
 
 flutter_pub = use_extension("@rules_flutter//flutter/pub:extensions.bzl", "pub")
 flutter_pub.from_lock(
+    name = "android_deps",
+    lock = "//android_example:pubspec.lock",
+)
+flutter_pub.from_lock(
     name = "desktop_deps",
     lock = "//desktop_example:pubspec.lock",
 )
 flutter_pub.from_lock(
     name = "hello_world_deps",
     lock = "//:pubspec.lock",
+)
+flutter_pub.from_lock(
+    name = "integration_test_deps",
+    lock = "//integration_test:pubspec.lock",
 )
 flutter_pub.from_lock(
     name = "ios_deps",
@@ -71,7 +80,7 @@ flutter_pub.from_lock(
 
 use_repo(flutter, "flutter_ios_engine", "flutter_macos_engine", "flutter_web_sdk")
 
-use_repo(flutter_pub, "desktop_deps", "hello_world_deps", "ios_deps", "macos_deps", "multi_window_deps", "web_deps")
+use_repo(flutter_pub, "android_deps", "desktop_deps", "hello_world_deps", "integration_test_deps", "ios_deps", "macos_deps", "multi_window_deps", "web_deps")
 
 # Android, as the README's Android section sets it up.
 bazel_dep(name = "rules_android", version = "0.8.1")
@@ -110,6 +119,21 @@ single_version_override(
         # rules_android release does.
         "//patches:rules_android_aapt2_command_length.patch",
     ],
+)
+
+# This module is set up for remote execution (README, "Remote execution"),
+# for android_example's sake: this patch and `bootstrap_impl=script` in
+# .bazelrc. rules_go runs a go_proto_library's protoc step on the first
+# execution platform listed, but builds protoc and its Go plugins for the
+# platform the Go and C++ toolchains resolve to. rules_android's Go tools,
+# built for the Mac, then run Mac binaries on a Linux worker. The patch builds
+# those tools for the platform the step runs on. An override only applies in
+# the root module: an Android app built with remote execution needs it in its
+# own MODULE.bazel. Drop it once a rules_go release does this.
+single_version_override(
+    module_name = "rules_go",
+    patch_strip = 1,
+    patches = ["//patches:rules_go_go_proto_exec_group.patch"],
 )
 
 # The Android SDK and NDK, downloaded at pinned versions and checked against
@@ -201,6 +225,29 @@ swift_deps.bazel_target_add(
 use_repo(swift_deps, "swift_package", "swiftpkg_firebase_ios_sdk")
 
 inject_repo(flutter_pub, "swiftpkg_firebase_ios_sdk")
+
+# What android_example's and integration_test's Android builds declare,
+# joining rules_flutter's artifacts in one resolution, with a lock of this
+# module's.
+maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")
+maven.install(
+    name = "rules_flutter_maven",
+    artifacts = [
+        "androidx.annotation:annotation:1.9.1",
+        "androidx.lifecycle:lifecycle-common:2.10.0",
+        "androidx.test.espresso:espresso-core:3.6.1",
+        "androidx.test:rules:1.6.1",
+        "androidx.test:runner:1.6.2",
+        "com.google.guava:guava:28.1-android",
+    ],
+    known_contributing_modules = ["rules_flutter"],
+    lock_file = "//:rules_flutter_maven_install.json",
+    repositories = [
+        "https://maven.google.com",
+        "https://repo1.maven.org/maven2",
+    ],
+)
+use_repo(maven, "rules_flutter_maven")
 
 # Hermetic C++ toolchain for Linux arm64 execution platforms, so a C++ tool
 # built for the exec platform (zipper, xmllint) can be compiled when Bazel runs

@@ -4,12 +4,12 @@ load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata")
 dart_package_metadata(
     name = "pubspec-metadata",
     package_name = "count_a",
-    code_assets = ["//:count_a_own"],
+    code_assets = ["//android_example:count_a_own"],
 )
 
 # A package with a standalone library of its own under its asset id, as a
-# bridge declares one for its own tests. `//:app_flutter` serves the id from
-# the combined `//:counter` instead.
+# bridge declares one for its own tests. `//android_example:app_flutter` serves the id from
+# the combined `//android_example:counter` instead.
 dart_library(
     name = "count_a",
     srcs = ["lib/count_a.dart"],

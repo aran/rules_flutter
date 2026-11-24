@@ -92,7 +92,7 @@ outcome_test = rule(
             doc = "Whether `xcrun simctl list` must show no simulator the wrapped iOS integration test made, once it has ended, however it ended.",
         ),
         "_outcome_runner": attr.label(
-            default = Label("//:test_outcome_runner"),
+            default = Label("//integration_test:test_outcome_runner"),
             executable = True,
             cfg = "target",
         ),

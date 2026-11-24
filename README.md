@@ -487,7 +487,7 @@ Some builds hit bugs in rulesets that rules_flutter depends on. Until a release 
 | An Android build with [remote execution](#remote-execution) | rules_android's Go tools, when built for the Mac, have a Linux worker run Mac-built `protoc` | `rules_go_go_proto_exec_group.patch` | Not fixed |
 | An iOS or macOS app that links Firebase, with [explicit Clang modules](#explicit-clang-modules-on-macos-and-ios) | Precompiling firebase-ios-sdk's `Firebase` module fails with `'FirebaseCore/FirebaseCore.h' file not found` | Three `swift_deps` target modifications, as [Explicit Clang modules](#explicit-clang-modules-on-macos-and-ios) shows | Not fixed: rules_swift_package_manager builds the dependency as `Package.swift` declares it |
 
-The patches are in [`e2e/android_example/patches/`](e2e/android_example/patches/). Apply each in a `single_version_override` of its module, as [`e2e/android_example/MODULE.bazel`](e2e/android_example/MODULE.bazel) does.
+The patches are in [`e2e/apps/patches/`](e2e/apps/patches/). Apply each in a `single_version_override` of its module, as [`e2e/apps/MODULE.bazel`](e2e/apps/MODULE.bazel) does.
 
 ## Dependencies
 
@@ -1365,7 +1365,7 @@ With `flutter build`, a flavor is a flag, backed by Gradle product flavors and X
 flutter run --flavor paid
 ```
 
-Here a flavor is a target. Give a `flutter_application` a `flavor`, declare one application per flavor, and put the platform targets of each beside it. This mirrors [`e2e/integration_test`](e2e/integration_test/BUILD.bazel):
+Here a flavor is a target. Give a `flutter_application` a `flavor`, declare one application per flavor, and put the platform targets of each beside it. This mirrors [`e2e/apps/integration_test`](e2e/apps/integration_test/BUILD.bazel):
 
 ```starlark
 dart_package_metadata(
@@ -2180,7 +2180,7 @@ rules_jvm_external merges your artifacts with rules_flutter's into the one resol
 - `known_contributing_modules` lists the other modules whose artifacts join yours. Without it, rules_jvm_external prints a notice naming them each time it evaluates the extension. With it, only the listed modules contribute, so a module you add later that declares artifacts for `rules_flutter_maven` has to be added to the list.
 - `repositories` replaces the default, which is Maven Central alone and lacks the androidx artifacts.
 
-Run `REPIN=1 bazel run @rules_flutter_maven//:pin` again after you change the artifacts or bump rules_flutter. The build fails until you do. rules_android's own tools resolve in its own repository, `@rules_android_maven`, with the lock it ships, and need nothing from you. [`e2e/packages/plugin_example/MODULE.bazel`](e2e/packages/plugin_example/MODULE.bazel) is a worked example for plugins, and [`e2e/android_example/MODULE.bazel`](e2e/android_example/MODULE.bazel) for an app's own Kotlin code.
+Run `REPIN=1 bazel run @rules_flutter_maven//:pin` again after you change the artifacts or bump rules_flutter. The build fails until you do. rules_android's own tools resolve in its own repository, `@rules_android_maven`, with the lock it ships, and need nothing from you. [`e2e/packages/MODULE.bazel`](e2e/packages/MODULE.bazel) is a worked example for plugins, and [`e2e/apps/MODULE.bazel`](e2e/apps/MODULE.bazel) for an app's own Kotlin code.
 
 #### Core library desugaring
 
@@ -2295,7 +2295,7 @@ The bundle on its own is rules_android's `android_application`, built from the s
 <details>
 <summary>Composable rules</summary>
 
-`flutter_android_app` is these rules and rules_android's `android_binary`. [`e2e/android_example`](e2e/android_example/BUILD.bazel) builds an app this way as `:app_bazel_runner`.
+`flutter_android_app` is these rules and rules_android's `android_binary`. [`e2e/apps/android_example`](e2e/apps/android_example/BUILD.bazel) builds an app this way as `:app_bazel_runner`.
 
 ```starlark
 load("@rules_flutter//flutter:android.bzl",
@@ -2890,7 +2890,7 @@ unzip -oq bazel-bin/my_app_ios.ipa -d /tmp/ipa && \
   plutil -p "/tmp/ipa/Payload/my_app_ios.app/Info.plist"
 ```
 
-`e2e/apps/macos_example`, `e2e/android_example` and `e2e/apps/ios_example` each have a test that reads the built artifact this way.
+`e2e/apps/macos_example`, `e2e/apps/android_example` and `e2e/apps/ios_example` each have a test that reads the built artifact this way.
 
 ### Add-to-app: iOS and macOS
 
@@ -4997,12 +4997,12 @@ The `e2e/` directory holds working workspaces, each with its own tests:
 | `e2e/packages/dual_hub` | Two pub hubs in one module that differ on a package version: one repository per package, at the higher version. |
 | `e2e/apps/macos_example` | A full macOS app with bundle structure checks. |
 | `e2e/apps/ios_example` | An iOS app. Requires Xcode. |
-| `e2e/android_example` | An Android APK built three ways, with APK content checks. |
+| `e2e/apps/android_example` | An Android APK built three ways, with APK content checks. |
 | `e2e/apps/desktop_example` | One app built for Linux and for Windows, each three ways, with bundle checks. |
 | `e2e/apps/web_example` | WASM-with-JavaScript-fallback, WASM-only and JavaScript web builds with `web_assets`, and a WASM-only app dart2js can't compile. |
 | `e2e/cross_compile_example` | A Linux bundle cross-compiled from macOS. |
 | `e2e/apps/multi_window_example` | Multi-window macOS and multi-scene iOS with `FlutterEngineGroup`. |
-| `e2e/integration_test` | `package:integration_test` suites run in a real app, reported per test. |
+| `e2e/apps/integration_test` | `package:integration_test` suites run in a real app, reported per test. |
 | `e2e/custom_engine` | Builds against a local Flutter checkout and its engine, chosen per build. |
 | `e2e/packages/package_assets` | An app's own package's assets: link hooks deciding which data assets ship, and the Native Assets pipeline end to end with a code asset and a data asset (`own_assets`). |
 | `e2e/external_module` | The published module, from its release archive: every target lists and analyses. |
