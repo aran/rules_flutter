@@ -18,7 +18,7 @@
 
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
-load("@rules_dart//dart:defs.bzl", "dart_analysis_config", "dart_analysis_options", "dart_test")
+load("@rules_dart//dart:defs.bzl", "dart_analysis_options", "dart_test")
 load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata", "flutter_application", "flutter_library")
 load(
     "@rules_flutter//flutter:linux.bzl",
@@ -57,7 +57,7 @@ flutter_application(
     testonly = True,
     main = "lib/testonly_main.dart",
     package = ":pubspec-metadata",
-    deps = ["@deps//:flutter"],
+    deps = ["@desktop_deps//:flutter"],
 )
 
 # =============================================================================
@@ -69,7 +69,7 @@ flutter_application(
     main = "lib/main.dart",
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:material_ui",
+        "@desktop_deps//:material_ui",
         "@rules_flutter//flutter:material_icons",
     ],
 )
@@ -182,7 +182,7 @@ flutter_application(
     main = "lib/main.dart",
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:material_ui",
+        "@desktop_deps//:material_ui",
         "@rules_flutter//flutter:material_icons",
     ],
 )
@@ -314,22 +314,16 @@ dart_test(
 # Static analysis
 # =============================================================================
 
-# The workspace's lint ruleset, bundled with the pub package whose YAML its
+# The package's lint ruleset, bundled with the pub package whose YAML its
 # `include:` resolves against. Named here rather than in a library's `deps`: a
 # lint ruleset is not a dependency of the code it lints, and listing it there
-# carries it into the `DartInfo` of every binary and test downstream.
+# carries it into the `DartInfo` of every binary and test downstream. Listed in
+# the module's `//:analysis_config`.
 dart_analysis_options(
     name = "options",
     src = "analysis_options.yaml",
-    deps = ["@deps//:very_good_analysis"],
-)
-
-# Every `analysis_options.yaml` in this workspace, for the `dart_analyze`
-# aspect `.bazelrc` enables: each Dart file is checked against the nearest
-# listed one above it.
-dart_analysis_config(
-    name = "analysis_config",
-    options = [":options"],
+    visibility = ["//:__pkg__"],
+    deps = ["@desktop_deps//:very_good_analysis"],
 )
 
 # Static analysis over this example's Dart. The app rule is a bundle and
@@ -340,8 +334,8 @@ flutter_library(
     srcs = glob(["lib/**/*.dart"]),
     package = ":pubspec-metadata",
     deps = [
-        "@deps//:flutter",
-        "@deps//:material_ui",
+        "@desktop_deps//:flutter",
+        "@desktop_deps//:material_ui",
         "@rules_flutter//flutter:material_icons",
     ],
 )

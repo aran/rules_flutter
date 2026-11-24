@@ -2626,7 +2626,7 @@ The compiler settings pass through to `flutter_web_bundle`: `profile`, `optimiza
 Two attributes change that:
 
 - `wasm_browsers` names the engines allowed to run the skwasm build. `wasm_browsers = ["blink", "gecko", "webkit"]` serves WebAssembly to Chrome and Edge (`blink`), Firefox (`gecko`) and Safari (`webkit`). Exactly the engines you name are allowed, and unset is Flutter's default. Whether skwasm works well enough in a browser is your judgement, not the rule's. (We measured Safari 27 loading `main.dart.wasm` and rendering it, with `wasm_browsers` naming `webkit`.) The attribute sets `wasmAllowList` in the generated bootstrap. So it is refused alongside a `bootstrap_js` of your own, where you pass `config: {wasmAllowList: {...}}` to `_flutter.loader.load` instead. It is also refused where there is no skwasm build (`compiler = "dart2js"`, `renderer = "canvaskit"`).
-- `js_fallback = False` makes the bundle WebAssembly only. No dart2js compile runs, and nothing the rule generates refers to `main.dart.js`. It is for an app that can't compile under dart2js. dart2js refuses the largest 64-bit integer literal at compile time and throws on `Int64List` at runtime, and the default build fails on the first. `e2e/web_example/int64/wasm_only` is an app that uses both, with `js_fallback = False`. If only part of the app needs WebAssembly, keep the fallback and give dart2js its own variant of that part instead (see [Per-compiler code](#per-compiler-code)).
+- `js_fallback = False` makes the bundle WebAssembly only. No dart2js compile runs, and nothing the rule generates refers to `main.dart.js`. It is for an app that can't compile under dart2js. dart2js refuses the largest 64-bit integer literal at compile time and throws on `Int64List` at runtime, and the default build fails on the first. `e2e/apps/web_example/int64/wasm_only` is an app that uses both, with `js_fallback = False`. If only part of the app needs WebAssembly, keep the fallback and give dart2js its own variant of that part instead (see [Per-compiler code](#per-compiler-code)).
 
 `js_fallback = False` also changes the dev loop. `flutter_bazel run -d chrome` normally compiles with DDC, which produces JavaScript. A WebAssembly-only app would never ship that, so `flutter_bazel run` builds it with dart2wasm instead (see `--wasm` under [The dev tool](#the-dev-tool)). It halves the compile work. `optimization_level_js`, `minify_js`, `frequency_based_minification` and `dump_info` are refused, since nothing would use them.
 
@@ -2680,7 +2680,7 @@ A bundle compiles its program once for each compiler it uses: dart2wasm, dart2js
 
 The program can differ between them. Dart's own way is a conditional import on `dart.library.js_interop`, but that can't give dart2js and dart2wasm different declared types, or different files. For that, each compiler builds its dependencies for its own web platform. One carries the constraint value `@rules_dart//dart/constraints:wasm`, the other `:js`. A library picks its variant with a `select()` on those in its `deps`. This is [rules_dart's mechanism](https://github.com/aran/rules_dart#per-compiler-code), and a Flutter app uses it through `flutter_library` and `flutter_plugin` the same way.
 
-Here a library `ids` is `Int64List` under WebAssembly and `List<int>` under JavaScript. `e2e/web_example/int64` is this app:
+Here a library `ids` is `Int64List` under WebAssembly and `List<int>` under JavaScript. `e2e/apps/web_example/int64` is this app:
 
 ```starlark
 # ids_typed/BUILD.bazel. ids_js/BUILD.bazel is the same, with its own
@@ -2761,7 +2761,7 @@ The platforms are rules_dart's `@rules_dart//dart/platforms:js` and `:wasm`, whi
 
 #### Content-Security-Policy
 
-A `<meta http-equiv="Content-Security-Policy">` in `web/index.html` applies both to the built bundle and to the dev loop (`flutter_bazel run -d chrome`), because the dev loop serves the same page. Measured on `e2e/web_example` with Flutter 3.47:
+A `<meta http-equiv="Content-Security-Policy">` in `web/index.html` applies both to the built bundle and to the dev loop (`flutter_bazel run -d chrome`), because the dev loop serves the same page. Measured on `e2e/apps/web_example` with Flutter 3.47:
 
 | Policy | Built bundle (WebAssembly) | Dev loop (DDC) |
 |---|---|---|
@@ -4998,8 +4998,8 @@ The `e2e/` directory holds working workspaces, each with its own tests:
 | `e2e/macos_example` | A full macOS app with bundle structure checks. |
 | `e2e/ios_example` | An iOS app. Requires Xcode. |
 | `e2e/android_example` | An Android APK built three ways, with APK content checks. |
-| `e2e/desktop_example` | One app built for Linux and for Windows, each three ways, with bundle checks. |
-| `e2e/web_example` | WASM-with-JavaScript-fallback, WASM-only and JavaScript web builds with `web_assets`, and a WASM-only app dart2js can't compile. |
+| `e2e/apps/desktop_example` | One app built for Linux and for Windows, each three ways, with bundle checks. |
+| `e2e/apps/web_example` | WASM-with-JavaScript-fallback, WASM-only and JavaScript web builds with `web_assets`, and a WASM-only app dart2js can't compile. |
 | `e2e/cross_compile_example` | A Linux bundle cross-compiled from macOS. |
 | `e2e/multi_window_example` | Multi-window macOS and multi-scene iOS with `FlutterEngineGroup`. |
 | `e2e/integration_test` | `package:integration_test` suites run in a real app, reported per test. |

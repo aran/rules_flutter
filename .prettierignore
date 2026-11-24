@@ -9,8 +9,8 @@ e2e/**/windows/
 
 # Flutter's web bootstrap templates. `{{flutter_service_worker_version}}` and
 # the other placeholders are not JavaScript until Flutter substitutes them.
-e2e/web_example/custom_boot/
-e2e/web_example/templates/
+e2e/apps/web_example/custom_boot/
+e2e/apps/web_example/templates/
 
 # The web runner files the rules ship, copied from Flutter's own template.
 flutter/private/runners/web/

@@ -20,9 +20,9 @@ flutter_application(
     main = "lib/main.dart",
     package = ":pubspec-metadata",
     deps = [
-        "//nested_assets/lib/widgets",
-        "//nested_assets/ui_kit",
-        "@deps//:material_ui",
+        "//web_example/nested_assets/lib/widgets",
+        "//web_example/nested_assets/ui_kit",
+        "@web_deps//:material_ui",
     ],
 )
 

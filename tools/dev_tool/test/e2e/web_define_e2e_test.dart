@@ -23,7 +23,7 @@ import 'package:test/test.dart';
 import 'dev_tool_e2e_harness.dart';
 
 /// The app under test.
-const _app = E2eApp('web_example');
+const _app = E2eApp('apps', 'web_example');
 
 /// The value `//:app_dev_boot` declares in `web_defines`.
 const _apiUrl = 'https://api.example.com';
@@ -120,7 +120,7 @@ void main() {
         // The one target whose bootstrap comes from a template of its own and
         // carries a define. Everything else in that workspace takes the
         // rule's built-in bootstrap, where a broken define path is invisible.
-        target: ':app_dev_boot',
+        target: '//web_example:app_dev_boot',
         device: 'chrome',
         extraArgs: [
           '--web-port=$webPort',

@@ -18,8 +18,8 @@ flutter_application(
     main = "lib/main.dart",
     package = ":pubspec-metadata",
     deps = [
-        "//int64/ids",
-        "@deps//:flutter",
+        "//web_example/int64/ids",
+        "@web_deps//:flutter",
     ],
 )
 

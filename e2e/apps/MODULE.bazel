@@ -1,10 +1,11 @@
-"E2e test: Flutter web applications (WASM only, WASM with a JS fallback, and JS)"
+"E2e regression: Flutter apps per platform, what the platform rules make. `//web_example` is web applications (WASM only, WASM with a JS fallback, and JS); `//desktop_example` is Linux and Windows desktop apps, each with the runner flutter create makes, a Bazel-generated runner and (on Windows) a custom cc_binary runner."
 
-module(name = "rules_flutter_web_example")
+module(name = "rules_flutter_e2e_apps")
 
 bazel_dep(name = "rules_flutter", version = "0.0.0")
 bazel_dep(name = "rules_dart", version = "0.10.0")
 bazel_dep(name = "bazel_skylib", version = "1.9.2")
+bazel_dep(name = "rules_cc", version = "0.2.28")
 bazel_dep(name = "platforms", version = "1.1.0")
 
 local_path_override(
@@ -17,13 +18,17 @@ flutter.toolchain(flutter_version = "3.50.0")
 
 flutter_pub = use_extension("@rules_flutter//flutter/pub:extensions.bzl", "pub")
 flutter_pub.from_lock(
-    name = "deps",
-    lock = "//:pubspec.lock",
+    name = "desktop_deps",
+    lock = "//desktop_example:pubspec.lock",
+)
+flutter_pub.from_lock(
+    name = "web_deps",
+    lock = "//web_example:pubspec.lock",
 )
 
 use_repo(flutter, "flutter_web_sdk")
 
-use_repo(flutter_pub, "deps")
+use_repo(flutter_pub, "desktop_deps", "web_deps")
 
 # Hermetic C++ toolchain for Linux arm64 execution platforms, so a C++ tool
 # built for the exec platform (zipper, xmllint) can be compiled when Bazel runs

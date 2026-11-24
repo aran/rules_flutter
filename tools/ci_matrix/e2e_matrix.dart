@@ -274,7 +274,8 @@ const e2eEntries = <E2eEntry>[
     },
   ),
   E2eEntry(
-    'web_example',
+    'apps',
+    patterns: ['//web_example/...'],
     runs: {
       Os.linux:
           'the web bundle\'s variants (wasm with JS fallback, wasm-only, '
@@ -426,7 +427,8 @@ const e2eEntries = <E2eEntry>[
   // target is compatible with its own OS only, so each runner skips the
   // other's targets and nothing is analysed on the wrong host.
   E2eEntry(
-    'desktop_example',
+    'apps',
+    patterns: ['//desktop_example/...'],
     runs: {
       Os.linux:
           'Tier-2 Linux rules: the `flutter create` GTK runner, and the '

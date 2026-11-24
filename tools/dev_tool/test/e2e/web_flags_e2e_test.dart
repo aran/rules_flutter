@@ -26,7 +26,7 @@ import '../tls_fixture.dart';
 import 'dev_tool_e2e_harness.dart';
 
 /// The app under test.
-const _app = E2eApp('web_example');
+const _app = E2eApp('apps', 'web_example');
 
 /// A port nothing is listening on right now.
 ///
@@ -194,7 +194,7 @@ void main() {
         workspace: workspace,
         // Its default `--hot` run is the DDC dev loop — the shape with a module
         // server, DWDS, and a resident compiler.
-        target: ':app_wasm',
+        target: '//web_example:app_wasm',
         device: 'chrome',
         extraArgs: [
           '--web-port=$port',
@@ -344,7 +344,7 @@ void main() {
 
       final dt = await startDevTool(
         workspace: workspace,
-        target: ':app_wasm',
+        target: '//web_example:app_wasm',
         device: 'chrome',
         extraArgs: [
           '--web-port=$port',
@@ -395,7 +395,7 @@ void main() {
     () async {
       final dt = await startDevTool(
         workspace: workspace,
-        target: ':app_wasm',
+        target: '//web_example:app_wasm',
         device: 'chrome',
         extraArgs: ['--no-web-enable-expression-evaluation'],
       );

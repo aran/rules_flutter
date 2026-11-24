@@ -37,9 +37,9 @@
 /e2e/_macos_test/ export-ignore
 /e2e/_windows_test/ export-ignore
 /e2e/android_example/ export-ignore
+/e2e/apps/ export-ignore
 /e2e/cross_compile_example/ export-ignore
 /e2e/custom_engine/ export-ignore
-/e2e/desktop_example/ export-ignore
 /e2e/external_module/ export-ignore
 /e2e/hello_world/ export-ignore
 /e2e/integration_test/ export-ignore
@@ -48,7 +48,6 @@
 /e2e/macos_example/ export-ignore
 /e2e/multi_window_example/ export-ignore
 /e2e/packages/ export-ignore
-/e2e/web_example/ export-ignore
 
 # Licence fixtures are compared byte for byte: a checkout must not rewrite their line endings.
 /e2e/packages/asset_bundle/registry/fx_*/*/LICENSE -text

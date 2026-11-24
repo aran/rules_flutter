@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 import 'dev_tool_e2e_harness.dart';
 
 /// The app under test.
-const _app = E2eApp('web_example');
+const _app = E2eApp('apps', 'web_example');
 
 /// Overrides the `-c dbg` a `--hot` run asks for (bazel takes the last
 /// occurrence of a flag), so the build succeeds and emits no
@@ -31,7 +31,7 @@ void main() {
       () async {
         final dt = await startDevTool(
           workspace: workspace,
-          target: ':app_wasm',
+          target: '//web_example:app_wasm',
           device: 'chrome',
           extraArgs: _notDebug,
         );
@@ -76,7 +76,7 @@ void main() {
       () async {
         final dt = await startDevTool(
           workspace: workspace,
-          target: ':app_wasm',
+          target: '//web_example:app_wasm',
           device: 'chrome',
           extraArgs: [..._notDebug, '--allow-no-vm-service'],
         );
@@ -117,7 +117,7 @@ void main() {
     test('a WASM run says where the app is, and offers the agent surface', () async {
       final dt = await startDevTool(
         workspace: workspace,
-        target: ':app_wasm',
+        target: '//web_example:app_wasm',
         device: 'chrome',
         extraArgs: const ['--wasm'],
       );
@@ -165,7 +165,7 @@ void main() {
     test('a WASM run is driven through the agent commands', () async {
       final dt = await startDevTool(
         workspace: workspace,
-        target: ':app_wasm',
+        target: '//web_example:app_wasm',
         device: 'chrome',
         extraArgs: const ['--wasm', '--web-run-headless'],
       );
@@ -258,7 +258,7 @@ void main() {
     test('WASM screenshot via HTTP control channel', () async {
       final dt = await startDevTool(
         workspace: workspace,
-        target: ':app_wasm',
+        target: '//web_example:app_wasm',
         device: 'chrome',
       );
 
@@ -283,7 +283,7 @@ void main() {
     test('JS screenshot via HTTP control channel', () async {
       final dt = await startDevTool(
         workspace: workspace,
-        target: ':app_js',
+        target: '//web_example:app_js',
         device: 'chrome',
       );
 
@@ -316,7 +316,7 @@ void main() {
     test('daemon.shutdown ends the process, not just the app', () async {
       final dt = await startDevTool(
         workspace: workspace,
-        target: ':app_js',
+        target: '//web_example:app_js',
         device: 'chrome',
       );
 
@@ -343,7 +343,7 @@ void main() {
       () async {
         final dt = await startDevTool(
           workspace: workspace,
-          target: ':app_js',
+          target: '//web_example:app_js',
           device: 'chrome',
         );
 

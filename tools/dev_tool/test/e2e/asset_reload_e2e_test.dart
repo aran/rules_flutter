@@ -12,7 +12,7 @@ import 'editable_workspace.dart';
 /// The apps under test.
 const _iosExample = E2eApp('ios_example');
 const _macosExample = E2eApp('macos_example');
-const _webExample = E2eApp('web_example');
+const _webExample = E2eApp('apps', 'web_example');
 
 /// End-to-end: editing an asset while the app runs changes what it shows.
 ///
@@ -153,7 +153,7 @@ void main() {
 
         final dt = await startDevTool(
           workspace: ws.root,
-          target: ':app_wasm',
+          target: '//web_example:app_wasm',
           device: 'chrome',
         );
         final start = await dt.waitForEvent(
@@ -270,7 +270,7 @@ void main() {
 
         final dt = await startDevTool(
           workspace: ws.root,
-          target: '//nested_assets:nested_app',
+          target: '//web_example/nested_assets:nested_app',
           device: 'chrome',
         );
         final start = await dt.waitForEvent(

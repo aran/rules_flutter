@@ -11,7 +11,7 @@ import 'dev_tool_e2e_harness.dart';
 
 /// The apps under test.
 const _macosExample = E2eApp('macos_example');
-const _webExample = E2eApp('web_example');
+const _webExample = E2eApp('apps', 'web_example');
 
 /// End-to-end: `--start-paused` really holds the app at `main()`.
 ///
@@ -119,7 +119,7 @@ void main() {
         // mechanism reaching the same observable.
         final dt = await startDevTool(
           workspace: _webExample.moduleRoot,
-          target: ':app_wasm',
+          target: '//web_example:app_wasm',
           device: 'chrome',
           extraArgs: ['--start-paused'],
         );

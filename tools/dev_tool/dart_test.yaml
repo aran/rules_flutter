@@ -2,7 +2,7 @@
 #
 # `dart test` defaults to **8** concurrent suites (measured on 3.12.1), and it
 # runs them as isolates of ONE process. Every e2e workspace is shared by
-# several files — `e2e/macos_example` by six, `e2e/web_example` by five,
+# several files — `e2e/macos_example` by six, `e2e/apps/web_example` by five,
 # `e2e/packages/codegen` by two — and most of them edit its sources, so eight at once
 # means several runs regenerating one Bazel output base underneath each other.
 # Measured concurrently, both codegen files failed 3 runs out of 3 with

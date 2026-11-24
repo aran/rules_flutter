@@ -18,9 +18,9 @@ flutter_library(
     name = "ids",
     srcs = [],
     package = ":pubspec-metadata",
-    visibility = ["//int64:__pkg__"],
+    visibility = ["//web_example/int64:__pkg__"],
     deps = select({
-        "@rules_dart//dart/constraints:js": ["//int64/ids_js:ids"],
-        "//conditions:default": ["//int64/ids_typed:ids"],
+        "@rules_dart//dart/constraints:js": ["//web_example/int64/ids_js:ids"],
+        "//conditions:default": ["//web_example/int64/ids_typed:ids"],
     }),
 )

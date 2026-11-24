@@ -7,10 +7,11 @@ dart_package_metadata(
 
 # The variant of `package:int64_ids` for dart2js and DDC: a `List<int>`, since
 # JavaScript cannot hold a 64-bit integer. The same package name as
-# `//int64/ids_typed`, so the app's import is the same whichever is picked.
+# `//web_example/int64/ids_typed`, so the app's import is the same whichever is
+# picked.
 flutter_library(
     name = "ids",
     srcs = ["lib/ids.dart"],
     package = ":pubspec-metadata",
-    visibility = ["//int64/ids:__pkg__"],
+    visibility = ["//web_example/int64/ids:__pkg__"],
 )

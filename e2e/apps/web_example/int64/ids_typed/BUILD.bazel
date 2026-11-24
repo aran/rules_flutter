@@ -11,5 +11,5 @@ flutter_library(
     name = "ids",
     srcs = ["lib/ids.dart"],
     package = ":pubspec-metadata",
-    visibility = ["//int64/ids:__pkg__"],
+    visibility = ["//web_example/int64/ids:__pkg__"],
 )

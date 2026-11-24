@@ -8,11 +8,11 @@ flutter_plugin(
     name = "icon_plugin",
     srcs = ["lib/icon_plugin.dart"],
     platforms = [":web"],
-    visibility = ["//web_interop:__pkg__"],
+    visibility = ["//web_example/web_interop:__pkg__"],
     deps = [
-        "@deps//:flutter_web_plugins",
-        "@deps//:material_ui",
-        "@deps//:web",
+        "@web_deps//:flutter_web_plugins",
+        "@web_deps//:material_ui",
+        "@web_deps//:web",
     ],
 )
 

@@ -7,7 +7,7 @@ import 'dev_tool_e2e_harness.dart';
 import 'editable_workspace.dart';
 
 /// The app under test.
-const _app = E2eApp('web_example');
+const _app = E2eApp('apps', 'web_example');
 
 /// End-to-end: a browser run whose FIRST compile failed still gets its app.
 ///
@@ -85,7 +85,7 @@ void main() {
 
         final dt = await startDevTool(
           workspace: ws.root,
-          target: ':app_wasm',
+          target: '//web_example:app_wasm',
           device: 'chrome',
           watch: true,
         );

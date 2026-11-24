@@ -12,13 +12,13 @@ dart_package_metadata(
 # throws on `Int64List` at runtime. It stands for any code that only works under
 # WebAssembly and has no JavaScript variant, and `js_fallback = False` makes
 # `compiler = "dart2wasm"` build it, because then nothing else compiles it.
-# (`//int64:int64_app` is the same program with a variant for each compiler,
-# which keeps the fallback.)
+# (`//web_example/int64:int64_app` is the same program with a variant for each
+# compiler, which keeps the fallback.)
 flutter_application(
     name = "app",
     main = "lib/main.dart",
     package = ":pubspec-metadata",
-    deps = ["@deps//:flutter"],
+    deps = ["@web_deps//:flutter"],
 )
 
 flutter_web_app(

@@ -13,12 +13,12 @@ load(":icon_font_test.bzl", "icon_font_test")
 # the default (release) configuration.
 
 _DEPS = [
-    "@deps//:material_ui",
+    "@web_deps//:material_ui",
     "@rules_flutter//flutter:material_icons",
 ]
 
 # What `lib/interop_main.dart` imports beyond `_DEPS`.
-_INTEROP_DEPS = _DEPS + ["@deps//:web"]
+_INTEROP_DEPS = _DEPS + ["@web_deps//:web"]
 
 dart_package_metadata(
     name = "pubspec-metadata",
@@ -76,7 +76,7 @@ flutter_application(
     main = "lib/glyph_main.dart",
     package = ":pubspec-metadata",
     target_compatible_with = _WEB_ONLY,
-    deps = _DEPS + ["//web_interop/icon_plugin"],
+    deps = _DEPS + ["//web_example/web_interop/icon_plugin"],
 )
 
 flutter_web_app(

@@ -23,11 +23,11 @@ MIRRORED = {
     # workspace and reloads, so they must be files of the workspace.
     "driver entrypoint app.dart": [
         "e2e/macos_example/test_driver/app.dart",
-        "e2e/web_example/test_driver/app.dart",
+        "e2e/apps/web_example/test_driver/app.dart",
     ],
     "driver entrypoint banner.dart": [
         "e2e/macos_example/test_driver/banner.dart",
-        "e2e/web_example/test_driver/banner.dart",
+        "e2e/apps/web_example/test_driver/banner.dart",
     ],
     # The iOS and macOS examples ship the same two extensions.
     "widgets extension Info.plist": [

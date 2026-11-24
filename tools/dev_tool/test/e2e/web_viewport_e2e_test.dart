@@ -15,7 +15,7 @@ import 'package:test/test.dart';
 import 'dev_tool_e2e_harness.dart';
 
 /// The app under test.
-const _app = E2eApp('web_example');
+const _app = E2eApp('apps', 'web_example');
 
 ({int width, int height}) _pngSize(List<int> b) {
   int u32(int o) =>
@@ -29,7 +29,7 @@ void main() {
       final dt = await startDevTool(
         workspace: _app.moduleRoot,
         // The DDC dev loop: the shape a developer's own run takes.
-        target: ':app_wasm',
+        target: '//web_example:app_wasm',
         device: 'chrome',
         extraArgs: ['--web-run-headless', '--web-viewport=$viewport'],
       );

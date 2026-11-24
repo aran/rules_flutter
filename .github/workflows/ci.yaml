@@ -228,7 +228,7 @@ jobs:
           cache-save: false
       # setup-bazel pins every workspace to one output base with a `startup`
       # line in ~/.bazelrc. This job runs two workspaces: the root, whose
-      # bazel-bin holds the dev tool binary under test, and e2e/web_example,
+      # bazel-bin holds the dev tool binary under test, and e2e/apps,
       # which that binary builds. Sharing a base, the second would restart the
       # server and replace the execroot the running binary lives in. Drop the
       # line so each workspace keeps Bazel's own per-workspace default.

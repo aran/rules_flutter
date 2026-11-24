@@ -14,7 +14,7 @@ import 'package:test/test.dart';
 import 'dev_tool_e2e_harness.dart';
 
 /// The app under test.
-const _app = E2eApp('web_example');
+const _app = E2eApp('apps', 'web_example');
 
 /// What `wasm_only_app` draws: the largest signed 64-bit integer, read back out
 /// of an `Int64List`.
@@ -28,7 +28,7 @@ void main() {
     () async {
       final dt = await startDevTool(
         workspace: workspace,
-        target: '//int64/wasm_only:wasm_only_app',
+        target: '//web_example/int64/wasm_only:wasm_only_app',
         device: 'chrome',
         extraArgs: const ['--web-run-headless'],
       );
@@ -71,7 +71,7 @@ void main() {
     () async {
       final dt = await startDevTool(
         workspace: workspace,
-        target: '//int64/wasm_only:wasm_only_app',
+        target: '//web_example/int64/wasm_only:wasm_only_app',
         device: 'chrome',
         extraArgs: const ['--no-wasm', '--web-run-headless'],
       );

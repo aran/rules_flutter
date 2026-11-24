@@ -10,7 +10,7 @@ import 'dev_tool_e2e_harness.dart';
 import 'editable_workspace.dart';
 
 /// The app under test.
-const _app = E2eApp('web_example');
+const _app = E2eApp('apps', 'web_example');
 
 /// The contract in `editable_workspace.dart`, asserted rather than described.
 ///
@@ -46,7 +46,9 @@ void main() {
 
         // Invariant 2, and the one that fails first and least legibly without
         // the rewrite: the source resolves rules_flutter by `path = "../.."`.
-        final config = ws.file('.bazelrc.user').readAsStringSync();
+        final config = File(
+          p.join(ws.root, '.bazelrc.user'),
+        ).readAsStringSync();
         expect(config, contains('--override_module=rules_flutter='));
         expect(
           config,
@@ -57,7 +59,7 @@ void main() {
         // A target that actually compiles Dart. `:app_lib` gathers sources
         // without type-checking them, so a broken file builds clean through
         // it — useless as proof that the copy's sources are what got built.
-        final built = await build(ws, ':app_js');
+        final built = await build(ws, ws.label(':app_js'));
         expect(
           built.exitCode,
           0,
@@ -77,7 +79,7 @@ void main() {
         );
         final sourceBefore = source.readAsStringSync();
 
-        expect((await build(ws, ':app_js')).exitCode, 0);
+        expect((await build(ws, ws.label(':app_js'))).exitCode, 0);
 
         // Break it in a way only a compiler can miss: if the build still passes,
         // it compiled something other than this file.
@@ -88,7 +90,7 @@ void main() {
               'int COPY_ONLY_MARKER = "not an int";\n',
             );
 
-        final broken = await build(ws, ':app_js');
+        final broken = await build(ws, ws.label(':app_js'));
         expect(
           broken.exitCode,
           isNot(0),
@@ -142,7 +144,7 @@ void main() {
         // read-only directories, and a recursive delete gives up on those
         // with `Permission denied` partway through — so a base with nothing
         // built in it would pass this test with the fix removed.
-        expect((await build(ws, ':app_js')).exitCode, 0);
+        expect((await build(ws, ws.label(':app_js'))).exitCode, 0);
 
         final info = await Process.run('bazel', [
           'info',

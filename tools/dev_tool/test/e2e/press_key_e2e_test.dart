@@ -24,7 +24,7 @@ import 'dev_tool_e2e_harness.dart';
 
 /// The apps under test.
 const _helloWorld = E2eApp('hello_world');
-const _webExample = E2eApp('web_example');
+const _webExample = E2eApp('apps', 'web_example');
 
 /// The fixture's submitted-text marker, `Color(0xFFFF00FF)`.
 bool _isMarker(int r, int g, int b) => r > 240 && g < 20 && b > 240;
@@ -222,7 +222,7 @@ void main() {
       () async {
         final dt = await startDevTool(
           workspace: _webExample.moduleRoot,
-          target: ':app_wasm',
+          target: '//web_example:app_wasm',
           device: 'chrome',
           extraArgs: const ['--web-run-headless'],
         );
@@ -295,7 +295,7 @@ void main() {
       () async {
         final dt = await startDevTool(
           workspace: _webExample.moduleRoot,
-          target: ':app_wasm',
+          target: '//web_example:app_wasm',
           device: 'chrome',
           extraArgs: const ['--wasm', '--web-run-headless'],
         );

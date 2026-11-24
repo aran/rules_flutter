@@ -12,5 +12,5 @@ flutter_library(
     srcs = ["lib/ui_kit.dart"],
     assets = glob(["assets/**"]),
     package = ":pubspec-metadata",
-    visibility = ["//nested_assets:__pkg__"],
+    visibility = ["//web_example/nested_assets:__pkg__"],
 )

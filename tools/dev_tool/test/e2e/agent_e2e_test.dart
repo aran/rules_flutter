@@ -17,7 +17,7 @@ import 'macos_gui.dart';
 
 /// The apps under test.
 const _helloWorld = E2eApp('hello_world');
-const _webExample = E2eApp('web_example');
+const _webExample = E2eApp('apps', 'web_example');
 
 const _pngSignature = <int>[0x89, 0x50, 0x4E, 0x47];
 
@@ -1319,7 +1319,7 @@ void main() {
       () async {
         final dt = await startDevTool(
           workspace: _webExample.moduleRoot,
-          target: ':app_wasm',
+          target: '//web_example:app_wasm',
           device: 'chrome',
         );
 

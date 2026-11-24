@@ -23,7 +23,7 @@ import 'package:test/test.dart';
 import 'dev_tool_e2e_harness.dart';
 
 /// The app under test.
-const _app = E2eApp('web_example');
+const _app = E2eApp('apps', 'web_example');
 
 void main() {
   test(
@@ -33,7 +33,7 @@ void main() {
         workspace: _app.moduleRoot,
         // The WASM target's default `--hot` run is the DDC/DWDS dev loop, which
         // is what owns the VM service this asserts on.
-        target: ':app_wasm',
+        target: '//web_example:app_wasm',
         device: 'chrome',
       );
 

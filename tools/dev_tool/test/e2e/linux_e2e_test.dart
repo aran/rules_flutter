@@ -16,7 +16,7 @@ import 'dev_tool_e2e_harness.dart';
 import 'editable_workspace.dart';
 
 /// The app under test.
-const _app = E2eApp('desktop_example');
+const _app = E2eApp('apps', 'desktop_example');
 
 const _greeting = 'Hello from rules_flutter!';
 
@@ -32,7 +32,7 @@ void main() {
 
         final dt = await startDevTool(
           workspace: ws.root,
-          target: ':linux_app',
+          target: '//desktop_example:linux_app',
           device: 'linux',
         );
         await dt.waitForEvent(

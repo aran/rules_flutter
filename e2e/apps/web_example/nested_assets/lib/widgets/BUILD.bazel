@@ -7,6 +7,6 @@ flutter_library(
     name = "widgets",
     srcs = ["banner.dart"],
     assets = ["banner.txt"],
-    package = "//nested_assets:pubspec-metadata",
-    visibility = ["//nested_assets:__pkg__"],
+    package = "//web_example/nested_assets:pubspec-metadata",
+    visibility = ["//web_example/nested_assets:__pkg__"],
 )
