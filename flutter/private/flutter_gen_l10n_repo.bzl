@@ -133,6 +133,12 @@ def _flutter_gen_l10n_repo_impl(repository_ctx):
         repository_ctx.patch(repository_ctx.path(patch), strip = 1)
 
     srcs = "\n".join(['        "%s",' % s for s in _SUBSET_SRCS])
+    if not repository_ctx.attr.index:
+        fail((
+            "Flutter's localization generator (`@flutter_gen_l10n`) builds with the packages " +
+            "a pubspec.lock resolves ({}), and no module declares one: add " +
+            "`flutter_pub.from_lock(...)` to your MODULE.bazel."
+        ).format(", ".join(["`{}`".format(d) for d in _SUBSET_DEPS])))
     index = read_index(repository_ctx)
     deps = "\n".join([
         '        "%s",' % library_label(index, d)
