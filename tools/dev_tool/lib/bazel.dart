@@ -1122,6 +1122,14 @@ class Bazel {
   ///
   /// Throws [BazelInvocationFailure] when Bazel cannot say: the answer decides
   /// which edits a reload can see, and guessing it would drop some silently.
+  ///
+  /// `bazel mod` evaluates every module extension of the graph, whichever
+  /// repositories it is asked about, and exits non-zero when any of them
+  /// fails, including a dependency's that no build reaches (protobuf 36.2's
+  /// crate_universe call, which has no lockfile, say). It still describes each
+  /// repository it can, and the repositories a build reaches are ones it can:
+  /// so the answer counts when it describes every one of [repos], whatever the
+  /// exit code.
   Future<Map<String, String>> localRepositories(
     Iterable<String> repos, {
     required String workspace,
@@ -1130,7 +1138,8 @@ class Bazel {
     if (repos.isEmpty) return const {};
     final args = showRepoArgs(repos, moduleGraphFlags: moduleGraphFlags);
     final result = await run(args, workingDirectory: workspace);
-    if (result.exitCode != 0) {
+    if (result.exitCode != 0 &&
+        !describedRepositories(result.stdout as String).containsAll(repos)) {
       throw BazelInvocationFailure(
         command: args.take(2).join(' '),
         diagnostics: result.stderr as String,

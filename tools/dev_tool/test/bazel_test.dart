@@ -546,6 +546,73 @@ void main() {
       await failed;
     });
 
+    // `bazel mod` evaluates every extension of the graph and fails when one
+    // does, a dependency's that no build reaches included, yet still
+    // describes the repositories it was asked about.
+    test(
+      'localRepositories takes a failed show_repo that describes every repository',
+      () async {
+        final fake = fakeBazel();
+
+        final local = fake.bazel.localRepositories(
+          ['kit+', 'skylib+'],
+          workspace: '/ws',
+          moduleGraphFlags: const [],
+        );
+        await pumpEventQueue();
+        final process = fake.processes.single;
+        await process.outputAttached;
+        process.emitStdout(
+          '{"canonicalName":"kit+","repoRuleName":"local_repository",'
+          '"attribute":[{"name":"path","stringValue":"/src/kit"}]}\n'
+          '{"canonicalName":"skylib+","repoRuleName":"http_archive"}\n',
+        );
+        process.emitStderr(
+          'ERROR: error evaluating module extension '
+          '@@rules_rust+//crate_universe:extension.bzl%crate\n'
+          'ERROR: Results may be incomplete as 1 extension failed.\n',
+        );
+        process.complete(2);
+
+        expect(await local, {'kit+': p.normalize('/src/kit')});
+      },
+    );
+
+    test(
+      'localRepositories refuses a failed show_repo that leaves a repository out',
+      () async {
+        final fake = fakeBazel();
+
+        final local = fake.bazel.localRepositories(
+          ['kit+', 'pub+'],
+          workspace: '/ws',
+          moduleGraphFlags: const [],
+        );
+        final failed = expectLater(
+          local,
+          throwsA(
+            isA<BazelInvocationFailure>().having(
+              (e) => e.diagnostics,
+              'diagnostics',
+              contains('extension failed'),
+            ),
+          ),
+        );
+        await pumpEventQueue();
+        final process = fake.processes.single;
+        await process.outputAttached;
+        process.emitStdout(
+          '{"canonicalName":"kit+","repoRuleName":"local_repository",'
+          '"attribute":[{"name":"path","stringValue":"/src/kit"}]}\n',
+        );
+        process.emitStderr(
+          'ERROR: Results may be incomplete as 1 extension failed.\n',
+        );
+        process.complete(2);
+        await failed;
+      },
+    );
+
     test(
       'close interrupts a running command and waits for it to end',
       () async {

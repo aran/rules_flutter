@@ -100,6 +100,14 @@ List<String> showRepoArgs(
   ...moduleGraphFlags,
 ];
 
+/// The canonical name of each repository that `bazel mod show_repo
+/// --output=streamed_jsonproto` printed in [stdout].
+Set<String> describedRepositories(String stdout) => {
+  for (final line in const LineSplitter().convert(stdout))
+    if (line.trim().isNotEmpty)
+      (json.decode(line) as Map<String, dynamic>)['canonicalName'] as String,
+};
+
 /// The rules that make a repository out of a directory already on disk.
 const _localRules = {'local_repository', 'new_local_repository'};
 
