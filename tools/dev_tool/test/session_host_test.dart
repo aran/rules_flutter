@@ -82,8 +82,14 @@ void main() {
     test('runs the registered disposers and signals shutdown', () async {
       final host = newHost();
       final disposed = <String>[];
-      await host.teardown.add(() async => disposed.add('first'));
-      await host.teardown.add(() async => disposed.add('second'));
+      await host.teardown.add(
+        what: 'a test resource',
+        () async => disposed.add('first'),
+      );
+      await host.teardown.add(
+        what: 'a test resource',
+        () async => disposed.add('second'),
+      );
 
       await host.performCleanup();
 
@@ -95,7 +101,7 @@ void main() {
     test('is safe to run twice', () async {
       final host = newHost();
       var disposals = 0;
-      await host.teardown.add(() async => disposals++);
+      await host.teardown.add(what: 'a test resource', () async => disposals++);
 
       await host.performCleanup();
       await host.performCleanup();
@@ -112,7 +118,10 @@ void main() {
       await host.performCleanup();
 
       var disposed = false;
-      await host.teardown.add(() async => disposed = true);
+      await host.teardown.add(
+        what: 'a test resource',
+        () async => disposed = true,
+      );
 
       expect(disposed, isTrue);
     });
@@ -122,7 +131,10 @@ void main() {
     // that just answered with a 500.
     test('signals the session loop even when a disposer throws', () async {
       final host = newHost();
-      await host.teardown.add(() async => throw StateError('adb went away'));
+      await host.teardown.add(
+        what: 'a test resource',
+        () async => throw StateError('adb went away'),
+      );
 
       await expectLater(host.performCleanup(), throwsStateError);
 
@@ -149,7 +161,10 @@ void main() {
           },
         ),
       );
-      await host.teardown.add(() async => order.add('app stopped'));
+      await host.teardown.add(
+        what: 'a test resource',
+        () async => order.add('app stopped'),
+      );
       final running = host.bazel.run([
         'build',
         '//:app',
@@ -245,7 +260,10 @@ void main() {
     test('records the failure and tears the session down', () async {
       final host = newHost();
       var disposed = false;
-      await host.teardown.add(() async => disposed = true);
+      await host.teardown.add(
+        what: 'a test resource',
+        () async => disposed = true,
+      );
 
       host.fail(DevToolException('the browser never wired up'));
       await host.shutdownRequested.future;
@@ -313,7 +331,10 @@ void main() {
       host.registerLifecycleCommands();
       host.sessions.add(newSession('a'));
       var toreDown = false;
-      await host.teardown.add(() async => toreDown = true);
+      await host.teardown.add(
+        what: 'a test resource',
+        () async => toreDown = true,
+      );
 
       final response = await host.commandRunner.run('app.stop', {
         'appId': 'a',
@@ -642,7 +663,7 @@ void main() {
       final sigterm = StreamController<ProcessSignal>();
       final exitCodes = <int>[];
       var cleanups = 0;
-      await host.teardown.add(() async => cleanups++);
+      await host.teardown.add(what: 'a test resource', () async => cleanups++);
       host.listenForShutdownSignals(
         signals: [sigint.stream, sigterm.stream],
         exitProcess: exitCodes.add,
@@ -661,5 +682,65 @@ void main() {
 
       await expectLater(host.closeTransports(), completes);
     });
+
+    // A client that sent `daemon.shutdown`, got no answer and then sent
+    // SIGTERM has asked twice. The shutdown under way is the only one there
+    // is, so treating the signal as a first request only waits on that same
+    // stalled shutdown again: the process went on until a SIGINT, the
+    // "second" signal, ended it.
+    test('a signal while a daemon.shutdown is stalled exits at once, and says '
+        'what the shutdown was waiting on', () async {
+      final device = _StopNeverEnds();
+      final session = DeviceSession(
+        device: device,
+        appInstance: AppInstance(process: FakeProcess()),
+        vmClient: null,
+        appId: 'app',
+      );
+      final host = newHost()..sessions.add(session);
+      await host.teardown.add(
+        what: 'the app session',
+        () => session.shutdown(host.protocol),
+      );
+      host.registerLifecycleCommands();
+      final forced = <Map<Object?, Object?>>[];
+      final logs = Logger.root.onRecord.listen((record) {
+        final entry = record.object;
+        if (entry is Map && entry['message'] == 'shutdown_forced') {
+          forced.add(entry);
+        }
+      });
+      addTearDown(logs.cancel);
+      final exitCodes = <int>[];
+      final sigterm = StreamController<ProcessSignal>();
+      host.listenForShutdownSignals(
+        signals: [sigterm.stream],
+        exitProcess: exitCodes.add,
+      );
+
+      final shutdown = host.commandRunner.run('daemon.shutdown', {});
+      await pumpEventQueue();
+      sigterm.add(ProcessSignal.sigterm);
+      await pumpEventQueue();
+
+      expect(exitCodes, [143]);
+      expect(forced, hasLength(1));
+      expect(forced.single['waitingOn'], [
+        startsWith('the app session ('),
+        'app: stopping the app on macOS',
+      ]);
+
+      device.stopped.complete();
+      await shutdown;
+    });
   });
+}
+
+/// A macOS device whose app never finishes stopping until [stopped] is
+/// completed: a teardown step that does not end.
+class _StopNeverEnds extends MacOSDevice {
+  final stopped = Completer<void>();
+
+  @override
+  Future<void> stop(AppInstance instance) => stopped.future;
 }

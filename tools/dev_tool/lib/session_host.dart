@@ -133,7 +133,12 @@ class SessionHost {
     // a run owns was built on what bazel produced, and none of it waits on
     // bazel to come down. Registered here rather than by whoever first runs
     // bazel, because that is `RunPlan.resolve`, before any of the run exists.
-    unawaited(teardown.add(this.bazel.close));
+    unawaited(
+      teardown.add(
+        this.bazel.close,
+        what: 'the bazel commands this run started',
+      ),
+    );
   }
 
   /// Look up a session by appId. Returns null if not found.
@@ -568,6 +573,13 @@ class SessionHost {
         await closeTransports();
       },
       exitProcess: exitProcess ?? exitReleasingBrowsers,
+      // A `daemon.shutdown`, the last app ending or a failure got there first.
+      alreadyShuttingDown: () => teardown.hasRun,
+      waitingOn: () => [
+        ?teardown.waitingOn,
+        for (final session in sessions)
+          if (session.shutdownStep case final step?) '${session.appId}: $step',
+      ],
       logger: _logger,
     );
     for (final stream in signals ?? _processShutdownSignals()) {

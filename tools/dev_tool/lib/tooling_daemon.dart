@@ -334,7 +334,7 @@ class RunToolingDaemon {
     final daemon = await _start();
     // At once, before anything can fail: the daemon is a process that
     // outlives the tool if nothing stops it.
-    await _teardown.add(daemon.close);
+    await _teardown.add(daemon.close, what: 'the Dart Tooling Daemon');
     _logger.fine({
       'message': 'dtd_started',
       'text': 'Started the Dart Tooling Daemon at ${daemon.uri}.',

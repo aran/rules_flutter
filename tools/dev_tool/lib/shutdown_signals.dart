@@ -63,6 +63,20 @@ class ShutdownSignalHandler {
 
   final Logger _logger;
 
+  /// Whether the command has already started to end by a route other than a
+  /// signal — a `daemon.shutdown`, the last app ending, a failure.
+  ///
+  /// A signal then is the second request to stop, not the first: whoever sent
+  /// it has already asked once and is no longer waiting. Treating it as a
+  /// first would start no new shutdown — the one under way is the only one
+  /// there is — and only wait on that same shutdown again, so a run whose
+  /// shutdown had stalled would ignore every first signal sent to it.
+  final bool Function() _alreadyShuttingDown;
+
+  /// What the shutdown is still waiting on, for the record a forced exit
+  /// leaves. Empty when nothing is known to be pending.
+  final List<String> Function() _waitingOn;
+
   /// Whether a graceful shutdown is already running. The second signal reads
   /// this and stops waiting.
   bool _shuttingDown = false;
@@ -70,10 +84,17 @@ class ShutdownSignalHandler {
   ShutdownSignalHandler({
     required Future<void> Function() onShutdown,
     required void Function(int code) exitProcess,
+    bool Function()? alreadyShuttingDown,
+    List<String> Function()? waitingOn,
     Logger? logger,
   }) : _onShutdown = onShutdown,
        _exitProcess = exitProcess,
+       _alreadyShuttingDown = alreadyShuttingDown ?? _never,
+       _waitingOn = waitingOn ?? _nothing,
        _logger = logger ?? Logger('dev_tool.shutdown');
+
+  static bool _never() => false;
+  static List<String> _nothing() => const [];
 
   /// Act on every signal from [signals] until the process goes.
   StreamSubscription<ProcessSignal> listen(Stream<ProcessSignal> signals) =>
@@ -81,16 +102,28 @@ class ShutdownSignalHandler {
 
   Future<void> _handle(ProcessSignal signal) async {
     final code = exitCodeForSignal(signal);
-    if (_shuttingDown) {
-      // Asked twice. The graceful path is bounded and does finish, but a bound
-      // is still seconds of a wedged `adb` or an unresponsive browser, and
-      // someone signalling again is saying they will not wait them out.
+    final askedBefore = _shuttingDown
+        ? 'Second $signal'
+        : _alreadyShuttingDown()
+        ? '$signal while this run was already shutting down'
+        : null;
+    if (askedBefore != null) {
+      // Asked twice. Every wait on the graceful path is meant to end, but a
+      // bound is still seconds of a wedged `adb` or an unresponsive browser,
+      // and someone asking again is saying they will not wait them out.
+      //
+      // What the shutdown was waiting on goes in the record: a shutdown that
+      // someone gave up on is the one place a wait that never ended shows
+      // itself, and from outside the process is only seen idle.
+      final waitingOn = _waitingOn();
       _logger.warning({
         'message': 'shutdown_forced',
         'text':
-            'Second $signal — exiting now without waiting for the rest of '
-            'the shutdown. Anything still being released is left as it is.',
+            '$askedBefore — exiting now without waiting for the rest of '
+            'the shutdown. Anything still being released is left as it is.'
+            '${waitingOn.isEmpty ? '' : ' It was waiting on: ${waitingOn.join('; ')}.'}',
         'signal': '$signal',
+        'waitingOn': waitingOn,
       });
       _exitProcess(code);
       return;

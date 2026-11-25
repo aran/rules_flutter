@@ -94,7 +94,10 @@ class DeviceLauncher {
 
     // Before the launch, not after it: the session's own disposer comes only
     // once the launch and the VM-service connect have both finished.
-    await host.teardown.add(device.abandonLaunch);
+    await host.teardown.add(
+      device.abandonLaunch,
+      what: 'the launch on ${device.name}',
+    );
     final AppInstance appInstance;
     try {
       appInstance = await device.launch(appFile, onLog: logSink);
@@ -416,7 +419,10 @@ class DeviceLauncher {
     // out that minute before the session loop existed.
     unawaited(deviceSession.waitUntilDrivable(host.protocol));
 
-    await host.teardown.add(() => deviceSession.shutdown(host.protocol));
+    await host.teardown.add(
+      () => deviceSession.shutdown(host.protocol),
+      what: 'the $appId session',
+    );
     return deviceSession;
   }
 }

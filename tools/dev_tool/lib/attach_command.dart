@@ -275,7 +275,7 @@ class AttachCommand {
             // socket that keeps this process alive after the shutdown was
             // answered. See [VmServiceClient.retire].
             await vmClient.retire();
-          });
+          }, what: 'the VM service connection to $appId');
           logger.info({
             'message': 'vm_service_connected',
             'text': 'Connected to VM service at $uri.',
@@ -364,7 +364,7 @@ class AttachCommand {
           // otherwise hold the tool up after `daemon.shutdown` was answered.
           session.stopWaitingForFirstFrame();
           await session.stopDevTools();
-        });
+        }, what: 'the $appId session');
       }
 
       // Resolved before assembly so the interactive session below can serve

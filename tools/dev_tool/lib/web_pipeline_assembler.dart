@@ -308,6 +308,7 @@ class WebPipelineAssembler {
           moduleServer.stop(),
           webDevice.teardownBound,
         ),
+        what: 'the web module server',
       );
 
       // Set up frontend server with web compiler config + filesystem roots.
@@ -340,7 +341,10 @@ class WebPipelineAssembler {
       // `--filesystem-root`, so anything written into it becomes addressable as
       // `org-dartlang-app:///<name>` and would collide with the live source tree.
       final packageConfigDir = await createTempDir('flutter_pkgcfg_');
-      await host.teardown.add(() => deleteTempDir(packageConfigDir));
+      await host.teardown.add(
+        () => deleteTempDir(packageConfigDir),
+        what: 'deleting ${packageConfigDir.path}',
+      );
       final stabilized = stabilizePackageRoots(
         devConfig.devPackageConfig,
         into: packageConfigDir,
@@ -372,7 +376,7 @@ class WebPipelineAssembler {
         packageConfig: webPackageConfig,
       );
       await fs.start();
-      await host.teardown.add(fs.shutdown);
+      await host.teardown.add(fs.shutdown, what: 'the web frontend server');
 
       // DWDS after the compiler, not before: the debugger's expression
       // evaluation is that same compiler, asked a different question, and

@@ -288,8 +288,11 @@ void main() {
         // What the run's teardown owns by the time the loop starts, registered
         // in the order the run builds them.
         final teardown = Teardown();
-        await teardown.add(frontendServer.shutdown);
-        await teardown.add(() => session.shutdown(protocol));
+        await teardown.add(what: 'a test resource', frontendServer.shutdown);
+        await teardown.add(
+          what: 'a test resource',
+          () => session.shutdown(protocol),
+        );
 
         final keyboardController = StreamController<List<int>>()
           ..add(utf8.encode('q'));
@@ -517,8 +520,18 @@ void main() {
         final protocol = MachineProtocol(enabled: false);
         // Registered as production registers them: the compiler first, the
         // session after it, so the session is stopped first.
-        unawaited(teardown.add(() async => compilerKilled.complete()));
-        unawaited(teardown.add(() => session.shutdown(protocol)));
+        unawaited(
+          teardown.add(
+            what: 'a test resource',
+            () async => compilerKilled.complete(),
+          ),
+        );
+        unawaited(
+          teardown.add(
+            what: 'a test resource',
+            () => session.shutdown(protocol),
+          ),
+        );
 
         final keys = StreamController<List<int>>()..add(utf8.encode('r'));
         unawaited(applying.future.then((_) => keys.add(utf8.encode('q'))));

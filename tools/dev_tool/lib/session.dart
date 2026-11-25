@@ -348,11 +348,17 @@ class DeviceSession {
       // that could still be dialled would be — an RPC in flight when this lands
       // re-dials on its way back and publishes a socket nothing owns. See
       // [VmServiceClient.retire].
-      await vmClient?.retire(leaveDevFS: device.sharesHostFilesystem);
-      await boundedTeardownStep(
-        'the DDS to shut down',
-        dds?.shutdown() ?? Future.value(),
-        device.teardownBound,
+      await _shutdownStepOf(
+        'closing its VM service connection',
+        () async => vmClient?.retire(leaveDevFS: device.sharesHostFilesystem),
+      );
+      await _shutdownStepOf(
+        'stopping its DDS',
+        () => boundedTeardownStep(
+          'the DDS to shut down',
+          dds?.shutdown() ?? Future.value(),
+          device.teardownBound,
+        ),
       );
     } finally {
       // Whatever the steps above did, the app itself is stopped: it is what
@@ -365,19 +371,53 @@ class DeviceSession {
       // stop, with nothing left to stop it. [relaunch] stops one that arrives
       // after this wait has given up.
       if (_relaunchInFlight case final relaunching?) {
-        await device.abandonLaunch();
-        await boundedTeardownStep(
-          'the relaunch in flight to settle',
-          relaunching,
-          device.teardownBound,
-        );
+        await _shutdownStepOf('abandoning the relaunch in flight', () async {
+          await device.abandonLaunch();
+          await boundedTeardownStep(
+            'the relaunch in flight to settle',
+            relaunching,
+            device.teardownBound,
+          );
+        });
       }
       // Read through the session, not a local: a restart that relaunches the
       // app replaces the instance, and stopping the one a caller saw earlier
       // would leave the live one running.
-      await device.stop(appInstance);
-      if (device.sharesHostFilesystem) await vmClient?.removeAbandonedDevFS();
-      await devToolsStopped;
+      await _shutdownStepOf(
+        'stopping the app on ${device.name}',
+        () => device.stop(appInstance),
+      );
+      if (device.sharesHostFilesystem) {
+        await _shutdownStepOf(
+          'deleting its devFS',
+          () async => vmClient?.removeAbandonedDevFS(),
+        );
+      }
+      await _shutdownStepOf(
+        'waiting for DevTools to exit',
+        () => devToolsStopped,
+      );
+    }
+  }
+
+  /// The step [shutdown] is on — "stopping the app on macOS" — while it is on
+  /// one, else null.
+  ///
+  /// The session's half of what a forced exit reports (the run's half is
+  /// `Teardown.waitingOn`): the teardown can say it is waiting on this
+  /// session, and only the session knows which of its own steps that is.
+  String? get shutdownStep => _shutdownStep;
+  String? _shutdownStep;
+
+  Future<void> _shutdownStepOf(
+    String what,
+    Future<void> Function() step,
+  ) async {
+    _shutdownStep = what;
+    try {
+      await step();
+    } finally {
+      _shutdownStep = null;
     }
   }
 

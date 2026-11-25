@@ -19,6 +19,8 @@ import 'dart:async';
 
 import 'package:logging/logging.dart';
 
+import 'phase_log.dart';
+
 final _logger = Logger('dev_tool.teardown');
 
 /// Await [step] for at most [bound], reporting rather than hanging on expiry.
@@ -59,7 +61,23 @@ Future<void> boundedTeardownStep(
 }
 
 class Teardown {
-  final List<Future<void> Function()> _disposers = [];
+  final List<({String what, Future<void> Function() dispose})> _disposers = [];
+
+  /// The disposer [run] is waiting on, and since when. Null when none is.
+  ({String what, Stopwatch since})? _current;
+
+  /// What the teardown is waiting on right now and for how long — "the
+  /// ___app_macOS session (2m 14s)" — or null when it is not waiting.
+  ///
+  /// Read by a forced exit, which is the moment someone has stopped waiting
+  /// for a shutdown that did not end. Every disposer is either bounded or
+  /// waits on something that ends, so one that is still running then is a
+  /// wait that was believed to end and did not: this names it, where the
+  /// process could otherwise only be seen idle with nothing to say why.
+  String? get waitingOn => switch (_current) {
+    null => null,
+    (:final what, :final since) => '$what (${formatElapsed(since.elapsed)})',
+  };
 
   /// The one teardown, once [run] has started it.
   Future<void>? _run;
@@ -83,9 +101,15 @@ class Teardown {
   /// Register as soon as the resource exists, not where it is convenient: the
   /// gap between creating something and registering it is exactly the window
   /// this exists to close.
-  Future<void> add(Future<void> Function() dispose) async {
+  ///
+  /// [what] names the resource, completing "waiting on …": it is what
+  /// [waitingOn] reports while [dispose] runs.
+  Future<void> add(
+    Future<void> Function() dispose, {
+    required String what,
+  }) async {
     if (hasRun) return dispose();
-    _disposers.add(dispose);
+    _disposers.add((what: what, dispose: dispose));
   }
 
   /// Dispose everything registered, most recent first. Idempotent.
@@ -124,7 +148,8 @@ class Teardown {
     _disposers.clear();
     Object? firstError;
     StackTrace? firstStack;
-    for (final dispose in pending) {
+    for (final (:what, :dispose) in pending) {
+      _current = (what: what, since: Stopwatch()..start());
       try {
         await dispose();
       } catch (error, stack) {
@@ -141,6 +166,8 @@ class Teardown {
             'stackTrace': '$stack',
           });
         }
+      } finally {
+        _current = null;
       }
     }
     if (firstError != null) {

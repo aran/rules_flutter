@@ -104,6 +104,28 @@ void main() {
     });
   });
 
+  group('a signal while the command is already shutting down', () {
+    test('exits at once rather than waiting on that shutdown again', () async {
+      // The command started to end by another route — a `daemon.shutdown`, the
+      // app ending — so whoever sends a signal now has asked before. Starting
+      // the shutdown again would only wait on the one under way.
+      final signals = StreamController<ProcessSignal>();
+      final exitCodes = <int>[];
+      var shutdownRuns = 0;
+      ShutdownSignalHandler(
+        onShutdown: () async => shutdownRuns++,
+        exitProcess: exitCodes.add,
+        alreadyShuttingDown: () => true,
+      ).listen(signals.stream);
+
+      signals.add(ProcessSignal.sigterm);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(exitCodes, [143]);
+      expect(shutdownRuns, 0);
+    });
+  });
+
   group('a shutdown that throws', () {
     test('still exits rather than leaving the process wedged', () async {
       // The signal has already been given: whatever the teardown makes of
