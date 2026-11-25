@@ -252,7 +252,6 @@ void main() {
             'sdk_source_blank',
             package: 'integration_test',
             source: 'sdk_source_blank_packages',
-            sha256: '',
             packages: ['integration_test'],
           ),
         ]),

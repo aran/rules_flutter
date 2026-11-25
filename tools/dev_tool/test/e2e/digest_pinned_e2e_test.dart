@@ -167,7 +167,6 @@ void main() {
           'sdk_source_ok',
           package: 'integration_test',
           source: 'flutter_source_ok',
-          sha256: sha256Hex(flutterSource),
           packages: ['integration_test'],
         ),
         // A digest that is a SHA-256 but not these bytes'.

@@ -35,18 +35,6 @@ def missing_sdk_package_message(name, version):
         "toolchain (`bazel run @rules_flutter//flutter/pub -- get`)."
     ).format(name = name, version = version)
 
-def flutter_sdk_files_identity(flutter_version, sha256):
-    """What a `flutter_source_files` repository holds, for its source repository's `files_identity`.
-
-    Args:
-        flutter_version: Its `flutter_version`.
-        sha256: The `sha256` of its release's `flutter_source_packages`.
-
-    Returns:
-        The identity: the Flutter release and the digest of its source.
-    """
-    return "flutter {} sha256:{}".format(flutter_version, sha256)
-
 # The file at the root of a release's `flutter_source_packages`, and of each of
 # its `flutter_source_files`, whose load makes Bazel set that repository up.
 # Links into it name it in the output base that builds, so a repository whose

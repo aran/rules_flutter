@@ -7,7 +7,7 @@ the packages.
 on.
 """
 
-load("@rules_dart//dart/pub:pub_lock_package.bzl", "pub_archive_files", "pub_files_label", "pub_hosted_purl")
+load("@rules_dart//dart/pub:pub_lock_package.bzl", "pub_archive_files", "pub_files_label")
 
 # The repository rules `flutter_pub.from_lock` makes a package's repositories
 # with, loaded to make our own: there is no public name for them, only the file
@@ -71,7 +71,6 @@ def _pubs_impl(mctx):
         flutter_pub_package(
             name = source_repo(name),
             files = pub_files_label(files_repo(name)),
-            files_identity = pub_hosted_purl(name, version, checksums[name], base_url),
             package_name = name,
             index = _INDEX,
         )

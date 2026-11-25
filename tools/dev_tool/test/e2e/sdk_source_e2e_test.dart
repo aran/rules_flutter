@@ -65,7 +65,6 @@ void main() {
     repo,
     package: package,
     source: source,
-    sha256: digest,
     packages: ['flutter_driver', 'flutter_test', 'integration_test'],
     attrs: attrs,
   );

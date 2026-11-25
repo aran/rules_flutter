@@ -97,7 +97,6 @@ void main() {
           sdkRepo,
           package: 'integration_test',
           source: 'flutter_source',
-          sha256: sha256Hex(flutterSource),
           packages: ['integration_test'],
         ),
       ],

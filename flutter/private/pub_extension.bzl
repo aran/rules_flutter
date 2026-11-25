@@ -12,7 +12,7 @@ extension is identified by the file that defines it and its name.
 
 load("@rules_dart//dart/ext:registry.bzl", "curated_code_assets")
 load("@rules_dart//dart/pub:pub_cycle_plan.bzl", "module_cycles", "plan_cycles")
-load("@rules_dart//dart/pub:pub_lock_package.bzl", "plan_pub_locks", "pub_archive_files", "pub_files_label", "pub_git_files", "pub_git_purl", "pub_hosted_purl", "pub_lock_resolved_pubspec", "root_only_settings")
+load("@rules_dart//dart/pub:pub_lock_package.bzl", "plan_pub_locks", "pub_archive_files", "pub_files_label", "pub_git_files", "pub_lock_resolved_pubspec", "root_only_settings")
 load("@rules_dart//dart/pub:pub_versions.bzl", "CHECK_LEVELS")
 load("@rules_dart//dart/pub:yaml_parser.bzl", "parse_pubspec_lock")
 load("//flutter/private:android_plugin_maven.bzl", "MAVEN_DEPS_FILE", "flutter_android_maven", "flutter_android_maven_requirements_repo")
@@ -28,7 +28,7 @@ load("//flutter/private:flutter_pub_lock_hub.bzl", "flutter_pub_lock_hub")
 load("//flutter/private:flutter_pub_package.bzl", "flutter_pub_package", "flutter_pub_path_package")
 load("//flutter/private:flutter_resolved_package.bzl", "flutter_resolved_package")
 load("//flutter/private:flutter_sdks_repo.bzl", "SDKS_FILE", "decode_sdks")
-load("//flutter/private:flutter_source_files.bzl", "flutter_sdk_files_identity", "flutter_source_files", "flutter_source_packages", "missing_sdk_package_message")
+load("//flutter/private:flutter_source_files.bzl", "flutter_source_files", "flutter_source_packages", "missing_sdk_package_message")
 load("//flutter/private:flutter_unsupported_package.bzl", "flutter_unsupported_package", "ignored_package_message", "unsupported_package_message")
 load("//flutter/private:lock_entry_kind.bzl", "ENGINE_PROVIDED", "FLUTTER_SOURCE", "lock_entry_kind", "supplied_by_flutter")
 load("//flutter/private:pub_settings.bzl", "root_annotations", "unknown_annotation")
@@ -729,7 +729,6 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
         )
         flutter_pub_package(
             files = pub_files_label(files_repo(name)),
-            files_identity = pub_hosted_purl(name, pkg.version, pkg.sha256, pkg.url),
             **member(name, pkg.version)
         )
     for name, pkg in sorted(plan.git.items()):
@@ -750,7 +749,6 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
         )
         flutter_pub_package(
             files = pub_files_label(files_repo(name)),
-            files_identity = pub_git_purl(name, e.version, e.url, e.resolved_ref, e.path),
             **member(name, e.version)
         )
     for name, pkg in sorted(plan.built.items()):
@@ -770,7 +768,6 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
             sdk = sharers[0]
             spoke(name, s.version, prefix)
             files = None
-            files_identity = ""
             unusable = ""
             if sdk.version and not sdk.framework:
                 packages = flutter_sdk_packages(sdk.version)
@@ -783,7 +780,6 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
                         packages = packages,
                     )
                     files = pub_files_label(files_repo(name, prefix))
-                    files_identity = flutter_sdk_files_identity(sdk.version, flutter_source_sha256(sdk.version))
                 else:
                     # Only a build of this SDK fails: another SDK may
                     # have the package.
@@ -791,7 +787,6 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
             flutter_pub_package(
                 name = source_repo(name, prefix),
                 files = files,
-                files_identity = files_identity,
                 unusable = unusable,
                 package_name = name,
                 version = s.version,

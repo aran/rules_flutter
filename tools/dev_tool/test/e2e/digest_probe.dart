@@ -52,7 +52,6 @@ class ProbeRepo {
     this.rule,
     this.attrs, {
     this.bzl,
-    this.loads = const {},
   });
 
   /// The apparent name, as given to `--repo=@name`.
@@ -73,16 +72,11 @@ class ProbeRepo {
 
   /// Starlark source of each attribute's value.
   final Map<String, String> attrs;
-
-  /// The functions [attrs] call, by the label of the file that defines them,
-  /// so a value is computed as the extension it stands in for computes it.
-  final Map<String, List<String>> loads;
 }
 
 /// A hosted pub package's source repository [name] and the repository its
 /// files are fetched into, from [baseUrl] and checked against [sha256], as
-/// `flutter_pub.from_lock()` declares the two, with the source repository's
-/// `files_identity` the purl rules_dart's `pub_hosted_purl` gives them.
+/// `flutter_pub.from_lock()` declares the two.
 List<ProbeRepo> hostedPubPackage(
   String name, {
   required String package,
@@ -106,13 +100,7 @@ List<ProbeRepo> hostedPubPackage(
     'flutter_pub_package',
     {
       'files': str('@${name}_files//:BUILD.bazel'),
-      'files_identity':
-          'pub_hosted_purl(${str(package)}, ${str(version)}, '
-          '${str(sha256)}, ${str(baseUrl)})',
       'package_name': str(package),
-    },
-    loads: {
-      '@rules_dart//dart/pub:pub_lock_package.bzl': ['pub_hosted_purl'],
     },
   ),
 ];
@@ -128,15 +116,14 @@ ProbeRepo flutterSourcePackages(String name, {required String sha256}) =>
     });
 
 /// A Flutter SDK package's source repository [name] and the repository its
-/// files are linked into from [source], a [flutterSourcePackages] checked
-/// against [sha256], as `flutter_pub.from_lock()` declares the two.
+/// files are linked into from [source], a [flutterSourcePackages], as
+/// `flutter_pub.from_lock()` declares the two.
 /// [packages] are those the release's source has; [attrs] are more attributes
 /// of the package's repository (its `sdk`, say).
 List<ProbeRepo> sdkSourcePackage(
   String name, {
   required String package,
   required String source,
-  required String sha256,
   required List<String> packages,
   Map<String, String> attrs = const {},
 }) => [
@@ -151,17 +138,9 @@ List<ProbeRepo> sdkSourcePackage(
     'flutter_pub_package',
     {
       'files': str('@${name}_files//:BUILD.bazel'),
-      'files_identity':
-          'flutter_sdk_files_identity(${str(fakeFlutterVersion)}, '
-          '${str(sha256)})',
       'package_name': str(package),
       'version': str('0.0.0'),
       ...attrs,
-    },
-    loads: {
-      '@rules_flutter//flutter/private:generated_repos.bzl': [
-        'flutter_sdk_files_identity',
-      ],
     },
   ),
 ];
@@ -265,9 +244,6 @@ Future<Probe> probe({
   final symbols = <String, Set<String>>{};
   for (final repo in repos) {
     symbols.putIfAbsent(repo.bzlLabel, () => {}).add(repo.rule);
-    for (final MapEntry(key: label, value: names) in repo.loads.entries) {
-      symbols.putIfAbsent(label, () => {}).addAll(names);
-    }
   }
   final declarations = StringBuffer();
   for (final MapEntry(key: label, value: names) in symbols.entries) {
