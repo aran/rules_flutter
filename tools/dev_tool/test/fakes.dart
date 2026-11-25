@@ -674,6 +674,16 @@ class FakeVmService implements VmService {
     _serviceCallbacks[service] = cb;
   }
 
+  /// Each `setFlag` call, as name and value, in order.
+  final flagsSet = <(String, String)>[];
+
+  @override
+  Future<Response> setFlag(String name, String value) async {
+    _checkAlive('setFlag');
+    flagsSet.add((name, value));
+    return Success();
+  }
+
   @override
   Future<Success> registerService(String service, String alias) async {
     _checkAlive('registerService');

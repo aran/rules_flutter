@@ -1710,6 +1710,20 @@ class VmServiceClient {
     }
   }
 
+  /// Let isolates the app starts from now on run, rather than hold at the
+  /// start as the root isolate does under `--start-paused`.
+  ///
+  /// The launch switch becomes the VM's `pause_isolates_on_start`, which holds
+  /// every isolate, not only the root: resuming the root from a debugger then
+  /// leaves each `Isolate.run` or `Isolate.spawn` the app makes at
+  /// `PauseStart`, and an app that awaits one hangs with nothing saying why.
+  /// Called once the root is seen holding, so the flag has done its one job.
+  /// A debugger that wants later isolates held sets the flag again itself, as
+  /// the Dart debug adapter does when it attaches.
+  Future<void> releaseIsolatesStartedLater() => _callService(
+    (s) => s.setFlag('pause_isolates_on_start', 'false'),
+  );
+
   /// Wait until the Flutter framework has rendered its first frame.
   ///
   /// Returns whether it did, within [timeout]. The answer doubles as "is this

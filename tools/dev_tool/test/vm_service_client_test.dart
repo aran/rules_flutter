@@ -2654,6 +2654,21 @@ void main() {
       },
     );
 
+    // The launch switch holds every isolate; only the root is to wait.
+    test(
+      'releaseIsolatesStartedLater turns pause_isolates_on_start off',
+      () async {
+        final fake = FakeVmService(
+          isolates: [IsolateRef(id: 'iso-1', name: 'main', number: '1')],
+        )..pauseKind = EventKind.kPauseStart;
+        final client = VmServiceClient(connector: (_) async => fake);
+        await client.connect(serviceUri);
+
+        await client.releaseIsolatesStartedLater();
+        expect(fake.flagsSet, [('pause_isolates_on_start', 'false')]);
+      },
+    );
+
     test('reports unknown when no poll ever read the isolate', () async {
       final fake =
           FakeVmService(

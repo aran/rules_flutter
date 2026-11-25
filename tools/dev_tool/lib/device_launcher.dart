@@ -351,6 +351,22 @@ class DeviceLauncher {
     if (plan.startPaused && vmClient != null) {
       switch (await vmClient.waitUntilPausedAtStart()) {
         case StartPausedState.pausedAtStart:
+          // Only the root is to wait for the debugger; see
+          // [VmServiceClient.releaseIsolatesStartedLater].
+          try {
+            await vmClient.releaseIsolatesStartedLater();
+          } catch (e) {
+            plan.logger.severe({
+              'message': 'start_paused_holds_every_isolate',
+              'text':
+                  'Could not tell the app on ${device.name} to stop holding '
+                  'new isolates at their start ($e). Once resumed, every '
+                  'isolate it starts (Isolate.run included) holds at '
+                  'PauseStart until a debugger resumes it too.',
+              'device': device.name,
+              'error': '$e',
+            });
+          }
           plan.logger.info({
             'message': 'start_paused',
             'text':

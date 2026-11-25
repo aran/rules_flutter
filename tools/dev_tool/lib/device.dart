@@ -535,7 +535,9 @@ abstract class Device {
   /// argument, so it cannot be turned on afterwards. The app then sits at
   /// `PauseStart` until a debugger resumes it — which is the point, and also
   /// why nothing that needs a running framework (a first frame, a service
-  /// extension, an `app.*` command) will answer until it does.
+  /// extension, an `app.*` command) will answer until it does. Isolates the
+  /// app starts once resumed run as usual: the launch lets them go once the
+  /// root is seen holding (`VmServiceClient.releaseIsolatesStartedLater`).
   bool startPaused = false;
 
   /// The build mode of the app this device will launch.
