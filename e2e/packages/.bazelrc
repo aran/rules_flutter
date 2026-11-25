@@ -82,10 +82,18 @@ build --@rules_dart//dart:runner_snapshot
 # .bazelrc, from building as well as from running: a test that is only
 # filtered out of running is still built, and what it needs fetched.
 # `--config=deep` takes them in.
+#
+# Tests tagged for what they need from the machine, a desktop session
+# (`requires-gui`) or an iOS simulator (`requires-simulator`), are built by
+# `bazel test //...` but not run, so that it passes on any host, CI's
+# included. `--config=machine` runs them too (docs/TESTING.md, "What a test
+# needs from the machine"). The two configs set one flag, so the last named
+# wins; for both, `--config=deep --test_tag_filters=`.
 build --build_tag_filters=-deep
-test --test_tag_filters=-deep
+test --test_tag_filters=-deep,-requires-gui,-requires-simulator,-requires-emulator
 build:deep --build_tag_filters=
-test:deep --test_tag_filters=
+test:deep --test_tag_filters=-requires-gui,-requires-simulator,-requires-emulator
+test:machine --test_tag_filters=-deep
 
 # Last, so a checkout's own settings override everything above.
 try-import %workspace%/.bazelrc.user

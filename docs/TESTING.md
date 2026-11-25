@@ -1084,7 +1084,7 @@ tagged for it:
 
 | Tag | Needs |
 |---|---|
-| `requires-gui` | the host's desktop session: an app window on an unlocked, awake macOS desktop, or the console session of a Windows host |
+| `requires-gui` | the host's desktop session: an app window on an unlocked, awake macOS desktop, an X display on Linux, or the console session of a Windows host |
 | `requires-simulator` | Xcode with an iOS runtime, for a simulator the test makes for itself |
 | `requires-emulator` | the host's hypervisor, for an Android emulator the test boots for itself |
 
@@ -1092,9 +1092,11 @@ A workspace with such tests leaves them out of every `bazel test` in its
 `.bazelrc` (`--test_tag_filters`), so `bazel test //...` passes on any host and
 on CI's runners. It still builds them. `bazel test --config=machine //...`
 runs them too. The filter applies to a test named on the command line as
-well, so a command that names one passes `--config=machine`. Only
-`e2e/apps/integration_test` uses the tags so far; elsewhere a test like these is
-`manual` and run by the dev tool's e2e harness or by hand (§ 2, § 4).
+well, so a command that names one passes `--config=machine`. `e2e/apps` and
+`e2e/packages` tag theirs. A test that needs a device or emulator someone has
+already started (`android_example` and `plugin_example`'s
+`verify_android_app_test`), or a developer's signing identity
+(`verify_macos_team_signing_test`), stays `manual` and is run by hand (§ 4).
 
 ### What CI covers
 

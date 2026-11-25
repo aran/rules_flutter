@@ -20,7 +20,7 @@ load("@rules_apple//apple:ios.bzl", "ios_application")
 load("@rules_apple//apple:macos.bzl", "macos_application")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_cc//cc:cc_shared_library.bzl", "cc_shared_library")
-load("@rules_dart//dart:defs.bzl", "dart_analysis_options", "dart_analysis_test", "dart_binary", "dart_code_asset", "dart_test")
+load("@rules_dart//dart:defs.bzl", "dart_analysis_options", "dart_binary", "dart_code_asset", "dart_test")
 load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata", "flutter_application", "flutter_library", "flutter_native_library")
 load(
     "@rules_flutter//flutter:ios.bzl",
@@ -608,8 +608,8 @@ dart_test(
 
 # Behavioral runtime test: launches the macOS app binary and asserts both the
 # Native Assets bind (add) and the native_deps raw open (mul) worked.
-# "manual"/"exclusive" — needs a GUI session. Run:
-#   bazel test :verify_macos_runtime_test --test_tag_filters= \
+# Needs a GUI session (`requires-gui`). Run:
+#   bazel test --config=machine :verify_macos_runtime_test \
 #     --strategy=TestRunner=standalone
 dart_test(
     name = "verify_macos_runtime_test",
@@ -618,18 +618,10 @@ dart_test(
     main = "test/verify_macos_runtime_test.dart",
     tags = [
         "exclusive",
-        "manual",
+        "requires-gui",
     ],
     target_compatible_with = ["@platforms//os:macos"],
     deps = ["@rules_flutter//tools/e2e_testing"],
-)
-
-# `manual`, so `bazel test //...` never gives it to the analysis aspect; this
-# checks it anyway.
-dart_analysis_test(
-    name = "verify_macos_runtime_test_analysis",
-    target_compatible_with = ["@platforms//os:macos"],
-    targets = [":verify_macos_runtime_test"],
 )
 
 dart_test(
@@ -643,8 +635,8 @@ dart_test(
 
 # Behavioral runtime test: launches the Linux runner and asserts both the
 # Native Assets bind (add) and the native_deps raw open (mul) worked.
-# "manual"/"exclusive" — needs an X display (Xvfb on headless boxes; see the
-# test's doc comment for the invocation).
+# Needs an X display (`requires-gui`; Xvfb on headless boxes, see the test's
+# doc comment for the invocation).
 dart_test(
     name = "verify_linux_runtime_test",
     args = ["$(rlocationpath :ffi_linux)"],
@@ -652,18 +644,10 @@ dart_test(
     main = "test/verify_linux_runtime_test.dart",
     tags = [
         "exclusive",
-        "manual",
+        "requires-gui",
     ],
     target_compatible_with = ["@platforms//os:linux"],
     deps = ["@rules_flutter//tools/e2e_testing"],
-)
-
-# `manual`, so `bazel test //...` never gives it to the analysis aspect; this
-# checks it anyway.
-dart_analysis_test(
-    name = "verify_linux_runtime_test_analysis",
-    target_compatible_with = ["@platforms//os:linux"],
-    targets = [":verify_linux_runtime_test"],
 )
 
 dart_test(
@@ -677,7 +661,7 @@ dart_test(
 
 # Behavioral runtime test: launches the Windows runner and asserts both the
 # Native Assets bind (add) and the native_deps raw open (mul) worked.
-# "manual"/"exclusive" — needs a display adapter for the engine's D3D surface.
+# Needs a display adapter for the engine's D3D surface (`requires-gui`).
 dart_test(
     name = "verify_windows_runtime_test",
     args = ["$(rlocationpath :ffi_windows)"],
@@ -685,18 +669,10 @@ dart_test(
     main = "test/verify_windows_runtime_test.dart",
     tags = [
         "exclusive",
-        "manual",
+        "requires-gui",
     ],
     target_compatible_with = ["@platforms//os:windows"],
     deps = ["@rules_flutter//tools/e2e_testing"],
-)
-
-# `manual`, so `bazel test //...` never gives it to the analysis aspect; this
-# checks it anyway.
-dart_analysis_test(
-    name = "verify_windows_runtime_test_analysis",
-    target_compatible_with = ["@platforms//os:windows"],
-    targets = [":verify_windows_runtime_test"],
 )
 
 # The simulator runs the JIT engine, so the app is transitioned to a debug,
@@ -709,24 +685,18 @@ ios_sim_debug_app(
 
 # Behavioral runtime test: launches the app on an iOS simulator and asserts the
 # bundled native-asset framework actually loaded (add(3, 4) == 7 at runtime).
-# "manual" — needs a usable simulator. Run:
-#   bazel test :verify_ios_simulator_test --test_tag_filters=
+# Needs an iPhone simulator (`requires-simulator`). Run:
+#   bazel test --config=machine :verify_ios_simulator_test
 dart_test(
     name = "verify_ios_simulator_test",
     args = ["$(rlocationpath :ffi_ios_sim_debug)"],
     data = [":ffi_ios_sim_debug"],
     main = "test/verify_ios_simulator_test.dart",
-    tags = ["manual"],
+    tags = [
+        "requires-simulator",
+    ],
     target_compatible_with = ["@platforms//os:macos"],
     deps = ["@rules_flutter//tools/e2e_testing"],
-)
-
-# `manual`, so `bazel test //...` never gives it to the analysis aspect; this
-# checks it anyway.
-dart_analysis_test(
-    name = "verify_ios_simulator_test_analysis",
-    target_compatible_with = ["@platforms//os:macos"],
-    targets = [":verify_ios_simulator_test"],
 )
 
 # A release iOS app for a device, unsigned: its link hook drops `pick_dropped`,

@@ -9,7 +9,7 @@
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_cc//cc:cc_shared_library.bzl", "cc_shared_library")
-load("@rules_dart//dart:defs.bzl", "dart_analysis_test", "dart_code_asset", "dart_test")
+load("@rules_dart//dart:defs.bzl", "dart_code_asset", "dart_test")
 load("@rules_flutter//flutter:defs.bzl", "dart_data_asset", "dart_package_metadata", "flutter_application")
 load("@rules_flutter//flutter:macos.bzl", "flutter_macos_app")
 
@@ -93,9 +93,9 @@ dart_test(
 )
 
 # 5. The running app loads both: it calls the code asset and reads the data
-#    asset with `rootBundle`, and prints what it got. Needs a GUI session, so
-#    `manual`: `bazel test //package_assets/own_assets:verify_macos_app_test --test_tag_filters=
-#    --strategy=TestRunner=standalone`.
+#    asset with `rootBundle`, and prints what it got. Needs a GUI session
+#    (`requires-gui`): `bazel test --config=machine
+#    //package_assets/own_assets:verify_macos_app_test --strategy=TestRunner=standalone`.
 dart_test(
     name = "verify_macos_app_test",
     args = ["$(rlocationpath :macos_app)"],
@@ -103,18 +103,10 @@ dart_test(
     main = "test/verify_macos_app_test.dart",
     tags = [
         "exclusive",
-        "manual",
+        "requires-gui",
     ],
     target_compatible_with = ["@platforms//os:macos"],
     deps = ["@rules_flutter//tools/e2e_testing"],
-)
-
-# `manual`, so `bazel test //...` never gives it to the analysis aspect; this
-# checks it anyway.
-dart_analysis_test(
-    name = "verify_macos_app_test_analysis",
-    target_compatible_with = ["@platforms//os:macos"],
-    targets = [":verify_macos_app_test"],
 )
 
 build_test(

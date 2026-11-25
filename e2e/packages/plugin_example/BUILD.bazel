@@ -1042,9 +1042,9 @@ build_test(
 )
 
 # Runtime verifier for the macOS bundle. Launches the .app, captures stdout,
-# and asserts the four plugin-result strings appear. Tagged "manual" +
-# "exclusive" because it requires a GUI session and exclusive control of the
-# Dock; run explicitly per docs/TESTING.md § Plugin verification matrix.
+# and asserts the four plugin-result strings appear. Tagged `requires-gui` and
+# `exclusive` because it needs a GUI session and exclusive control of the
+# Dock; run it per docs/TESTING.md § Plugin verification matrix.
 dart_test(
     name = "verify_macos_app_test",
     args = ["$(rlocationpath :plugin_macos)"],
@@ -1052,18 +1052,10 @@ dart_test(
     main = "test/verify_macos_app_test.dart",
     tags = [
         "exclusive",
-        "manual",
+        "requires-gui",
     ],
     target_compatible_with = ["@platforms//os:macos"],
     deps = ["@rules_flutter//tools/e2e_testing"],
-)
-
-# `manual`, so `bazel test //...` never gives it to the analysis aspect; this
-# checks it anyway.
-dart_analysis_test(
-    name = "verify_macos_app_test_analysis",
-    target_compatible_with = ["@platforms//os:macos"],
-    targets = [":verify_macos_app_test"],
 )
 
 # The package's lint ruleset, bundled with the pub package whose YAML its
@@ -1478,8 +1470,8 @@ flutter_macos_xcframeworks(
 # Swift package: the iOS one on the booted simulator in debug, the macOS one
 # in debug and release. Each test writes the module into the host, builds it,
 # runs it until every plugin answers, and saves a screenshot in its undeclared
-# outputs. `manual`: they need Xcode, a booted simulator and an unlocked GUI
-# session. Run them with `--test_tag_filters=`.
+# outputs. They need an unlocked GUI session (`requires-gui`), and the iOS one
+# a simulator (`requires-simulator`). Run them with `--config=machine`.
 [
     dart_test(
         name = "add_to_app_%s_host_%s_test" % (platform, mode),
@@ -1491,7 +1483,7 @@ flutter_macos_xcframeworks(
         ],
         data = [":add_to_app_%s_%s" % (platform, mode)] + glob(["add_to_app_host/%s/**" % platform]),
         main = "test/add_to_app_host_test.dart",
-        tags = ["manual"],
+        tags = ["requires-gui"] + (["requires-simulator"] if platform == "ios" else []),
         target_compatible_with = ["@platforms//os:macos"],
         deps = ["@rules_flutter//tools/e2e_testing"],
     )
@@ -1501,18 +1493,6 @@ flutter_macos_xcframeworks(
         ("macos", "release"),
     ]
 ]
-
-# `manual`, so `bazel test //...` never gives them to the analysis aspect;
-# this checks them anyway.
-dart_analysis_test(
-    name = "add_to_app_host_test_analysis",
-    target_compatible_with = ["@platforms//os:macos"],
-    targets = [
-        ":add_to_app_ios_host_debug_test",
-        ":add_to_app_macos_host_debug_test",
-        ":add_to_app_macos_host_release_test",
-    ],
-)
 
 # =============================================================================
 # Add-to-app: Android
