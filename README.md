@@ -37,6 +37,11 @@ rules_flutter compiles Dart to kernel or AOT native code, bundles assets, and pa
    dependency override, say) and map it there: the root's lock decides a
    `path`, `git` or `sdk` package it lists. See
    [Several locks in one build](#several-locks-in-one-build).
+5. The `name` of a `flutter.toolchain`, `flutter.checkout`,
+   `flutter.custom_engine` or `flutter.custom_sdk` must be a letter followed
+   by letters, digits and underscores, since it becomes part of repository
+   names: `flutter.custom_engine(name = "my-engine")` fails every Bazel
+   command. Rename it (`my_engine`), in `flutter.use_sdk(name = ...)` too.
 
 ## Road to 1.0
 
