@@ -62,3 +62,28 @@ List<String> readBuildFiles(Directory workspace) {
   walk(workspace);
   return found;
 }
+
+/// The top-level packages of [workspace]: `''` for its root package when it has
+/// a BUILD file, and each directory at its root with a BUILD file at any depth,
+/// skipping what [readBuildFiles] skips. Sorted.
+List<String> topLevelPackages(Directory workspace) {
+  bool isBuild(FileSystemEntity e) =>
+      e is File &&
+      const {'BUILD', 'BUILD.bazel'}.contains(
+        e.uri.pathSegments.lastWhere((s) => s.isNotEmpty),
+      );
+  final found = <String>[
+    if (workspace.listSync(followLinks: false).any(isBuild)) '',
+  ];
+  for (final entry in workspace.listSync(followLinks: false)) {
+    if (entry is! Directory) continue;
+    final name = entry.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
+    if (name.startsWith('bazel-') ||
+        name.startsWith('.') ||
+        name == 'node_modules') {
+      continue;
+    }
+    if (readBuildFiles(entry).isNotEmpty) found.add(name);
+  }
+  return found..sort();
+}

@@ -754,6 +754,70 @@ List<String> tagProblems(
   return problems..sort();
 }
 
+/// The top-level packages of a module whose entries name their packages
+/// one by one (not `//...`) that no entry runs, each with why CI need not:
+/// `''` is the module's root package.
+const unrunPackages = <String, Map<String, String>>{
+  'apps': {
+    'device':
+        'per-developer signing configuration, git-ignored, so CI has none',
+    'patches': 'patch files for overrides, with no targets of their own',
+  },
+  'packages': {
+    '': 'its app is checked by //asset_bundle/tests, which an entry runs',
+    'patches': 'patch files for overrides, with no targets of their own',
+  },
+};
+
+/// What is wrong with [table]'s coverage of each module's packages: a
+/// top-level package of a module (as [packages] returns them, `''` for the
+/// root package) that none of the module's entries' patterns reaches and
+/// [unrun] does not account for, or one [unrun] accounts for that an entry
+/// reaches after all. A module with a `//...` entry reaches everything.
+List<String> coverageProblems(
+  List<E2eEntry> table,
+  Iterable<String> Function(String module) packages, {
+  Map<String, Map<String, String>> unrun = unrunPackages,
+}) {
+  final patterns = <String, Set<String>>{};
+  for (final entry in table) {
+    patterns.putIfAbsent(entry.module, () => {}).addAll(entry.patterns);
+  }
+  bool reaches(Set<String> patterns, String package) => package.isEmpty
+      ? patterns.contains('//:all')
+      : patterns.any(
+          (p) =>
+              p == '//$package/...' ||
+              p == '//$package:all' ||
+              p.startsWith('//$package/'),
+        );
+  final problems = <String>[];
+  for (final MapEntry(key: module, value: its) in patterns.entries) {
+    if (its.contains('//...')) continue;
+    final reasons = unrun[module] ?? const {};
+    for (final package in packages(module)) {
+      final name = package.isEmpty
+          ? 'the root package of e2e/$module'
+          : 'e2e/$module/$package';
+      final reason = reasons[package];
+      if (reaches(its, package)) {
+        if (reason != null) {
+          problems.add(
+            '$name is in unrunPackages, but an entry runs it: drop it there',
+          );
+        }
+      } else if (reason == null || reason.trim().isEmpty) {
+        problems.add(
+          '$name is run by no entry: add a pattern for it to an entry of '
+          'e2e/$module in tools/ci_matrix/e2e_matrix.dart, or say in '
+          'unrunPackages why CI need not run it',
+        );
+      }
+    }
+  }
+  return problems..sort();
+}
+
 /// The entries of `e2e/` the release archive keeps: `smoke`, which
 /// `.bcr/presubmit.yml` names as its `module_path`.
 const archivedE2eEntries = {'smoke'};

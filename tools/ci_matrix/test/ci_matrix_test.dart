@@ -17,6 +17,89 @@ void main() {
     });
   });
 
+  group('coverageProblems', () {
+    E2eEntry entry(List<String> patterns) => E2eEntry(
+      'm',
+      patterns: patterns,
+      runs: {Os.linux: 'what Linux adds'},
+      skips: {Os.macos: 'x', Os.windows: 'x'},
+    );
+    Iterable<String> packages(String module) => ['', 'a', 'b'];
+
+    test('accepts a module whose patterns reach every package', () {
+      expect(
+        coverageProblems(
+          [
+            entry(['//:all', '//a/...']),
+            entry(['//b/c/...']),
+          ],
+          packages,
+          unrun: const {},
+        ),
+        isEmpty,
+      );
+    });
+
+    test('a module run with //... reaches everything', () {
+      expect(
+        coverageProblems(
+          [
+            entry(['//...']),
+          ],
+          packages,
+          unrun: const {},
+        ),
+        isEmpty,
+      );
+    });
+
+    test('names a package no entry runs, and the root package', () {
+      expect(
+        coverageProblems(
+          [
+            entry(['//a/...']),
+          ],
+          packages,
+          unrun: const {},
+        ),
+        [
+          contains('e2e/m/b is run by no entry'),
+          contains('the root package of e2e/m is run by no entry'),
+        ],
+      );
+    });
+
+    test('accepts a package unrunPackages accounts for', () {
+      expect(
+        coverageProblems(
+          [
+            entry(['//:all', '//a/...']),
+          ],
+          packages,
+          unrun: const {
+            'm': {'b': 'patch files'},
+          },
+        ),
+        isEmpty,
+      );
+    });
+
+    test('names a package unrunPackages accounts for that an entry runs', () {
+      expect(
+        coverageProblems(
+          [
+            entry(['//:all', '//a/...', '//b/...']),
+          ],
+          packages,
+          unrun: const {
+            'm': {'b': 'patch files'},
+          },
+        ),
+        [contains('e2e/m/b is in unrunPackages, but an entry runs it')],
+      );
+    });
+  });
+
   group('archiveProblems', () {
     const attributes = '/e2e/a/ export-ignore\n/e2e/x.json export-ignore\n';
 

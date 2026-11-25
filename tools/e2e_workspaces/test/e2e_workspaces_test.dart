@@ -79,4 +79,30 @@ void main() {
       expect(readBuildFiles(tmp), ['root']);
     });
   });
+
+  group('topLevelPackages', () {
+    late Directory tmp;
+
+    setUp(() => tmp = Directory.systemTemp.createTempSync('top_packages'));
+    tearDown(() => tmp.deleteSync(recursive: true));
+
+    void file(String path) => File('${tmp.path}/$path')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('');
+
+    test('names the root and each directory with a BUILD file below it', () {
+      file('BUILD.bazel');
+      file('a/BUILD');
+      file('b/c/BUILD.bazel');
+      file('docs/README.md');
+      file('bazel-out/BUILD');
+      file('.hidden/BUILD');
+      expect(topLevelPackages(tmp), ['', 'a', 'b']);
+    });
+
+    test('leaves out a root without a BUILD file', () {
+      file('a/BUILD');
+      expect(topLevelPackages(tmp), ['a']);
+    });
+  });
 }

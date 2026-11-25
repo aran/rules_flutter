@@ -4,8 +4,10 @@
 // e2e_matrix.dart accounts for every workspace under e2e/ on every system, that
 // some `Lock files` job checks every tracked MODULE.bazel.lock, that
 // .gitattributes leaves every e2e/ entry but `smoke` out of the release
-// archive, and that every workspace with `deep`-tagged tests says what the
-// weekly `E2E deep` job runs them for.
+// archive, that an entry runs every top-level package of a module whose
+// entries name their packages (or unrunPackages says why none does), and that
+// every workspace with `deep`-tagged tests says what the weekly `E2E deep` job
+// runs them for.
 //
 //   dart run tools/ci_matrix/ci_matrix.dart       from the repository root
 //   bazel run //tools/ci_matrix
@@ -63,6 +65,16 @@ void main() {
     stderr
       ..writeln('ci_matrix: the e2e matrix selects tests that are not there:')
       ..writeln(tagIssues.map((p) => '  $p').join('\n'));
+    exit(1);
+  }
+  final coverageIssues = coverageProblems(
+    e2eEntries,
+    (module) => topLevelPackages(Directory('$repo/e2e/$module')),
+  );
+  if (coverageIssues.isNotEmpty) {
+    stderr
+      ..writeln('ci_matrix: the e2e matrix leaves packages unrun:')
+      ..writeln(coverageIssues.map((p) => '  $p').join('\n'));
     exit(1);
   }
   final deepIssues = deepProblems(e2eEntries, buildFiles);
