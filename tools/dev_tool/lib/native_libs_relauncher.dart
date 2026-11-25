@@ -197,11 +197,11 @@ class Relauncher {
       // a driver that is mid-restart.
       try {
         await session.relaunch(() async {
-          // A device that shares this filesystem is not asked to delete the
-          // devFS it is about to lose: the old process may still hold files
-          // of it open, which Windows refuses to delete. The directory goes
-          // once the process has exited.
-          final local = session.device.sharesHostFilesystem;
+          // A Windows app is not asked to delete the devFS it is about to
+          // lose: the old process may still hold files of it open, which
+          // Windows refuses to delete. The directory goes once the process
+          // has exited (see [Device.deletesDevFSAfterExit]).
+          final local = session.device.deletesDevFSAfterExit;
           await session.vmClient?.disconnect(leaveDevFS: local);
           // Stopping closes the old instance's log stream, so the sink
           // attached below is the only live one — the relaunched app's output
@@ -359,7 +359,7 @@ class Relauncher {
     // one, and stopped the app; a client connected after it would be one
     // nothing retires, and it holds the process open.
     if (session.isShutDown) {
-      await client?.retire(leaveDevFS: session.device.sharesHostFilesystem);
+      await client?.retire(leaveDevFS: session.device.deletesDevFSAfterExit);
       return false;
     }
     session.vmClient = client;

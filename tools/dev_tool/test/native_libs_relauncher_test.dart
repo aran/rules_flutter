@@ -48,7 +48,7 @@ class _RelaunchDevice extends Device {
   String get name => 'fake';
 
   @override
-  bool sharesHostFilesystem = false;
+  bool deletesDevFSAfterExit = false;
 
   /// Run inside [stop], once the old process is being stopped.
   void Function()? onStop;
@@ -360,7 +360,7 @@ void main() {
       final client = VmServiceClient(connector: (_) async => vm);
       await client.connect(devFS.serviceUri);
       h.session.vmClient = client;
-      h.device.sharesHostFilesystem = true;
+      h.device.deletesDevFSAfterExit = true;
       bool? presentWhileStopping;
       h.device.onStop = () => presentWhileStopping = outer.existsSync();
       final r = await h.relauncher(

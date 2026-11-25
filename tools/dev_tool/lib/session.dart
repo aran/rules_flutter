@@ -350,7 +350,7 @@ class DeviceSession {
       // [VmServiceClient.retire].
       await _shutdownStepOf(
         'closing its VM service connection',
-        () async => vmClient?.retire(leaveDevFS: device.sharesHostFilesystem),
+        () async => vmClient?.retire(leaveDevFS: device.deletesDevFSAfterExit),
       );
       await _shutdownStepOf(
         'stopping its DDS',
@@ -387,7 +387,7 @@ class DeviceSession {
         'stopping the app on ${device.name}',
         () => device.stop(appInstance),
       );
-      if (device.sharesHostFilesystem) {
+      if (device.deletesDevFSAfterExit) {
         await _shutdownStepOf(
           'deleting its devFS',
           () async => vmClient?.removeAbandonedDevFS(),

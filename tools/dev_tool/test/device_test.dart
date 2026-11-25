@@ -193,6 +193,14 @@ void main() {
       }
     });
 
+    // A sandboxed macOS app's devFS is in its container, which macOS keeps
+    // this process out of; only a Windows app cannot delete its own.
+    test('only a Windows app leaves its devFS for the tool to delete', () {
+      expect(WindowsDevice().deletesDevFSAfterExit, isTrue);
+      expect(MacOSDevice().deletesDevFSAfterExit, isFalse);
+      expect(LinuxDevice().deletesDevFSAfterExit, isFalse);
+    });
+
     test('WindowsDevice returns platform flag when not on Windows', () {
       final device = WindowsDevice();
       if (!Platform.isWindows) {

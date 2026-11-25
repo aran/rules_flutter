@@ -2262,12 +2262,12 @@ class VmServiceClient {
   /// process alive after the run has ended.
   ///
   /// With [leaveDevFS] the app is not asked to delete its devFS. The caller is
-  /// about to stop the app and has this machine's filesystem in common with it,
-  /// so the directory is [removeAbandonedDevFS]'s to delete once the process
-  /// has exited. Asking the running app does not work on Windows: the engine
-  /// keeps files of the devFS open (its asset bundle is read from there), and
-  /// Windows refuses to delete an open file — `Access is denied` — which left
-  /// the directory behind, since nothing removes it when the app exits.
+  /// about to stop the app, and the directory is [removeAbandonedDevFS]'s to
+  /// delete once the process has exited (see `Device.deletesDevFSAfterExit`).
+  /// Asking the running app does not work on Windows: the engine keeps files
+  /// of the devFS open (its asset bundle is read from there), and Windows
+  /// refuses to delete an open file — `Access is denied` — which left the
+  /// directory behind, since nothing removes it when the app exits.
   Future<void> disconnect({bool leaveDevFS = false}) async {
     _hungUp = true;
     _connectAttempt++;

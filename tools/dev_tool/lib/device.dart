@@ -553,9 +553,14 @@ abstract class Device {
   /// where they do not.
   bool get usesWindowsPaths => false;
 
-  /// Whether the app runs on this machine's filesystem, so a directory the app
-  /// made (its devFS) can be deleted from here once the app has exited.
-  bool get sharesHostFilesystem => false;
+  /// Whether the tool, rather than the app, deletes the app's devFS, once the
+  /// app has exited.
+  ///
+  /// Only where the running app cannot delete it itself and the directory is
+  /// one this process may delete: a Windows app holds files of its devFS open,
+  /// and Windows refuses to delete an open file. Elsewhere the app is asked
+  /// (`_deleteDevFS`) before it stops, as `flutter run` does.
+  bool get deletesDevFSAfterExit => false;
 
   /// Display name for this device.
   String get name;
@@ -701,8 +706,10 @@ class MacOSDevice extends Device {
   @override
   String get name => 'macOS';
 
-  @override
-  bool get sharesHostFilesystem => true;
+  /// The app deletes its own devFS. A sandboxed app makes it in its container
+  /// (`~/Library/Containers/<bundle id>/Data/tmp`), which macOS's protection of
+  /// other apps' data holds this process out of: each file operation there
+  /// waits on that check, and a recursive delete of the devFS never finished.
 
   final _scratch = _LaunchScratch();
 
@@ -1015,9 +1022,6 @@ class LinuxDevice extends Device {
   String get name => 'Linux';
 
   @override
-  bool get sharesHostFilesystem => true;
-
-  @override
   List<String> get buildArgs => Platform.isLinux
       ? const []
       : const ['--platforms=@rules_flutter//flutter/platforms:linux_x64'];
@@ -1149,7 +1153,7 @@ class WindowsDevice extends Device {
   bool get usesWindowsPaths => true;
 
   @override
-  bool get sharesHostFilesystem => true;
+  bool get deletesDevFSAfterExit => true;
 
   @override
   LaunchBundleParts? get launchBundleParts => const LaunchBundleParts(
