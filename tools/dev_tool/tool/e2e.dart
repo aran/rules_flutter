@@ -75,9 +75,7 @@
 /// a runfiles tree. And the suite starts without `bazel run`'s variables: the
 /// dev tool it drives reads `BUILD_WORKSPACE_DIRECTORY` before anything else, so
 /// an inherited one would point every session at this workspace instead of the
-/// e2e workspace the test chose, `BUILD_EXECROOT` and `BUILD_ID` would have it
-/// check the options of this runner's `bazel run` (see
-/// `lib/bazel_run_options.dart`), and the runfiles variables would point the
+/// e2e workspace the test chose, and the runfiles variables would point the
 /// tool's own runfiles lookups at this runner's tree.
 library;
 
@@ -213,8 +211,6 @@ Map<String, String> _suiteEnvironment(String flutterRoot, String adb) => {
   for (final MapEntry(:key, :value) in Platform.environment.entries)
     if (key != 'BUILD_WORKSPACE_DIRECTORY' &&
         key != 'BUILD_WORKING_DIRECTORY' &&
-        key != 'BUILD_EXECROOT' &&
-        key != 'BUILD_ID' &&
         key != 'JAVA_RUNFILES' &&
         !key.startsWith('RUNFILES_'))
       key: value,

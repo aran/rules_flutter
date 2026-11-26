@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:args/args.dart';
 
 import 'bazel.dart';
-import 'bazel_run_options.dart';
 import 'run_command.dart';
 import 'shutdown_signals.dart';
 
@@ -101,14 +100,6 @@ class BuildCommand {
       ...dartDefineFlags(_results['dart-define'] as List<String>),
     ];
     final workspace = await bazel.findWorkspaceRoot();
-    final runOptions = await BazelRunOptions.read(
-      bazel: bazel.run,
-      workspace: workspace,
-    );
-    await runOptions?.requireReach([
-      if (compilationMode != null) ...['-c', compilationMode],
-      ...extraArgs,
-    ], compilationModeFlag: true);
 
     stdout.writeln('Building $target...');
 
