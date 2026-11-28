@@ -489,10 +489,11 @@ def _program(ctx, kind, runner_tools, target_os, target_arch, layout):
 
     # The golden comparator, staged next to the generated bootstrap so the
     # bootstrap can import it by basename — the same arrangement
-    # `flutter_application` uses for `dev_tool_support/agent.dart`. A symlink
-    # rather than a copy: the file is a plain source, and staging it into this
-    # rule's own output namespace is what makes the import a sibling lookup
-    # instead of arithmetic over the exec root.
+    # `flutter_application` uses for `dev_tool_support/agent.dart`. A copy
+    # rather than a symlink: staging it into this rule's own output namespace
+    # is what makes the import a sibling lookup instead of arithmetic over the
+    # exec root, and a copy is a file on disk wherever the compile runs, where
+    # a symlink is not on Windows.
     #
     # Only for suites that actually carry `package:flutter_test`; see the two
     # predicates above. Both the staged file and the bootstrap's import of it
@@ -503,9 +504,10 @@ def _program(ctx, kind, runner_tools, target_os, target_arch, layout):
         staged_comparator = ctx.actions.declare_file(
             ctx.label.name + ".golden_comparator.dart",
         )
-        ctx.actions.symlink(
+        ctx.actions.expand_template(
+            template = ctx.file._golden_comparator_src,
             output = staged_comparator,
-            target_file = ctx.file._golden_comparator_src,
+            substitutions = {},
         )
 
     # `--@rules_dart//dart:modular_kernel=false` turns per-library compilation

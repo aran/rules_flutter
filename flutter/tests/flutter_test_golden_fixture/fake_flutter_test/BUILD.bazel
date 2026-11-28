@@ -1,0 +1,17 @@
+load("@rules_dart//dart:defs.bzl", "dart_library")
+load("//flutter:defs.bzl", "dart_package_metadata")
+
+dart_package_metadata(
+    name = "pubspec-metadata",
+    package_name = "flutter_test",
+)
+
+# Stands in for `package:flutter_test`, which the root workspace has no pub hub
+# to supply. In a Bazel package of its own, like `fake_test_api`, so its
+# `package_root` is not shared with another package.
+dart_library(
+    name = "fake_flutter_test",
+    srcs = ["lib/flutter_test.dart"],
+    package = ":pubspec-metadata",
+    visibility = ["//flutter/tests:__pkg__"],
+)
