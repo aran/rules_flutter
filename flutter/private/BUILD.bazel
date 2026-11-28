@@ -1313,6 +1313,12 @@ bzl_library(
 )
 
 bzl_library(
+    name = "default_sdk",
+    srcs = ["default_sdk.bzl"],
+    visibility = ["//flutter:__subpackages__"],
+)
+
+bzl_library(
     name = "toolchain_version",
     srcs = ["toolchain_version.bzl"],
     visibility = ["//flutter:__subpackages__"],
@@ -1384,6 +1390,7 @@ bzl_library(
         ":android_plugin_maven",
         ":apple_app_settings_repo",
         ":apple_plugin_repo",
+        ":default_sdk",
         ":flutter_face_repo",
         ":flutter_framework_package",
         ":flutter_gen_l10n_repo",

@@ -17,6 +17,7 @@ load("@rules_dart//dart/pub:yaml_parser.bzl", "parse_pubspec_lock")
 load("//flutter/private:android_plugin_maven.bzl", "MAVEN_DEPS_FILE", "flutter_android_maven", "flutter_android_maven_requirements_repo")
 load("//flutter/private:apple_app_settings_repo.bzl", "flutter_apple_app_libraries", "flutter_apple_app_settings")
 load("//flutter/private:apple_plugin_repo.bzl", "apple_repo", "flutter_apple_plugin_repo")
+load("//flutter/private:default_sdk.bzl", "DEFAULT_SDK_NAME")
 load("//flutter/private:flutter_face_repo.bzl", "flutter_face_repo")
 load("//flutter/private:flutter_framework_package.bzl", "flutter_framework_package")
 load("//flutter/private:flutter_gen_l10n_repo.bzl", "flutter_gen_l10n_repo")
@@ -38,9 +39,6 @@ load("//flutter/private:swift_packages.bzl", "declare_swift_packages")
 load("//flutter/private:versions.bzl", "flutter_sdk_packages", "flutter_source_sha256")
 
 visibility("//flutter/...")
-
-# The name of the SDK every build has: the default `flutter.toolchain`.
-DEFAULT_SDK_NAME = "flutter"
 
 # The SDKs the `flutter` extension declared, as `flutter_sdks_repo` writes them.
 _SDKS = Label("@flutter_sdks//:" + SDKS_FILE)

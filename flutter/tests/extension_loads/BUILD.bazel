@@ -1,0 +1,28 @@
+load("@bazel_skylib//rules:diff_test.bzl", "diff_test")
+load("@bazel_skylib//rules:write_file.bzl", "write_file")
+
+# Every module with rules_flutter in its graph evaluates the `flutter`
+# extension, so whatever extensions.bzl loads is fetched for builds with no
+# Flutter target. The bzl_library deps mirror the loads
+# (//tools/bzl_deps_guard checks that), so the libraries //flutter:extensions
+# reaches are the files evaluating the extension loads. None of them may be
+# the `pub` extension or the Apple and Swift rules it loads.
+genquery(
+    name = "unwanted_loads",
+    expression = "filter('pub_extension|rules_apple|rules_swift|apple_support', deps(//flutter:extensions))",
+    opts = ["--output=label"],
+    scope = ["//flutter:extensions"],
+)
+
+write_file(
+    name = "no_loads",
+    out = "no_loads.txt",
+    content = [],
+    newline = "unix",
+)
+
+diff_test(
+    name = "extension_loads_test",
+    file1 = ":unwanted_loads",
+    file2 = ":no_loads",
+)
