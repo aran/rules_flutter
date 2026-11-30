@@ -47,7 +47,10 @@ abstract interface class AppExtensionChannel {
   Future<String?> pausedReason();
 
   /// Wait until the app has registered [method], returning whether it did.
-  Future<bool> waitForServiceExtension(String method);
+  ///
+  /// [timeout] shortens the channel's own readiness bound for a quick look; it
+  /// never lengthens it.
+  Future<bool> waitForServiceExtension(String method, {Duration? timeout});
 
   /// Wait until the Flutter binding has registered its service extensions (the
   /// moment [bindingServiceExtension] appears), returning whether it did.
@@ -88,8 +91,13 @@ class VmExtensionChannel implements AppExtensionChannel {
   Future<String?> pausedReason() => client.pausedReason();
 
   @override
-  Future<bool> waitForServiceExtension(String method) =>
-      client.waitForServiceExtension(method);
+  Future<bool> waitForServiceExtension(String method, {Duration? timeout}) =>
+      client.waitForServiceExtension(
+        method,
+        timeout: timeout == null || timeout > client.serviceExtensionTimeout
+            ? null
+            : timeout,
+      );
 
   @override
   Future<bool> waitForBinding() =>

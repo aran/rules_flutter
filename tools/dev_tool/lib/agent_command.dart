@@ -569,43 +569,11 @@ Future<Map<String, dynamic>> _call(
   // Both are waited for. The binding is what the handlers run against, and the
   // named extension is what answers the call; on web those arrive in that order
   // with app code in between, on native they are already there together.
-  for (final rpc in {
+  await _awaitRegistered(
+    client,
     extensionMethod,
-    if (waitForBinding) bindingServiceExtension,
-  }) {
-    // Two different failures, kept apart. `false` is the app answering that it
-    // has not registered the extension. A throw is the question not getting
-    // through — the seed read this waits on propagates one now rather than
-    // reporting a timeout — and saying "the app never brought it up" on the
-    // strength of an RPC that failed names the wrong cause. Both become a
-    // [CommandFailure], which is the one way this surface says no.
-    try {
-      if (await (rpc == bindingServiceExtension
-          ? client.waitForBinding()
-          : client.waitForServiceExtension(rpc))) {
-        continue;
-      }
-      throw CommandFailure.failed(
-        '$rpc is not registered. The app never brought it up — if '
-        'the run is --start-paused, resume it from a debugger first.',
-      );
-    } on RPCError catch (e) {
-      throw CommandFailure.failed(
-        'could not tell whether $rpc is registered: '
-        '${e.details ?? e.message}',
-      );
-    } on AppChannelException catch (e) {
-      throw CommandFailure.failed(e.message);
-    } on TimeoutException catch (e) {
-      // The read that answers this question expiring, which is not the same as
-      // the app never registering — that one comes back as `false` above. A
-      // socket that has gone quiet without closing is what gets here.
-      throw CommandFailure.failed(
-        'could not tell whether $rpc is registered: the VM service '
-        'did not answer within ${e.duration?.inSeconds}s',
-      );
-    }
-  }
+    waitForBinding: waitForBinding,
+  );
 
   // Read again now the app is up: a breakpoint or an unhandled exception can
   // have stopped it since, and those hang the dispatch just the same.
@@ -672,3 +640,109 @@ Future<Map<String, dynamic>> _call(
     ..remove('type')
     ..remove('method');
 }
+
+/// Wait for [extensionMethod], and for the binding when [waitForBinding], to
+/// be registered, or throw the [CommandFailure] that says why not.
+///
+/// The agent's own extensions (`ext.rules_flutter.*`) register before `main()`
+/// (from the plugin registrant the engine runs first natively, and from the
+/// synthetic entrypoint's first statement on web), so they are always up
+/// before the binding is. That order tells a missing agent from a slow one:
+/// once the binding is up without it, it is not coming, and the caller hears
+/// so within seconds instead of after the whole readiness bound. An app gets
+/// here without the agent when `attach` reached one built with
+/// `--@rules_flutter//flutter:dev_tool_support=false`, or not by rules_flutter.
+Future<void> _awaitRegistered(
+  AppExtensionChannel client,
+  String extensionMethod, {
+  required bool waitForBinding,
+}) async {
+  if (!extensionMethod.startsWith(_agentExtensionPrefix)) {
+    await _requireRegistered(client, extensionMethod);
+  } else if (!await _isRegistered(
+    client,
+    extensionMethod,
+    timeout: _agentFirstLook,
+  )) {
+    // Not there yet, which is one of two things. An app still starting has
+    // nothing registered, the binding included, and the agent arrives ahead of
+    // it, so wait for the binding and look again. An app whose binding is up
+    // without the agent has none, and never will.
+    await _requireRegistered(client, bindingServiceExtension);
+    if (!await _isRegistered(
+      client,
+      extensionMethod,
+      timeout: _agentSecondLook,
+    )) {
+      throw CommandFailure.failed(
+        "$extensionMethod is not registered, and will not be: the app's "
+        'Flutter binding is up ($bindingServiceExtension), and the agent '
+        'registers its extensions before main() runs, so this build of the '
+        'app does not carry the agent. Agent commands need a -c dbg build by '
+        'rules_flutter with --@rules_flutter//flutter:dev_tool_support on '
+        '(the default, and what flutter_bazel run builds).',
+      );
+    }
+  }
+  if (waitForBinding) await _requireRegistered(client, bindingServiceExtension);
+}
+
+/// [_isRegistered], with `false` as the refusal it is for a caller that needs
+/// [rpc] to answer.
+Future<void> _requireRegistered(AppExtensionChannel client, String rpc) async {
+  if (await _isRegistered(client, rpc)) return;
+  throw CommandFailure.failed(
+    '$rpc is not registered. The app never brought it up — if '
+    'the run is --start-paused, resume it from a debugger first.',
+  );
+}
+
+/// Whether the app registers [rpc] within [timeout], or by default within the
+/// channel's own readiness bound.
+///
+/// Two different failures, kept apart. `false` is the app answering that it
+/// has not registered the extension. A throw is the question not getting
+/// through — the seed read this waits on propagates one rather than reporting
+/// a timeout — and saying "the app never brought it up" on the strength of an
+/// RPC that failed names the wrong cause. A throw becomes a [CommandFailure],
+/// which is the one way this surface says no.
+Future<bool> _isRegistered(
+  AppExtensionChannel client,
+  String rpc, {
+  Duration? timeout,
+}) async {
+  try {
+    return await (rpc == bindingServiceExtension
+        ? client.waitForBinding()
+        : client.waitForServiceExtension(rpc, timeout: timeout));
+  } on RPCError catch (e) {
+    throw CommandFailure.failed(
+      'could not tell whether $rpc is registered: '
+      '${e.details ?? e.message}',
+    );
+  } on AppChannelException catch (e) {
+    throw CommandFailure.failed(e.message);
+  } on TimeoutException catch (e) {
+    // The read that answers this question expiring, which is not the same as
+    // the app never registering — that one comes back as `false` above. A
+    // socket that has gone quiet without closing is what gets here.
+    throw CommandFailure.failed(
+      'could not tell whether $rpc is registered: the VM service '
+      'did not answer within ${e.duration?.inSeconds}s',
+    );
+  }
+}
+
+/// The names the agent's own extensions share.
+const _agentExtensionPrefix = 'ext.rules_flutter.';
+
+/// How long the first look for an agent extension waits before the binding is
+/// asked about. A running app has the agent already and a starting one
+/// registers it before the binding, so this covers only the read itself, which
+/// on a slow link can take a moment.
+const Duration _agentFirstLook = Duration(seconds: 5);
+
+/// How long the second look waits, once the binding is up: long enough for a
+/// hot restart landing between the two reads, whose new isolate registers the
+/// agent again before `main()`.
+const Duration _agentSecondLook = Duration(seconds: 2);

@@ -253,6 +253,73 @@ void main() {
           );
         },
       );
+
+      // The agent registers before `main()` and the binding inside `runApp`,
+      // so a binding that is up without the agent is an app built without it
+      // (one `attach` reached, say). Waiting the whole readiness bound for it
+      // only delays the refusal, and blames a pause that is not there.
+      group('an app built without the agent', () {
+        Future<String> refusalWithBindingOnly(String command) async {
+          final fake = FakeVmService(
+            isolates: [IsolateRef(id: 'iso-1', name: 'main', number: '1')],
+          )..extensionRPCs = ['ext.flutter.reassemble'];
+          // The production bound: the point is that the refusal comes well
+          // inside it.
+          final client = VmServiceClient(connector: (_) async => fake);
+          await client.connect(Uri.parse('http://127.0.0.1:8181/'));
+
+          final cr = CommandRunner();
+          setUpAgentCommands(cr, (_) => sessionFor(client));
+          registerBuildInfoCommand(cr, (_) => sessionFor(client));
+          return refusalFrom(
+            cr
+                .run(command, {'appId': 'app', 'key': 'k'})
+                .timeout(const Duration(seconds: 15)),
+          );
+        }
+
+        test(
+          'an agent command is refused within seconds, naming why',
+          () async {
+            final error = await refusalWithBindingOnly('app.getText');
+            expect(error, contains('ext.rules_flutter.getText'));
+            expect(error, contains('does not carry the agent'));
+          },
+        );
+
+        test('so is one that needs no binding', () async {
+          final error = await refusalWithBindingOnly('app.buildInfo');
+          expect(error, contains('does not carry the agent'));
+        });
+      });
+
+      test(
+        'an agent arriving after a slow start is still waited for',
+        () async {
+          // A starting app has nothing registered, the binding included; the
+          // agent comes first, so the binding wait sees it arrive.
+          final fake = FakeVmService(
+            isolates: [IsolateRef(id: 'iso-1', name: 'main', number: '1')],
+          );
+          final client = VmServiceClient(connector: (_) async => fake);
+          await client.connect(Uri.parse('http://127.0.0.1:8181/'));
+
+          final cr = CommandRunner();
+          setUpAgentCommands(cr, (_) => sessionFor(client));
+          final running = cr.run('app.getText', {'appId': 'app', 'key': 'k'});
+
+          await Future<void>.delayed(const Duration(seconds: 6));
+          fake.emitServiceExtensionAdded('iso-1', 'ext.rules_flutter.getText');
+          await pumpEventQueue();
+          fake.emitServiceExtensionAdded('iso-1', 'ext.flutter.reassemble');
+
+          await running.timeout(const Duration(seconds: 5));
+          expect(
+            fake.extensionCalls.map((c) => c.method),
+            contains('ext.rules_flutter.getText'),
+          );
+        },
+      );
     });
 
     // An app that refuses answers `ServiceExtensionResponse.error`, which

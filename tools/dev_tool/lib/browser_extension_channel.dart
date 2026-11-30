@@ -100,14 +100,22 @@ class BrowserExtensionChannel implements AppExtensionChannel {
       'backgrounded tab draws no frames, so anything waiting for one waits.';
 
   @override
-  Future<bool> waitForServiceExtension(String method) async {
+  Future<bool> waitForServiceExtension(
+    String method, {
+    Duration? timeout,
+  }) async {
     await _installed(bridgeTimeout);
     // `registered` for an inspector extension waits for the binding, so it is
     // bounded here and a timeout is the answer "not (yet) registered".
     try {
-      final value = await _evaluate(
-        'await agent.registered(${jsonEncode(method)})',
-      ).timeout(bridgeTimeout);
+      final value =
+          await _evaluate(
+            'await agent.registered(${jsonEncode(method)})',
+          ).timeout(
+            timeout == null || timeout > bridgeTimeout
+                ? bridgeTimeout
+                : timeout,
+          );
       return value == true;
     } on TimeoutException {
       return false;
