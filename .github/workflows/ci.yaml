@@ -116,6 +116,28 @@ jobs:
       - name: bazel test //... --config=deep
         if: github.event_name == 'schedule'
         run: bazel test //... --config=deep
+  # The root's tests on Windows: the tests that only run there, and the unit
+  # tests of the tools, whose file copies behave differently there. The output
+  # base is as short as in the `e2e` job, for the same reason (see there).
+  unit-tests-windows:
+    name: Unit tests (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Name the workspace drive
+        id: drive
+        shell: pwsh
+        run: '"drive=$(Split-Path -Qualifier $env:GITHUB_WORKSPACE)" >> $env:GITHUB_OUTPUT'
+      - uses: bazel-contrib/setup-bazel@104e3eea9447cdaa4b00d0fb46191a3985d26ab3 # 0.19.1
+        with:
+          output-base: ${{ format('{0}/b', steps.drive.outputs.drive) }}
+          cache-version: ${{ env.CACHE_VERSION }}
+          bazelrc: ${{ env.CI_BAZELRC }}
+          repository-cache: false
+          cache-save: false
+      - name: bazel test //...
+        run: bazel test //...
   # Every hook in .pre-commit-config.yaml, over every file, with the prek
   # overhead pins, as a commit runs them: one build puts overhead's tools in
   # .bazel_env, then the hooks run them without Bazel. Nothing else runs them
@@ -330,7 +352,7 @@ jobs:
   e2e:
     # The targets join the name where an entry is not the whole module, so two
     # entries of one module are two names.
-    name: E2E (${{ matrix.workspace }}${{ matrix.targets != '//...' && format(' {0}', matrix.targets) || '' }}, ${{ matrix.os }})
+    name: E2E (${{ matrix.workspace }}${{ matrix.targets != '//...' && format(' {0}', matrix.targets) || '' }}, ${{ matrix.os }}${{ matrix.startup != '' && ', symlinks' || '' }})
     needs: plan
     runs-on: ${{ matrix.os }}
     # Cold, a workspace fetches its own Flutter SDK, engine and toolchains.
@@ -379,9 +401,16 @@ jobs:
       # The targets are `//...` unless the table in
       # tools/ci_matrix/e2e_matrix.dart names others; the flags select the
       # tests of one tag where it runs only those on the system.
-      - name: bazel test ${{ matrix.flags }} ${{ matrix.targets }} (e2e/${{ matrix.workspace }})
+      #
+      # `startup` is empty but for a Windows job with symlinks
+      # (`--windows_enable_symlinks`, which needs Developer Mode, on in GitHub's
+      # runner images, with `--enable_runfiles` among the flags): a startup
+      # option comes before the command, so it cannot be one of the flags. An
+      # option in the user's `.bazelrc` would do, but only setup-bazel writes
+      # that, once for the whole matrix.
+      - name: bazel ${{ matrix.startup }} test ${{ matrix.flags }} ${{ matrix.targets }} (e2e/${{ matrix.workspace }})
         working-directory: e2e/${{ matrix.workspace }}
-        run: bazel test ${{ matrix.flags }} ${{ matrix.targets }}
+        run: bazel ${{ matrix.startup }} test ${{ matrix.flags }} ${{ matrix.targets }}
       # `bazel coverage` of a flutter_test, which `bazel test` never reaches:
       # the merged report names the sources of the test's package and of a
       # library in another by their workspace paths, and

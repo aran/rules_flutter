@@ -48,6 +48,7 @@ class E2eEntry {
     this.runs = const {},
     this.skips = const {},
     this.testsTagged = const {},
+    this.symlinks,
     this.deep,
   });
 
@@ -76,6 +77,16 @@ class E2eEntry {
   /// `.bazelrc` leaves it out of every run.)
   final Map<Os, String> testsTagged;
 
+  /// What a second Windows job of the entry, with symlinks and runfiles on
+  /// ([symlinkStartup], [symlinkFlags]), exercises that the entry's ordinary
+  /// Windows job does not; null for an entry with no such job. Bazel on Windows
+  /// copies each action input and builds no runfiles tree by default, so the
+  /// ordinary job never meets a link; with symlinks enabled an input is a
+  /// symlink or a junction, and a tool that copies it can fail where macOS and
+  /// Linux never do. Only an entry that [runs] on Windows has one, with the
+  /// same targets and tests as that job.
+  final String? symlinks;
+
   /// What the module's `deep`-tagged tests exercise that nothing else in CI
   /// does, when the weekly `E2E deep` job runs them; null for an entry with
   /// none. They run on Linux only: the job has no other system's setup, and
@@ -98,6 +109,21 @@ class E2eEntry {
     ],
   ];
 }
+
+/// The startup options of the Windows job with symlinks, which come before the
+/// command: real symlinks instead of copies, which needs Developer Mode, on
+/// in GitHub's Windows runner images.
+const symlinkStartup = '--windows_enable_symlinks';
+
+/// The flags of the Windows job with symlinks, besides the entry's own: a
+/// runfiles tree, where Bazel on Windows writes only manifests by default.
+const symlinkFlags = ['--enable_runfiles'];
+
+const _windowsSymlinks =
+    'the Windows job with real symlinks and junctions as action inputs '
+    '(`--windows_enable_symlinks`, a runfiles tree), where Windows copies '
+    'by default: the tools that copy an input, and the dev tool\'s staging of '
+    'a bundle, read a link';
 
 const _appleOnly =
     'every test is target_compatible_with macOS: it builds Apple bundles, '
@@ -189,6 +215,7 @@ const e2eEntries = <E2eEntry>[
       '//dart_plugin/...',
       '//data_dep/...',
     ],
+    symlinks: _windowsSymlinks,
     runs: {
       Os.macos:
           'Tier-1 flutter_macos_app and flutter_ios_app over the `flutter '
@@ -213,6 +240,7 @@ const e2eEntries = <E2eEntry>[
   E2eEntry(
     'packages',
     patterns: ['//codegen/...'],
+    symlinks: _windowsSymlinks,
     runs: {
       Os.macos:
           'Native Assets under the macOS flutter_tester (a .dylib by runfiles '
@@ -232,6 +260,7 @@ const e2eEntries = <E2eEntry>[
   E2eEntry(
     'packages',
     patterns: ['//plugin_example/...'],
+    symlinks: _windowsSymlinks,
     runs: {
       Os.macos:
           'pub plugins\' Apple implementations (SwiftPM path_provider_foundation, '
@@ -265,6 +294,7 @@ const e2eEntries = <E2eEntry>[
   E2eEntry(
     'packages',
     patterns: ['//ffi_example/...'],
+    symlinks: _windowsSymlinks,
     runs: {
       Os.macos:
           'native_deps libraries and Native Assets code assets linked by the '
@@ -328,6 +358,7 @@ const e2eEntries = <E2eEntry>[
   E2eEntry(
     'apps',
     patterns: ['//android_example/...'],
+    symlinks: _windowsSymlinks,
     runs: {
       Os.linux:
           'Android app variants (a second app, permissions, the Bazel-generated '
@@ -378,6 +409,7 @@ const e2eEntries = <E2eEntry>[
   E2eEntry(
     'apps',
     patterns: ['//integration_test/...'],
+    symlinks: _windowsSymlinks,
     runs: {
       Os.macos:
           'the integration test rules building: the bootstrap, the variant of '
@@ -446,6 +478,7 @@ const e2eEntries = <E2eEntry>[
   E2eEntry(
     'apps',
     patterns: ['//desktop_example/...'],
+    symlinks: _windowsSymlinks,
     runs: {
       Os.linux:
           'Tier-2 Linux rules: the `flutter create` GTK runner, and the '
@@ -493,6 +526,18 @@ List<String> matrixProblems(List<E2eEntry> table, Iterable<String> found) {
         problems.add('$name is skipped on ${os.name} without a reason');
       }
     }
+    if (entry.symlinks case final purpose?) {
+      if (!entry.runs.containsKey(Os.windows)) {
+        problems.add(
+          '$name has a Windows job with symlinks but does not run on windows',
+        );
+      } else if (purpose.trim().isEmpty) {
+        problems.add(
+          '$name runs on windows with symlinks without saying what that '
+          'exercises that its ordinary Windows job does not',
+        );
+      }
+    }
     final systems = <String, Os>{};
     for (final MapEntry(key: os, value: purpose) in entry.runs.entries) {
       final first = systems.putIfAbsent(purpose.trim(), () => os);
@@ -519,17 +564,31 @@ List<String> matrixProblems(List<E2eEntry> table, Iterable<String> found) {
 }
 
 /// The jobs of [table] as the `include` list of a GitHub Actions matrix, in
-/// table order, one per entry and system it runs on.
+/// table order, one per entry and system it runs on, each entry's Windows job
+/// with symlinks (its [E2eEntry.symlinks]) after its ordinary jobs.
+///
+/// `startup` holds the startup options a job gives Bazel before the command,
+/// which no `flags` can: empty except for a job with symlinks.
 List<Map<String, String>> matrixInclude(List<E2eEntry> table) => [
-  for (final entry in table)
+  for (final entry in table) ...[
     for (final os in Os.values)
       if (entry.runs.containsKey(os))
         {
           'workspace': entry.module,
           'os': os.runner,
+          'startup': '',
           'flags': entry.flagsOn(os).join(' '),
           'targets': entry.patterns.join(' '),
         },
+    if (entry.symlinks != null)
+      {
+        'workspace': entry.module,
+        'os': Os.windows.runner,
+        'startup': symlinkStartup,
+        'flags': [...entry.flagsOn(Os.windows), ...symlinkFlags].join(' '),
+        'targets': entry.patterns.join(' '),
+      },
+  ],
 ];
 
 /// The modules the weekly `E2E deep` job runs, as the `include` list of a
