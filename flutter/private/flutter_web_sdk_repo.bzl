@@ -33,6 +33,11 @@ exports_files(
 )
 """
 
+# The file each host's repository holds only so that the linking repository can
+# load it (see `_flutter_web_sdk_host_repo_impl`).
+_HOST_LOAD_FILE = "web_sdk.bzl"
+_HOST_LOAD_SYMBOL = "WEB_SDK"
+
 def host_platform(os):
     """The engine's name for the machine Bazel runs on, such as `darwin-arm64`.
 
@@ -64,10 +69,22 @@ def _flutter_web_sdk_host_repo_impl(repository_ctx):
             repository_ctx.os.name,
             repository_ctx.os.arch,
         ))
-    root = repository_ctx.path(repository_ctx.attr.sdks[host]).dirname
+    sdk = repository_ctx.attr.sdks[host]
+    root = repository_ctx.path(sdk).dirname
     for tree in ["web-sdk", "dart-sdk"]:
         repository_ctx.symlink(root.get_child(tree), tree)
-    repository_ctx.file("BUILD.bazel", _BUILD_TEMPLATE)
+
+    # A vendored repository is never fetched again, so nothing sets up the
+    # host's repository before this BUILD file's globs read through the links,
+    # and they match nothing (`glob pattern 'web-sdk/**' didn't match
+    # anything`). Loading a file of that repository first makes Bazel set it
+    # up, as `link_pub_files` does for a pub package's files (see
+    # flutter_source_files.bzl).
+    load_label = sdk.same_package_label(_HOST_LOAD_FILE)
+    repository_ctx.file(
+        "BUILD.bazel",
+        'load("{}", "{}")\n\n'.format(load_label, _HOST_LOAD_SYMBOL) + _BUILD_TEMPLATE,
+    )
 
 _flutter_web_sdk_host_repo = repository_rule(
     implementation = _flutter_web_sdk_host_repo_impl,
@@ -112,7 +129,10 @@ def flutter_web_sdk_repo(name, engine_revision, sha256 = "", dart_sdk_sha256s = 
                     output = "dart-sdk",
                 ),
             ],
-            files = {"BUILD.bazel": _BUILD_TEMPLATE},
+            files = {
+                "BUILD.bazel": _BUILD_TEMPLATE,
+                _HOST_LOAD_FILE: "{} = True\n".format(_HOST_LOAD_SYMBOL),
+            },
         )
         sdks[host] = "@{}//:BUILD.bazel".format(host_name)
     _flutter_web_sdk_host_repo(name = name, sdks = sdks)

@@ -20,13 +20,22 @@ import 'digest_probe.dart';
 /// after the output base that vendored is deleted, sees each package's
 /// sources, and no vendored link names the output base that vendored.
 ///
+/// The web SDK's repository is the same: it links its `web-sdk/` and
+/// `dart-sdk/` trees in from the repository of the host's archives, so its
+/// BUILD file begins with the load that sets that repository up, and a build
+/// from the vendored directory sees the web SDK's files.
+///
 /// The bytes come from a distdir and a `file://` registry, as the other pub
 /// tests have them, and the build of a package is a query of its `srcs`: the
 /// glob is what reads through the links.
 void main() {
   const hostedRepo = 'hosted';
   const sdkRepo = 'sdk';
+  const webSdkRepo = 'flutter_web_sdk';
   const targets = ['@$hostedRepo//:sample', '@$sdkRepo//:integration_test'];
+  const webSdkTarget = '@$webSdkRepo//:web_sdk';
+  const webSdkFile = 'web-sdk/kernel/dart2js_platform.dill';
+  const dartSdkFile = 'dart-sdk/lib/libraries.json';
 
   late Probe fetcher;
   late Directory scratch;
@@ -34,6 +43,7 @@ void main() {
   late String vendoring;
   late String building;
   late FetchResult built;
+  late FetchResult builtWebSdk;
 
   // Repositories are made in the output base, not taken from the shared
   // contents cache, whose copies would outlive the output base that made them.
@@ -79,8 +89,24 @@ void main() {
     });
     final registry = await servePubArchive('sample', '1.0.0', pubArchive);
 
+    // The web SDK repository of every host, as the extension declares them;
+    // only the machine's is fetched.
+    final webSdk = zipOf({'kernel/dart2js_platform.dill': 'dill'});
+    final dartSdk = zipOf({'dart-sdk/lib/libraries.json': '{}'});
+    const hosts = [
+      'darwin-arm64',
+      'darwin-x64',
+      'linux-arm64',
+      'linux-x64',
+      'windows-x64',
+    ];
+
     fetcher = await probe(
-      archives: {'$fakeFlutterVersion.tar.gz': flutterSource},
+      archives: {
+        '$fakeFlutterVersion.tar.gz': flutterSource,
+        'flutter-web-sdk.zip': webSdk,
+        for (final host in hosts) 'dart-sdk-$host.zip': dartSdk,
+      },
       repos: [
         ...hostedPubPackage(
           hostedRepo,
@@ -99,6 +125,13 @@ void main() {
           source: 'flutter_source',
           packages: ['integration_test'],
         ),
+        ProbeRepo(webSdkRepo, 'flutter_web_sdk_repo', {
+          'engine_revision': str(fakeEngineRevision),
+          'sha256': str(sha256Hex(webSdk)),
+          'dart_sdk_sha256s': strDict({
+            for (final host in hosts) host: sha256Hex(dartSdk),
+          }),
+        }),
       ],
     );
 
@@ -125,6 +158,7 @@ void main() {
       '--vendor_dir=$vendor',
       ...common,
       ...targets,
+      webSdkTarget,
     ]);
     expect(vendored.succeeded, isTrue, reason: 'bazel vendor: $vendored');
 
@@ -141,6 +175,15 @@ void main() {
       '--vendor_dir=$vendor',
       ...common,
       targets.map((target) => 'labels(srcs, $target)').join(' + '),
+    ]);
+
+    // The same output base, whose repositories are now set up.
+    builtWebSdk = await fetcher.bazel([
+      '--output_base=$building',
+      'query',
+      '--vendor_dir=$vendor',
+      ...common,
+      'labels(srcs, $webSdkTarget)',
     ]);
   });
 
@@ -197,4 +240,26 @@ void main() {
       );
     });
   }
+
+  test('the web SDK: its BUILD file begins with the load that sets up its '
+      "host's repository", () {
+    final build = File(p.join(source(webSdkRepo).path, 'BUILD.bazel'));
+    final first = build.readAsLinesSync().first;
+    expect(
+      first,
+      allOf(startsWith('load("@@'), endsWith('//:web_sdk.bzl", "WEB_SDK")')),
+      reason: 'the first line of ${build.path}',
+    );
+  });
+
+  test('the web SDK: a build in a new output base sees its files', () {
+    expect(builtWebSdk.succeeded, isTrue, reason: '$builtWebSdk');
+    for (final file in [webSdkFile, dartSdkFile]) {
+      expect(
+        builtWebSdk.output,
+        contains('//:$file'),
+        reason: 'the web SDK target lists no $file:\n$builtWebSdk',
+      );
+    }
+  });
 }
