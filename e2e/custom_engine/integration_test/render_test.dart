@@ -18,8 +18,8 @@ void main() {
     tester,
   ) async {
     // The stand-in checkout's revision: ten characters of its commit.
-    expect(FlutterVersion.version, '3.50.0');
+    expect(FlutterVersion.version, '3.50.1');
     expect(FlutterVersion.frameworkRevision, matches(RegExp(r'^[0-9a-f]{10}$')));
-    expect(FlutterVersion.engineRevision, '371f77202a');
+    expect(FlutterVersion.engineRevision, '4d35714800');
   });
 }

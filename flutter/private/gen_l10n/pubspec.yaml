@@ -9,7 +9,7 @@ description: >-
   the same split — flutter_tools depends on `intl` to generate, and the app
   depends on `intl` to run.
 
-  The floors are the versions flutter_tools 3.50.0 pins; the repository's tool
+  The floors are the versions flutter_tools 3.50.1 pins; the repository's tool
   workspace (the root `pubspec.yaml`) resolves them with every other tool.
 publish_to: none
 

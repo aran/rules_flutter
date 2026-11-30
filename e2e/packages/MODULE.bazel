@@ -26,7 +26,7 @@ local_path_override(
 )
 
 flutter = use_extension("@rules_flutter//flutter:extensions.bzl", "flutter")
-flutter.toolchain(flutter_version = "3.50.0")
+flutter.toolchain(flutter_version = "3.50.1")
 
 flutter_pub = use_extension("@rules_flutter//flutter/pub:extensions.bzl", "pub")
 
@@ -312,8 +312,8 @@ maven.artifact(
 )
 use_repo(maven, "rules_flutter_maven")
 
-# The POMs of the engine's Maven artifacts for Flutter 3.50.0 (engine
-# 371f7720...), in debug and release, which the POM of `flutter_android_aar`'s
+# The POMs of the engine's Maven artifacts for Flutter 3.50.1 (engine
+# 4d357148...), in debug and release, which the POM of `flutter_android_aar`'s
 # module names. `//plugin_example:verify_android_aar_resolves_test` resolves
 # the repository's coordinates against these, with no network at test time;
 # bumping `flutter_version` above means pinning the new engine's here too, and
@@ -322,50 +322,50 @@ http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_
 
 http_file(
     name = "flutter_maven_flutter_embedding_debug",
-    sha256 = "daad09aff9bbb82e3db70d4ae8216dada1656ca56472bf4c1c98a04268c69c00",
-    url = "https://storage.googleapis.com/download.flutter.io/io/flutter/flutter_embedding_debug/1.0.0-371f77202a73e8dff57a8b3bff75bca55c090aee/flutter_embedding_debug-1.0.0-371f77202a73e8dff57a8b3bff75bca55c090aee.pom",
+    sha256 = "a42c39389acecb30eaec0277a88031111378a3c3e49ab6114a1664ffb4d20340",
+    url = "https://storage.googleapis.com/download.flutter.io/io/flutter/flutter_embedding_debug/1.0.0-4d35714800b9266b6693a58e1225ecd7e9e45ed7/flutter_embedding_debug-1.0.0-4d35714800b9266b6693a58e1225ecd7e9e45ed7.pom",
 )
 
 http_file(
     name = "flutter_maven_armeabi_v7a_debug",
-    sha256 = "85bf336ee9012f762a557f14701a6bd5efdce9a9215600021a79b5abb3ee4c0a",
-    url = "https://storage.googleapis.com/download.flutter.io/io/flutter/armeabi_v7a_debug/1.0.0-371f77202a73e8dff57a8b3bff75bca55c090aee/armeabi_v7a_debug-1.0.0-371f77202a73e8dff57a8b3bff75bca55c090aee.pom",
+    sha256 = "88d92611dc5c1233924fe08e1e5c6f2b2f5fcd1ddbbe5cd4057b60aa29fcf5f8",
+    url = "https://storage.googleapis.com/download.flutter.io/io/flutter/armeabi_v7a_debug/1.0.0-4d35714800b9266b6693a58e1225ecd7e9e45ed7/armeabi_v7a_debug-1.0.0-4d35714800b9266b6693a58e1225ecd7e9e45ed7.pom",
 )
 
 http_file(
     name = "flutter_maven_arm64_v8a_debug",
-    sha256 = "8f20d2fb85f545731026ca714b858804cc038e502f790c14ccc0aa5badd96823",
-    url = "https://storage.googleapis.com/download.flutter.io/io/flutter/arm64_v8a_debug/1.0.0-371f77202a73e8dff57a8b3bff75bca55c090aee/arm64_v8a_debug-1.0.0-371f77202a73e8dff57a8b3bff75bca55c090aee.pom",
+    sha256 = "d07e8ef22c217e5ae3708b9a622e5f59a6178601984340753025dcf2c640f4c8",
+    url = "https://storage.googleapis.com/download.flutter.io/io/flutter/arm64_v8a_debug/1.0.0-4d35714800b9266b6693a58e1225ecd7e9e45ed7/arm64_v8a_debug-1.0.0-4d35714800b9266b6693a58e1225ecd7e9e45ed7.pom",
 )
 
 http_file(
     name = "flutter_maven_x86_64_debug",
-    sha256 = "e5a1cfcc949468faa84b07d2d8bc8c5ab0a4342c7e1b34b6656b01ee2e7637cd",
-    url = "https://storage.googleapis.com/download.flutter.io/io/flutter/x86_64_debug/1.0.0-371f77202a73e8dff57a8b3bff75bca55c090aee/x86_64_debug-1.0.0-371f77202a73e8dff57a8b3bff75bca55c090aee.pom",
+    sha256 = "90335c64cc982c88a2c71df374f5e5c3b04b7d968e3e350967221a32a4930db9",
+    url = "https://storage.googleapis.com/download.flutter.io/io/flutter/x86_64_debug/1.0.0-4d35714800b9266b6693a58e1225ecd7e9e45ed7/x86_64_debug-1.0.0-4d35714800b9266b6693a58e1225ecd7e9e45ed7.pom",
 )
 
 http_file(
     name = "flutter_maven_flutter_embedding_release",
-    sha256 = "c45e083b9f758db6b795f02d1c05bff3de3c530befa0c37dceb616df1374f7b1",
-    url = "https://storage.googleapis.com/download.flutter.io/io/flutter/flutter_embedding_release/1.0.0-371f77202a73e8dff57a8b3bff75bca55c090aee/flutter_embedding_release-1.0.0-371f77202a73e8dff57a8b3bff75bca55c090aee.pom",
+    sha256 = "ceddaf3165f3e1e4125e6165c1fc1ce0499e038b75e5c4114eb5bfd036aed557",
+    url = "https://storage.googleapis.com/download.flutter.io/io/flutter/flutter_embedding_release/1.0.0-4d35714800b9266b6693a58e1225ecd7e9e45ed7/flutter_embedding_release-1.0.0-4d35714800b9266b6693a58e1225ecd7e9e45ed7.pom",
 )
 
 http_file(
     name = "flutter_maven_armeabi_v7a_release",
-    sha256 = "318ffd311ec167386ba5e3a0b7c829ebf7147b3876bb43645756f3bc2d7967ab",
-    url = "https://storage.googleapis.com/download.flutter.io/io/flutter/armeabi_v7a_release/1.0.0-371f77202a73e8dff57a8b3bff75bca55c090aee/armeabi_v7a_release-1.0.0-371f77202a73e8dff57a8b3bff75bca55c090aee.pom",
+    sha256 = "894c228e83ddd1a3f2c8d4a80ab6da53cf98eb3f9591303b91ab29e254c20b5a",
+    url = "https://storage.googleapis.com/download.flutter.io/io/flutter/armeabi_v7a_release/1.0.0-4d35714800b9266b6693a58e1225ecd7e9e45ed7/armeabi_v7a_release-1.0.0-4d35714800b9266b6693a58e1225ecd7e9e45ed7.pom",
 )
 
 http_file(
     name = "flutter_maven_arm64_v8a_release",
-    sha256 = "4866175e9fc42481f4c55c38f955bef914a42d42d96e32594e5a353c87829daa",
-    url = "https://storage.googleapis.com/download.flutter.io/io/flutter/arm64_v8a_release/1.0.0-371f77202a73e8dff57a8b3bff75bca55c090aee/arm64_v8a_release-1.0.0-371f77202a73e8dff57a8b3bff75bca55c090aee.pom",
+    sha256 = "68c5fe4c8ac251a471cb73a72a37db952e440f616979847db4eed8c6e4d87382",
+    url = "https://storage.googleapis.com/download.flutter.io/io/flutter/arm64_v8a_release/1.0.0-4d35714800b9266b6693a58e1225ecd7e9e45ed7/arm64_v8a_release-1.0.0-4d35714800b9266b6693a58e1225ecd7e9e45ed7.pom",
 )
 
 http_file(
     name = "flutter_maven_x86_64_release",
-    sha256 = "8f0a47440889be3bf927eb4f57dce55852a043852676287b1458730bf3edd255",
-    url = "https://storage.googleapis.com/download.flutter.io/io/flutter/x86_64_release/1.0.0-371f77202a73e8dff57a8b3bff75bca55c090aee/x86_64_release-1.0.0-371f77202a73e8dff57a8b3bff75bca55c090aee.pom",
+    sha256 = "4accb920da6f0e7a3f3278d6806f807890a4e250a53a7caa5783bf3c2bc6256c",
+    url = "https://storage.googleapis.com/download.flutter.io/io/flutter/x86_64_release/1.0.0-4d35714800b9266b6693a58e1225ecd7e9e45ed7/x86_64_release-1.0.0-4d35714800b9266b6693a58e1225ecd7e9e45ed7.pom",
 )
 
 # The Gradle-built host app of plugin_example/add_to_app_host/android builds

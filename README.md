@@ -108,7 +108,7 @@ me so we can collaborate.
 
 ### Requirements
 
-You need Bazel 9.3 or newer. rules_flutter downloads Flutter itself, so you don't install Flutter, and this release builds with Flutter 3.50.0.
+You need Bazel 9.3 or newer. rules_flutter downloads Flutter itself, so you don't install Flutter, and this release builds with Flutter 3.50.1.
 
 What else you need depends on what you build for:
 
@@ -127,7 +127,7 @@ What else you need depends on what you build for:
 bazel_dep(name = "rules_flutter", version = "<latest from registry.bazel.build/modules/rules_flutter>")
 
 flutter = use_extension("@rules_flutter//flutter:extensions.bzl", "flutter")
-flutter.toolchain(flutter_version = "3.50.0")
+flutter.toolchain(flutter_version = "3.50.1")
 
 flutter_pub = use_extension("@rules_flutter//flutter/pub:extensions.bzl", "pub")
 flutter_pub.from_lock(
@@ -137,7 +137,7 @@ flutter_pub.from_lock(
 use_repo(flutter_pub, "deps")
 ```
 
-`flutter.toolchain` pins the Flutter release you build with. Your pin is used exactly. rules_flutter itself asks for 3.50.0, and a module never gets an older Flutter than it asks for, so a lower pin fails and names the module that wants more. You can raise your pin, or set `allow_upgrade_by_dependencies = True` to build with the highest version any module asks for. If you leave `flutter.toolchain` out, that highest version is what you get.
+`flutter.toolchain` pins the Flutter release you build with. Your pin is used exactly. rules_flutter itself asks for 3.50.1, and a module never gets an older Flutter than it asks for, so a lower pin fails and names the module that wants more. You can raise your pin, or set `allow_upgrade_by_dependencies = True` to build with the highest version any module asks for. If you leave `flutter.toolchain` out, that highest version is what you get.
 
 `flutter_pub.from_lock` turns your `pubspec.lock` into a repository, here named `deps`, with one target per package: `@deps//:flutter`, `@deps//:flutter_test`, `@deps//:collection`. [Pub packages](#pub-packages) covers it in full. It is a separate extension from `flutter` so that if it rejects your lock, the toolchain still works, and so does `bazel run @rules_flutter//flutter/pub`, which regenerates the lock.
 
@@ -2979,7 +2979,7 @@ Build the engine in the checkout as usual, with `engine/src/flutter/tools/gn` an
 flutter = use_extension("@rules_flutter//flutter:extensions.bzl", "flutter")
 
 # The release.
-flutter.toolchain(flutter_version = "3.50.0")
+flutter.toolchain(flutter_version = "3.50.1")
 
 # The checkout's framework and the engine built in it, as the SDK named "local".
 flutter.checkout(name = "local")
@@ -4281,7 +4281,7 @@ The fields a custom rule most often uses:
 
 | Field | Type | Description |
 |---|---|---|
-| `version` | `str` | The Flutter version, such as `"3.50.0"`. |
+| `version` | `str` | The Flutter version, such as `"3.50.1"`. |
 | `engine_revision` | `str` | The engine commit. |
 | `dart`, `dartaotruntime` | `File` | The bundled Dart SDK's `dart`, and its runtime for AOT snapshots. |
 | `gen_snapshot` | `File` or `None` | The AOT compiler. `None` in debug mode, and for a toolchain that can't compile one. |

@@ -418,7 +418,7 @@ void main() {
       await kernelDefines('local'),
       allOf(
         contains(await _standInRevisionDefine()),
-        contains('FLUTTER_ENGINE_REVISION=371f77202a'),
+        contains('FLUTTER_ENGINE_REVISION=4d35714800'),
       ),
     );
   });
@@ -1091,7 +1091,7 @@ void main() {
     () async {
       final record = (await _record('engine_only', const []))!;
       expect(record['sdk'], 'engine_only');
-      expect(record['framework'], {'origin': 'release', 'version': '3.50.0'});
+      expect(record['framework'], {'origin': 'release', 'version': '3.50.1'});
       expect(record['snapshot_hash'], _snapshotHash);
       expect(_outDirs(record), contains('host_release_arm64'));
       expect(
@@ -1120,8 +1120,8 @@ void main() {
     expect(
       jsonDecode(manifest.readAsStringSync()),
       allOf(
-        containsPair('flutterVersion', '3.50.0'),
-        containsPair('frameworkVersion', '3.50.0'),
+        containsPair('flutterVersion', '3.50.1'),
+        containsPair('frameworkVersion', '3.50.1'),
       ),
     );
     final root = manifest.parent.parent.parent.path;
