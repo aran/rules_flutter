@@ -48,6 +48,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:clock/clock.dart';
+import 'package:flutter_rule_tools/copy_input.dart';
 import 'package:path/path.dart' as p;
 
 import 'app_log.dart';
@@ -1251,7 +1252,7 @@ class WindowsDevice extends Device {
     final source = FileSystemEntity.typeSync(appPath);
     if (source != FileSystemEntityType.directory) {
       final dest = p.join(staging.path, p.basename(appPath));
-      File(appPath).copySync(dest);
+      copyInput(appPath, dest);
       return dest;
     }
 
@@ -1264,7 +1265,7 @@ class WindowsDevice extends Device {
         Directory(target).createSync(recursive: true);
       } else if (entity is File) {
         Directory(p.dirname(target)).createSync(recursive: true);
-        entity.copySync(target);
+        copyInput(entity.path, target);
       }
     }
     return dest.path;

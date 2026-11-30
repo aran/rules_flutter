@@ -200,7 +200,7 @@ def flutter_asset_bundle_action(
         executable = dart,
         arguments = arguments,
         inputs = depset(
-            direct = [tool] + claims.values() + extra_inputs,
+            direct = [tool] + ctx.files._asset_bundle_tool_imports + claims.values() + extra_inputs,
             transitive = [dart_files] + program_inputs,
         ),
         outputs = [output_dir],
@@ -259,6 +259,9 @@ flutter_asset_bundle = rule(
         "_asset_bundle_tool": attr.label(
             default = _TOOL,
             allow_single_file = True,
+        ),
+        "_asset_bundle_tool_imports": attr.label(
+            default = Label("//flutter/private/tools:asset_bundle_tool_imports"),
         ),
     } | NOTICES_ATTRS,
     exec_groups = PORTABLE_EXEC_GROUPS,

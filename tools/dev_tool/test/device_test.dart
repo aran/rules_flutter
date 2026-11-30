@@ -4038,6 +4038,34 @@ Filesystem       1K-blocks    Used Available Use% Mounted on
       expect(File(asset).existsSync(), isTrue);
     });
 
+    test('copies the files of a bundle whose entries are links', () async {
+      // With symlinks enabled, Bazel hands the action's inputs over as links,
+      // and Dart's copy of a link source fails on Windows with "file not
+      // found". The staged copy holds what each link points to.
+      final outside = Directory(p.join(sandbox.path, 'outside'))..createSync();
+      File(p.join(outside.path, 'font.ttf')).writeAsStringSync('font');
+      File(p.join(outside.path, 'icu.dat')).writeAsStringSync('icu');
+      final assets = p.join(bundle.path, 'data', 'flutter_assets');
+      Link(p.join(assets, 'font.ttf')).createSync(
+        p.join(outside.path, 'font.ttf'),
+      );
+      Link(p.join(bundle.path, 'linked_dir')).createSync(outside.path);
+
+      final h = makeDevice();
+      await h.device.launch(bundle.path);
+
+      final staged = p.dirname(h.launched.single);
+      expect(
+        File(p.join(staged, 'data', 'flutter_assets', 'font.ttf'))
+            .readAsStringSync(),
+        'font',
+      );
+      expect(
+        File(p.join(staged, 'linked_dir', 'icu.dat')).readAsStringSync(),
+        'icu',
+      );
+    });
+
     test('a relaunch stages afresh and drops the previous copy', () async {
       // `app.restart` relaunches when native libraries changed. Reusing the
       // old directory would run the previous build's assets.

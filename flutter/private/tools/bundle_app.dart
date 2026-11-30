@@ -44,6 +44,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'code_assets.dart' show CodeAssetPlacement, ProgramCodeAssets, place;
+import 'lib/copy_input.dart' show copyInput;
 
 Future<void> main(List<String> args) async {
   const programAssetsFlag = '--program-assets=';
@@ -114,7 +115,7 @@ Future<void> main(List<String> args) async {
     final dst = '$outputDir/${copy['dst']}';
     final dstDir = File(dst).parent;
     if (!dstDir.existsSync()) dstDir.createSync(recursive: true);
-    File(src).copySync(dst);
+    copyInput(src, dst);
   }
 
   // Process directory copies.
@@ -144,7 +145,7 @@ Future<void> main(List<String> args) async {
       throw FileSystemException('extract source not found', src);
     }
     File(dst).parent.createSync(recursive: true);
-    File(src).copySync(dst);
+    copyInput(src, dst);
   }
 
   // Process symlinks.
@@ -179,7 +180,7 @@ void _copyDirectory(Directory src, Directory dst, List<String> exclude) {
     if (_excluded(name, exclude)) continue;
     final dstPath = '${dst.path}/$name';
     if (entity is File) {
-      entity.copySync(dstPath);
+      copyInput(entity.path, dstPath);
     } else if (entity is Directory) {
       _copyDirectory(entity, Directory(dstPath), exclude);
     } else if (entity is Link) {

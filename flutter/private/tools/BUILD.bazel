@@ -72,8 +72,16 @@ filegroup(
     name = "bundle_app_imports",
     srcs = [
         "code_assets.dart",
+        "lib/copy_input.dart",
         ":code_assets_imports",
     ],
+    visibility = ["//flutter:__subpackages__"],
+)
+
+# What `generate_asset_manifest.dart` imports, likewise.
+filegroup(
+    name = "asset_bundle_tool_imports",
+    srcs = ["lib/copy_input.dart"],
     visibility = ["//flutter:__subpackages__"],
 )
 
@@ -326,6 +334,7 @@ _UNIT_TESTS = {
             "bundle_app.dart",
             "code_assets.dart",
             "elf_runpath.dart",
+            "lib/copy_input.dart",
             "native_assets_manifests.dart",
             "zip_archive.dart",
         ],
@@ -362,6 +371,10 @@ _UNIT_TESTS = {
         None,
         [":remote_suite"],
     ),
+    "copy_input_test": (
+        None,
+        [":remote_suite"],
+    ),
     "remote_suite_test": (
         None,
         [
@@ -382,7 +395,10 @@ _UNIT_TESTS = {
 # line format, which the tool reads.
 dart_test(
     name = "generate_asset_manifest_test",
-    srcs = ["generate_asset_manifest.dart"],
+    srcs = [
+        "generate_asset_manifest.dart",
+        "lib/copy_input.dart",
+    ],
     data = ["@rules_dart//dart/program_assets:conformance"],
     env = {"CONFORMANCE": "$(rlocationpaths @rules_dart//dart/program_assets:conformance)"},
     main = "test/generate_asset_manifest_test.dart",
@@ -543,6 +559,7 @@ dart_binary(
     srcs = ["test/tree_shaking_harness.dart"],
     data = [
         "generate_asset_manifest.dart",
+        "lib/copy_input.dart",
         ":fake_font_subset",
     ],
     main = "test/generate_asset_manifest_tree_shaking%s_test.dart" % suffix,

@@ -1509,6 +1509,9 @@ FLUTTER_APPLICATION_ATTRS = KERNEL_COMPILE_ATTRS | {
         default = Label("//flutter/private/tools:generate_asset_manifest.dart"),
         allow_single_file = True,
     ),
+    "_asset_bundle_tool_imports": attr.label(
+        default = Label("//flutter/private/tools:asset_bundle_tool_imports"),
+    ),
     "_sky_engine": program_sky_engine_attr(),
 } | NOTICES_ATTRS | DEV_TOOL_SUPPORT_ATTRS | GEN_SNAPSHOT_SETTINGS_ATTRS
 

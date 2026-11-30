@@ -68,6 +68,7 @@ dart_test(
         for name in COPIES
     ],
     data = [
+        "//flutter/private/tools:asset_bundle_tool_imports",
         "//flutter/private/tools:generate_asset_manifest.dart",
     ] + [":copy_" + name for name in COPIES],
     main = "sdk_sets_test.dart",

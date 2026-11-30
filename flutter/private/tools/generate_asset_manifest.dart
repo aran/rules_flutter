@@ -29,6 +29,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'lib/copy_input.dart' show copyInput;
+
 // -- StandardMessageCodec binary encoding ------------------------------------
 // This reimplements Flutter's StandardMessageCodec.encodeMessage() so we can
 // produce AssetManifest.bin without depending on package:flutter.
@@ -720,6 +722,6 @@ Future<void> main(List<String> args) async {
       }
     }
 
-    File(entry.value as String).copySync(dest);
+    copyInput(entry.value as String, dest);
   }
 }

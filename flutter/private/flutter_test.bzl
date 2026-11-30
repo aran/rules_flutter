@@ -774,6 +774,7 @@ _PROGRAM_ATTRS = {
         "additional_licenses",
         "tree_shake_icons",
         "_asset_bundle_tool",
+        "_asset_bundle_tool_imports",
         "_notices_tool",
         "_engine_license",
     )
