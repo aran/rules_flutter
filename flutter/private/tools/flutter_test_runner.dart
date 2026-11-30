@@ -38,6 +38,9 @@ import 'package:flutter_rule_tools/suite_annotations.dart';
 import 'package:kernel_list/kernel_list.dart';
 import 'package:runfiles/runfiles.dart';
 
+// Only the parser: that file's own `Runfiles` is a different class.
+import 'pub_runfiles.dart' show parseManifest;
+
 /// The runfiles of the program started as [executable], or null.
 ///
 /// Unlike `Runfiles.create`, which trusts `RUNFILES_DIR` first, this looks
@@ -62,7 +65,7 @@ Runfiles? runfilesBeside(String executable) {
     if (!hasDir && !hasManifest) continue;
     final root = hasDir ? dir.resolveSymbolicLinksSync() : null;
     final manifest = hasManifest
-        ? parseRunfilesManifest(file.readAsLinesSync())
+        ? parseManifest(file.readAsStringSync())
         : null;
     final mappingFile = root != null && File('$root/_repo_mapping').existsSync()
         ? '$root/_repo_mapping'
@@ -76,19 +79,6 @@ Runfiles? runfilesBeside(String executable) {
     );
   }
   return null;
-}
-
-/// A runfiles manifest's `<runfiles path> <real path>` lines as a map.
-///
-/// Public, like [testCeiling], because the test reaches it directly.
-Map<String, String> parseRunfilesManifest(Iterable<String> lines) {
-  final result = <String, String>{};
-  for (final line in lines) {
-    final space = line.indexOf(' ');
-    if (space < 0) continue;
-    result[line.substring(0, space)] = line.substring(space + 1);
-  }
-  return result;
 }
 
 /// The start-up settings a `flutter_tester_binary` carries as

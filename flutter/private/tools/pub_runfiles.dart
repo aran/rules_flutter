@@ -18,7 +18,7 @@ class Runfiles {
   Runfiles.inDirectory(String directory) : this._(directory, null);
 
   /// Runfiles that the text of a manifest describes.
-  Runfiles.fromManifest(String text) : this._(null, _parseManifest(text));
+  Runfiles.fromManifest(String text) : this._(null, parseManifest(text));
 
   final String? _directory;
   final Map<String, String>? _manifest;
@@ -92,7 +92,12 @@ class Runfiles {
   }
 }
 
-Map<String, String> _parseManifest(String text) {
+/// The `<runfiles path> <real path>` entries of a runfiles manifest's [text].
+///
+/// A line is split at its first space, except one that starts with a space:
+/// Bazel writes a path holding a space, a newline or a backslash that way, with
+/// `\s`, `\n` and `\b` for them in both paths.
+Map<String, String> parseManifest(String text) {
   final entries = <String, String>{};
   for (final line in text.split('\n')) {
     final trimmed = line.endsWith('\r')

@@ -259,6 +259,7 @@ dart_library(
 
 dart_binary(
     name = "flutter_test_runner",
+    srcs = ["pub_runfiles.dart"],
     compile_mode = "exe",
     main = "flutter_test_runner.dart",
     visibility = ["//flutter:__subpackages__"],
@@ -356,7 +357,10 @@ _UNIT_TESTS = {
     ),
     "web_template_test": ("web_template.dart", []),
     "flutter_test_runner_test": (
-        "flutter_test_runner.dart",
+        [
+            "flutter_test_runner.dart",
+            "pub_runfiles.dart",
+        ],
         [
             ":remote_suite",
             "@rules_dart//dart/kernel_list",

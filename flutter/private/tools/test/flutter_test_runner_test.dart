@@ -442,11 +442,22 @@ void main() {
       expect(runner.runfilesBeside('${tmp.path}/tool'), isNull);
     });
 
-    test('a manifest lists runfiles paths and real paths', () {
-      expect(
-        runner.parseRunfilesManifest(['a/b /x/y', 'c /z w', 'bad']),
-        {'a/b': '/x/y', 'c': '/z w'},
+    test('in a manifest whose paths hold a space and a backslash', () {
+      // Bazel escapes such a line: it starts with a space, and `\s` and `\b`
+      // stand for a space and a backslash in both of its paths.
+      final exe = '${tmp.path}/my tool';
+      final data = File('${tmp.path}/back\\slash dir/data.json')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{"D": "4"}');
+      final real = data.path.replaceAll(r'\', r'\b').replaceAll(' ', r'\s');
+      File('$exe.runfiles_manifest').writeAsStringSync(
+        'other/file /elsewhere/file\n'
+        ' my\\stool.launch.json $real\n',
       );
+
+      final r = runner.runfilesBeside(exe)!;
+
+      expect(runner.readLaunchEnvironment(r, exe), {'D': '4'});
     });
   });
 
