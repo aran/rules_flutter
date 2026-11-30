@@ -41,6 +41,15 @@ import 'digest_probe.dart';
 ///
 /// The control for each case is in `digest_pinned_e2e_test.dart`: the same
 /// repository with a correct digest fetches.
+/// The hosts the web SDK has a Dart SDK for, each its own repository.
+const _hostPlatforms = [
+  'darwin-arm64',
+  'darwin-x64',
+  'linux-arm64',
+  'linux-x64',
+  'windows-x64',
+];
+
 void main() {
   late Probe fetcher;
 
@@ -204,21 +213,25 @@ void main() {
             },
           ),
         ),
-        // The web SDK repository fetches two archives; the second is the Dart
-        // SDK, which it has no digest attribute for.
+        // Each host's web SDK repository fetches two archives; the second is
+        // that host's Dart SDK, whose digest `dart_sdk_sha256s` gives.
         add(
           'dart-sdk',
           ProbeRepo('web_sdk_second_archive', 'flutter_web_sdk_repo', {
             'engine_revision': str(revision),
-            'host': str('linux-x64'),
             'sha256': str(digest),
+            'dart_sdk_sha256s': strDict({
+              for (final host in _hostPlatforms) host: '',
+            }),
           }),
         ),
         add(
           'flutter-web-sdk.zip',
           ProbeRepo('web_sdk_blank', 'flutter_web_sdk_repo', {
             'engine_revision': str(revision),
-            'host': str('linux-x64'),
+            'dart_sdk_sha256s': strDict({
+              for (final host in _hostPlatforms) host: '',
+            }),
           }),
         ),
         add(
