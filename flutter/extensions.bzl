@@ -268,6 +268,7 @@ def _declared_sdks(module_ctx):
     requests = {}
     root_versions = {}
     allow_upgrade = {}
+    defaults = {}
     for mod in module_ctx.modules:
         for toolchain in mod.tags.toolchain:
             if toolchain.name != DEFAULT_SDK_NAME and not mod.is_root:
@@ -294,14 +295,22 @@ def _declared_sdks(module_ctx):
                     ).format(toolchain.name, mod.name))
                 allow_upgrade[toolchain.name] = True
             requests.setdefault(toolchain.name, [])
-            if toolchain.flutter_version:
+            if not toolchain.flutter_version:
+                continue
+
+            # rules_flutter's own tag, below a root that is not rules_flutter,
+            # is the default for a root that pins none: rules_flutter builds
+            # any version it supports, so it is no minimum for the root's pin.
+            if mod.name == "rules_flutter" and not mod.is_root:
+                defaults[toolchain.name] = toolchain.flutter_version
+            else:
                 requests[toolchain.name].append((mod.name, toolchain.flutter_version))
 
     sdks = {}
     for name, name_requests in requests.items():
-        if not name_requests:
+        if not name_requests and name not in defaults:
             fail("flutter.toolchain(name = \"{}\") needs a flutter_version, in some module.".format(name))
-        selection = select_flutter_version(name, root_versions.get(name), name_requests, allow_upgrade.get(name, False))
+        selection = select_flutter_version(name, root_versions.get(name), name_requests, allow_upgrade.get(name, False), defaults.get(name))
         if selection.error:
             fail(selection.error)
         sdks[name] = _sdk(name, version = selection.version)

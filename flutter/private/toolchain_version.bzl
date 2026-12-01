@@ -21,7 +21,7 @@ def parse_flutter_version(v):
         result.append(int(x))
     return result
 
-def select_flutter_version(name, root_version, requests, allow_upgrade_by_dependencies = False):
+def select_flutter_version(name, root_version, requests, allow_upgrade_by_dependencies = False, default_version = None):
     """The version a toolchain name gets, or why the module graph cannot have one.
 
     The root module's version is used exactly, as rules_go uses the root's Go
@@ -31,6 +31,11 @@ def select_flutter_version(name, root_version, requests, allow_upgrade_by_depend
     `allow_upgrade_by_dependencies`, which makes the highest version win. A
     name the root does not pin takes the highest version any module asks for.
 
+    rules_flutter's own version is a default, not a request: rules_flutter
+    builds every version it supports, so a root pinning an older supported one
+    gets it, and a root that pins none gets at least the default, as
+    rules_python treats the toolchain its own module declares.
+
     Args:
         name: The toolchain name, for the error.
         root_version: The root module's version for the name, or None.
@@ -38,6 +43,8 @@ def select_flutter_version(name, root_version, requests, allow_upgrade_by_depend
             name, the root's included.
         allow_upgrade_by_dependencies: The root's opt-in to the highest version
             any module asks for, instead of its own pin.
+        default_version: rules_flutter's own version for the name, when
+            rules_flutter is not the root, or None. Not one of `requests`.
 
     Returns:
         `struct(version, error)`: the selected version and None, or None and
@@ -62,7 +69,10 @@ def select_flutter_version(name, root_version, requests, allow_upgrade_by_depend
                 highest = _highest([v for _, v in newer]),
             ))
         return struct(version = root_version, error = None)
-    return struct(version = _highest([v for _, v in requests]), error = None)
+    candidates = [v for _, v in requests]
+    if root_version == None and default_version != None:
+        candidates.append(default_version)
+    return struct(version = _highest(candidates), error = None)
 
 def _highest(versions):
     selected = versions[0]
