@@ -3,7 +3,8 @@
 The generated plugin keeps its registration and its other platforms; the
 annotated platform's `flutter_plugin_platform` names the replacement, or, on
 Android, the `android/` package's `:lib` is it. What cannot be replaced is
-refused naming the package and the attribute.
+refused naming the package and the attribute, and an Apple replacement is
+checked to be the module the plugin registrant imports.
 """
 
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts", "unittest")
@@ -99,6 +100,11 @@ _not_a_plugin_library_test = analysistest.make(
     expect_failure = True,
 )
 
+_other_module_test = analysistest.make(
+    _fails_with('whose module is `other`, and the plugin registrant imports `fixture`, the module of fixture\'s `FixturePlugin`. Give the library `module_name = "fixture"`.'),
+    expect_failure = True,
+)
+
 def _the_module_test_impl(ctx):
     env = analysistest.begin(ctx)
     lib = analysistest.target_under_test(env)[FlutterPluginPlatformInfo].lib
@@ -119,11 +125,11 @@ def library_annotation_test_suite(name):
     _android_alias_test(name = name + "_android_alias")
     _refusals_test(name = name + "_refusals")
 
-    # An annotated macOS library, and something that is not a plugin
-    # library at all. Only a macOS build
+    # An annotated macOS library: the plugin's module, another module, and
+    # something that is not a plugin library at all. Only a macOS build
     # analyses a macOS library.
     macos = ["@platforms//os:macos"]
-    for suffix, module in [("", "fixture")]:
+    for suffix, module in [("", "fixture"), ("_other", "other")]:
         flutter_apple_plugin_library(
             name = "%s_fixture%s_apple_macos" % (name, suffix),
             srcs = native.glob([_SRC + "/**/*.m", _SRC + "/**/*.h"]),
@@ -132,7 +138,7 @@ def library_annotation_test_suite(name):
             platform = "macos",
         )
     native.filegroup(name = name + "_not_a_library", srcs = [], tags = ["manual"])
-    for suffix, lib in [("", "_fixture_apple_macos"), ("_filegroup", "_not_a_library")]:
+    for suffix, lib in [("", "_fixture_apple_macos"), ("_other", "_fixture_other_apple_macos"), ("_filegroup", "_not_a_library")]:
         flutter_annotated_plugin_platform(
             name = "%s_macos%s" % (name, suffix),
             platform = "macos",
@@ -144,6 +150,11 @@ def library_annotation_test_suite(name):
     _the_module_test(
         name = name + "_the_module",
         target_under_test = ":%s_macos" % name,
+        target_compatible_with = macos,
+    )
+    _other_module_test(
+        name = name + "_other_module",
+        target_under_test = ":%s_macos_other" % name,
         target_compatible_with = macos,
     )
     _not_a_plugin_library_test(
@@ -159,6 +170,7 @@ def library_annotation_test_suite(name):
             name + "_android_alias",
             name + "_refusals",
             name + "_the_module",
+            name + "_other_module",
             name + "_not_a_plugin_library",
         ],
     )

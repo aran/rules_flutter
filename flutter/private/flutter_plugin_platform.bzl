@@ -19,7 +19,7 @@ load("@rules_apple//apple:providers.bzl", "AppleResourceInfo")
 load("@rules_apple//apple/internal/aspects:resource_aspect.bzl", "apple_resource_aspect")
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
 load("@rules_java//java/common:java_info.bzl", "JavaInfo")
-load("@rules_swift//swift:swift.bzl", "swift_clang_module_aspect")
+load("@rules_swift//swift:swift.bzl", "SwiftInfo", "swift_clang_module_aspect")
 load("//flutter:providers.bzl", "FlutterPluginPlatformInfo")
 load("//flutter/private:constants.bzl", "PLUGIN_PLATFORMS")
 load("//flutter/private:flutter_apple_plugin_library.bzl", "module_headers_aspect")
@@ -66,9 +66,35 @@ def _check(ctx):
         if annotated:
             fail("%s names %s, which is not a %s plugin library: use %s." % (_annotation(annotated, p), lib.label, PLATFORM_NAMES[p], what))
         fail("%s: `lib` %s is not a %s library: use %s." % (ctx.label, lib.label, p, what))
+    if annotated and p in ("ios", "macos"):
+        _check_annotated_module(lib, annotated, p, a.plugin_class)
 
 def _annotation(package, platform):
     return "`flutter_pub.annotation(package = \"%s\", %s_library = ...)`" % (package, platform)
+
+def _check_annotated_module(lib, package, platform, plugin_class):
+    """Fails unless an annotated Apple library is the module the plugin registrant imports.
+
+    The registrant imports a plugin's module by the package's name (`import
+    <package>`, `@import <package>;`) when its platform has a `plugin_class`.
+    A library of another module would fail the registrant's compile, far
+    from the annotation that names it.
+    """
+    if not plugin_class or plugin_class == "none" or FlutterSwiftPMAppLibraryInfo in lib:
+        return
+    modules = sorted([m.name for m in lib[SwiftInfo].direct_modules]) if SwiftInfo in lib else []
+    if package in modules:
+        return
+    fail((
+        "{annotation} names {label}, whose module is {found}, and the plugin registrant imports " +
+        "`{package}`, the module of {package}'s `{cls}`. Give the library `module_name = \"{package}\"`."
+    ).format(
+        annotation = _annotation(package, platform),
+        label = lib.label,
+        found = " and ".join(["`%s`" % m for m in modules]) if modules else "not one Swift can import",
+        package = package,
+        cls = plugin_class,
+    ))
 
 def _flutter_plugin_platform_impl(ctx):
     _check(ctx)
@@ -147,7 +173,7 @@ flutter_plugin_platform_rule = rule(
 # The `flutter_plugin_platform` of a generated plugin whose library on the
 # platform is the one the root's `flutter_pub.annotation` names. `_check`
 # checks that library, with a message naming the annotation rather than
-# Bazel's own for a missing provider.
+# Bazel's own for a missing provider, and checks an Apple one's module.
 _flutter_annotated_plugin_platform_rule = rule(
     implementation = _flutter_plugin_platform_impl,
     attrs = dict(
