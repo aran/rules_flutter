@@ -831,14 +831,10 @@ Building a `flutter_android_app` checks what it links. When two jars define a cl
 
 Two differing jars can both be fine, as when either copy of an interface works, or an app shadows a library's class on purpose. Build with `--@rules_flutter//flutter:allow_duplicate_classes` to let them through, the equivalent of the Android Gradle plugin's `android.enableDuplicateClassesCheck=false`. The deploy jar then keeps the first copy.
 
-The build also fails when one Maven library (`group:artifact`) reaches the app from two rules_jvm_external repositories, `@rules_flutter_maven` and another, since each resolves its versions on its own. The message names both targets. Depend on the `@rules_flutter_maven` one. If the other is a target of another module's repository, which you can't edit, send that repository's copy to ours from your root module:
+The build also fails when one Maven library (`group:artifact`) reaches the app from two rules_jvm_external repositories, `@rules_flutter_maven` and another, since each resolves its versions on its own. The message names both targets. Depend on the `@rules_flutter_maven` one. If the other is a target of another module's repository, which you can't edit, send that repository's copy to ours from your root module. The message ends with one ready-to-paste line for every such library, sorted:
 
 ```starlark
-maven.override(
-    name = "<its repository>",
-    coordinates = "<group:artifact>",
-    target = "@rules_flutter_maven//:<target>",
-)
+maven.override(name = "<its repository>", coordinates = "<group:artifact>", target = "@rules_flutter_maven//:<target>")
 ```
 
 #### Exact version ranges

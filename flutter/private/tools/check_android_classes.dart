@@ -96,6 +96,45 @@ class MavenLibrary {
     final end = target.indexOf('//');
     return end < 0 ? '' : target.substring(0, end).replaceAll('@', '');
   }
+
+  /// The name `maven.install` gave the repository: the last part of its
+  /// canonical name (`rules_jvm_external++maven+<name>`).
+  String get installName =>
+      repository.substring(repository.lastIndexOf('+') + 1);
+
+  /// The name of [target] in its repository.
+  String get targetName {
+    final colon = target.lastIndexOf(':');
+    return colon < 0 ? '' : target.substring(colon + 1);
+  }
+
+  /// [library] as `maven.override` names it: `group:artifact`.
+  String get overrideCoordinates => library.split(':').take(2).join(':');
+}
+
+/// The name of the repository every app's libraries come from.
+const flutterMaven = 'rules_flutter_maven';
+
+/// The `maven.override` lines that send each library of [found] from the
+/// repositories other than `@rules_flutter_maven` to its target there: one
+/// line per library and repository, sorted by library.
+List<String> overrideLines(Map<String, List<MavenLibrary>> found) {
+  final lines = <String>[];
+  for (final MapEntry(value: imports) in found.entries) {
+    final ours = imports.where((i) => i.installName == flutterMaven);
+    // Both repositories name a library's target the same way, so the other's
+    // name is the one ours has or will have.
+    final targetName = (ours.isEmpty ? imports : ours).first.targetName;
+    for (final import in imports) {
+      if (import.installName == flutterMaven) continue;
+      lines.add(
+        'maven.override(name = "${import.installName}", '
+        'coordinates = "${import.overrideCoordinates}", '
+        'target = "@$flutterMaven//:$targetName")',
+      );
+    }
+  }
+  return lines;
 }
 
 /// The libraries that reach the app from more than one repository: each
@@ -146,13 +185,12 @@ String? duplicateMessage(
       'the artifact to the root module\'s `maven.install(name = '
       '"rules_flutter_maven", artifacts = [...])` if it lacks it. Where the '
       'other target belongs to a module you do not edit, have the root '
-      'module send that repository\'s copy to ours:',
+      'module send that repository\'s copy to ours, with these lines in its '
+      '`MODULE.bazel` (a library that `@rules_flutter_maven` does not '
+      'install yet needs adding to it first):',
     )
     ..writeln()
-    ..write(
-      '    maven.override(name = "<its repository>", coordinates = '
-      '"<group:artifact>", target = "@rules_flutter_maven//:<target>")',
-    );
+    ..write(overrideLines(found).map((line) => '    $line').join('\n'));
   return out.toString();
 }
 

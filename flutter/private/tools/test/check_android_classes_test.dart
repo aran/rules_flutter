@@ -224,17 +224,86 @@ void main() {
     test('names the library, both targets, and how to fix it', () {
       final message = duplicateMessage({
         'androidx.core:core': [
-          MavenLibrary('@@r//:androidx_core_core', 'androidx.core:core:1.17.0'),
-          MavenLibrary('@@m//:androidx_core_core', 'androidx.core:core:1.13.1'),
+          MavenLibrary(
+            '@@rules_jvm_external++maven+rules_flutter_maven//:androidx_core_core',
+            'androidx.core:core:1.17.0',
+          ),
+          MavenLibrary(
+            '@@rules_jvm_external++maven+m//:androidx_core_core',
+            'androidx.core:core:1.13.1',
+          ),
         ],
       }, app: '//:app')!;
       expect(message, contains('//:app links Maven libraries'));
       expect(message, contains('    androidx.core:core\n'));
       expect(
         message,
-        contains('androidx.core:core:1.13.1 from @@m//:androidx_core_core'),
+        contains(
+          'androidx.core:core:1.13.1 from '
+          '@@rules_jvm_external++maven+m//:androidx_core_core',
+        ),
       );
-      expect(message, contains('maven.override(name = "<its repository>"'));
+      expect(
+        message,
+        endsWith(
+          '    maven.override(name = "m", coordinates = "androidx.core:core", '
+          'target = "@rules_flutter_maven//:androidx_core_core")',
+        ),
+      );
+    });
+
+    test('prints one override line per library, sorted', () {
+      const ours = '@@rules_jvm_external++maven+rules_flutter_maven';
+      const other = '@@rules_jvm_external++maven+maven';
+      const third = '@@rules_jvm_external++maven+third';
+      final message = duplicateMessage({
+        'androidx.core:core': [
+          MavenLibrary(
+            '$ours//:androidx_core_core',
+            'androidx.core:core:1.17.0',
+          ),
+          MavenLibrary(
+            '$other//:androidx_core_core',
+            'androidx.core:core:1.13.1',
+          ),
+        ],
+        'com.google.guava:guava:jar:android': [
+          MavenLibrary(
+            '$other//:guava_android',
+            'com.google.guava:guava:jar:android:33.0',
+          ),
+          MavenLibrary(
+            '$third//:guava_android',
+            'com.google.guava:guava:jar:android:32.0',
+          ),
+        ],
+        'org.jetbrains.kotlin:kotlin-stdlib': [
+          MavenLibrary(
+            '$ours//:org_jetbrains_kotlin_kotlin_stdlib',
+            'org.jetbrains.kotlin:kotlin-stdlib:2.0.0',
+          ),
+          MavenLibrary(
+            '$other//:org_jetbrains_kotlin_kotlin_stdlib',
+            'org.jetbrains.kotlin:kotlin-stdlib:1.9.0',
+          ),
+        ],
+      }, app: '//:app')!;
+      final lines = message
+          .split('\n')
+          .where((l) => l.trimLeft().startsWith('maven.override('))
+          .map((l) => l.trim())
+          .toList();
+      expect(lines, [
+        'maven.override(name = "maven", coordinates = "androidx.core:core", '
+            'target = "@rules_flutter_maven//:androidx_core_core")',
+        'maven.override(name = "maven", coordinates = "com.google.guava:guava", '
+            'target = "@rules_flutter_maven//:guava_android")',
+        'maven.override(name = "third", coordinates = "com.google.guava:guava", '
+            'target = "@rules_flutter_maven//:guava_android")',
+        'maven.override(name = "maven", '
+            'coordinates = "org.jetbrains.kotlin:kotlin-stdlib", '
+            'target = "@rules_flutter_maven//:org_jetbrains_kotlin_kotlin_stdlib")',
+      ]);
     });
   });
 
