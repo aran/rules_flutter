@@ -36,7 +36,7 @@ bazel_dep(name = "rules_android", version = "0.8.1")
 bazel_dep(name = "rules_kotlin", version = "2.4.21")
 bazel_dep(name = "rules_java", version = "9.9.0")
 bazel_dep(name = "rules_jvm_external", version = "7.2")
-bazel_dep(name = "rules_dart", version = "0.10.0")
+bazel_dep(name = "rules_dart", version = "0.11.0")
 
 # The rules_go and Go SDK that build rules_android's Go tools (`ak`, a tool of
 # the Android toolchain, so every Android build analyses it) and the Gazelle
@@ -103,7 +103,7 @@ register_toolchains(
 bazel_dep(name = "overhead", version = "0.0.0", dev_dependency = True)
 git_override(
     module_name = "overhead",
-    commit = "f56f8565a29cbabb9f91cda2e5abb5eba347bb26",
+    commit = "e6dd524b68e16d7a4848db39656bed40d934a530",
     remote = "https://github.com/aran/rules_dart.git",
     strip_prefix = "overhead",
 )
