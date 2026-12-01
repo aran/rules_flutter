@@ -819,5 +819,8 @@ filegroup(
 filegroup(
     name = "app_extensions_team_zip",
     srcs = [":app_extensions_team"],
+    # Like the app it holds: it needs the per-developer device flags, so
+    # `//...` must not analyse it.
+    tags = ["manual"],
     target_compatible_with = ["@platforms//os:macos"],
 )
