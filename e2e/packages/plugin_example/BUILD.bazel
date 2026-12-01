@@ -466,11 +466,12 @@ flutter_android_build(
     targets = [":annotated_android"],
 )
 
-# An app whose only plugin is `replaced_plugin`, whose Android, macOS and Linux
-# libraries rules_flutter cannot generate: the annotation in MODULE.bazel
+# An app whose only plugin is `replaced_plugin`, whose Android, iOS, macOS and
+# Linux libraries rules_flutter cannot generate: the annotation in MODULE.bazel
 # replaces each with a target of //plugin_example/replaced_plugin. The APK, the
-# AAR of the module, the macOS bundle and its add-to-app frameworks build with them
-# (`:replaced_android_build_test`, `:replaced_module_aar_build_test`,
+# AAR of the module, the iOS and macOS apps and their add-to-app frameworks
+# build with them (`:replaced_android_build_test`,
+# `:replaced_module_aar_build_test`, `:replaced_ios_build_test`,
 # `:replaced_macos_build_test`), and the Linux runner takes the replacement's
 # sources (`:replaced_linux_library_test`).
 flutter_application(
@@ -515,6 +516,41 @@ build_test(
     name = "replaced_module_aar_build_test",
     tags = ["android"],
     targets = [":replaced_module_aar"],
+)
+
+flutter_ios_app(
+    name = "replaced_ios",
+    application = ":replaced_app",
+    bundle_id = "com.example.plugin.replaced",
+    tags = ["manual"],
+)
+
+# Add-to-app makes the replacement the plugin's framework.
+flutter_ios_xcframeworks(
+    name = "replaced_module_ios",
+    application = ":replaced_app",
+    tags = ["manual"],
+)
+
+# The simulator app, then the module's frameworks, built in debug unsigned.
+flutter_ios_simulator_build_test(
+    name = "replaced_ios_build_test",
+    target_compatible_with = ["@platforms//os:macos"],
+    targets = [":replaced_ios"],
+)
+
+apple_release_build(
+    name = "replaced_module_ios_debug",
+    compilation_mode = "dbg",
+    sign = False,
+    tags = ["manual"],
+    targets = [":replaced_module_ios"],
+)
+
+build_test(
+    name = "replaced_module_ios_build_test",
+    target_compatible_with = ["@platforms//os:macos"],
+    targets = [":replaced_module_ios_debug"],
 )
 
 flutter_macos_app(

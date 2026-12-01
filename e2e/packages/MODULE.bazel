@@ -37,12 +37,13 @@ flutter_pub.annotation(
     package = "annotated_plugin",
 )
 
-# `replaced_plugin`'s Android, macOS and Linux libraries are made by builds
+# `replaced_plugin`'s Android, iOS, macOS and Linux libraries are made by builds
 # rules_flutter does not run (Gradle's externalNativeBuild, a CocoaPods script
 # phase, a CMake-built bundled library): each is replaced by a Bazel target,
 # and its other parts stay generated.
 flutter_pub.annotation(
     android_library = "//plugin_example/replaced_plugin:android",
+    ios_library = "//plugin_example/replaced_plugin:ios",
     linux_library = "//plugin_example/replaced_plugin:linux",
     macos_library = "//plugin_example/replaced_plugin:macos",
     package = "replaced_plugin",

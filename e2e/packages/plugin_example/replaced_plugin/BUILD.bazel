@@ -26,6 +26,13 @@ flutter_android_plugin_library(
 
 # The module the plugin registrant imports is the package's name.
 flutter_apple_plugin_library(
+    name = "ios",
+    srcs = ["ios/ReplacedPlugin.swift"],
+    module_name = "replaced_plugin",
+    platform = "ios",
+)
+
+flutter_apple_plugin_library(
     name = "macos",
     srcs = ["macos/ReplacedPlugin.swift"],
     module_name = "replaced_plugin",
