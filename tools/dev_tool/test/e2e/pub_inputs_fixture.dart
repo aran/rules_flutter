@@ -314,8 +314,16 @@ class PubInputsFixture {
     this.ignored = const {},
     this.cycles = const [],
     this.annotations = const {},
+    this.annotationTags = const [],
     this.served = const [],
   });
+
+  /// The text of more `flutter_pub.annotation(...)` tags of the root module,
+  /// for the attributes [annotations] does not take (`ios_library`, say). A
+  /// label they name is read only as text, so it need not exist. Like
+  /// [annotations], they have the root declare the `rules_flutter_maven`
+  /// install.
+  final List<String> annotationTags;
 
   /// Packages the registry serves that no lock lists, for a test that moves a
   /// lock onto them ([PubInputsWorkspace.lockOf]).
@@ -605,7 +613,7 @@ module(name = "pub_inputs_scratch")
 bazel_dep(name = "rules_flutter", version = "0.0.0")
 bazel_dep(name = "rules_dart", version = "$rulesDart")
 bazel_dep(name = "bazel_skylib", version = "$skylib")
-${annotations.isEmpty ? '' : 'bazel_dep(name = "rules_jvm_external", version = "$jvmExternal")'}
+${annotations.isEmpty && annotationTags.isEmpty ? '' : 'bazel_dep(name = "rules_jvm_external", version = "$jvmExternal")'}
 
 local_path_override(
     module_name = "rules_flutter",
@@ -622,7 +630,8 @@ ${checkDirectDependencies == null ? '' : 'flutter_pub.settings(check_direct_depe
 ${_tag(pubHub, lockPackage, resolve, buildFromPubspec: buildFromPubspec, ignored: ignored)}
 ${otherHubs.map(_hubTag).join('\n')}
 ${annotations.entries.map((a) => 'flutter_pub.annotation(package = "${a.key}", android_deps = ${jsonEncode([for (final t in a.value) '@rules_flutter_maven//:$t'])})').join('\n')}
-${annotations.isEmpty ? '' : 'maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")\nmaven.install(name = "rules_flutter_maven", artifacts = [])\nuse_repo(maven, "rules_flutter_maven")'}
+${annotationTags.join('\n')}
+${annotations.isEmpty && annotationTags.isEmpty ? '' : 'maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")\nmaven.install(name = "rules_flutter_maven", artifacts = [])\nuse_repo(maven, "rules_flutter_maven")'}
 ${cycles.map((c) => 'flutter_pub.cycle(packages = ${jsonEncode(c)})').join('\n')}
 ${rulesDartPubLocks.isEmpty ? '' : _rulesDartPubTags(rulesDartPubLocks)}
 use_repo(flutter_pub, ${{pubHub, for (final h in otherHubs) h.name}.map((n) => '"$n"').join(', ')}${spokeNames.map((n) => ', "flutter_pub__$n"').join()})
