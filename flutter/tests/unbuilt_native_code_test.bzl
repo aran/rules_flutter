@@ -303,7 +303,7 @@ def _message_test_impl(ctx):
         "package:rhttp 0.18.0 builds native code for macOS with `ffiPlugin: true` in its pubspec, " +
         "for which Flutter builds the plugin's native sources with its podspec, macos/rhttp.podspec. ",
     ), message)
-    for part in ["so the macOS build stops here", "`native_deps`", "`flutter_pub.plugin_overlays`", "`flutter_pub.from_lock(resolve = ...)`"]:
+    for part in ["so the macOS build stops here", "`native_deps`", "`flutter_pub.plugin_overlays`", "`flutter_pub.from_lock(resolve = ...)`", '`flutter_pub.annotation(package = "rhttp", macos_library = "//<package>:<target>")`']:
         asserts.true(env, part in message, "%r not in %r" % (part, message))
     return unittest.end(env)
 

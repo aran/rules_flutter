@@ -1439,7 +1439,10 @@ bzl_library(
     name = "android_plugin_jvm_target",
     srcs = ["android_plugin_jvm_target.bzl"],
     visibility = ["//flutter:__subpackages__"],
-    deps = [":gradle_script"],
+    deps = [
+        ":gradle_script",
+        ":unbuilt_native_code",
+    ],
 )
 
 bzl_library(
@@ -2157,6 +2160,7 @@ bzl_library(
     name = "swiftpm_manifest",
     srcs = ["swiftpm_manifest.bzl"],
     visibility = ["//flutter:__subpackages__"],
+    deps = [":unbuilt_native_code"],
 )
 
 bzl_library(

@@ -20,6 +20,7 @@ naming it (`unread_jvm_level_message`).
 """
 
 load("//flutter/private:gradle_script.bzl", "applied_script", "call_argument", "gradle_scope", "gradle_string", "gradle_tokens_with_applied", "gradle_value", "leading_identifier")
+load("//flutter/private:unbuilt_native_code.bzl", "replace_library_hint")
 
 visibility("//flutter/...")
 
@@ -242,8 +243,9 @@ def unread_jvm_level_message(package, unread):
         "{lines}\n" +
         "To build it, supply a plugin overlay (`flutter_pub.plugin_overlays`) whose " +
         "android/BUILD.bazel.tpl sets the level as `kt_kotlinc_options.jvm_target` " +
-        "(README, \"Plugins' Java and Kotlin level\")."
+        "(README, \"Plugins' Java and Kotlin level\"). {hint}"
     ).format(
+        hint = replace_library_hint(package, "android"),
         pkg = package,
         lines = "\n".join(["    {}:{}: {}".format(u.script, u.line_number, u.line) for u in unread]),
     )
@@ -252,5 +254,5 @@ def unsupported_jvm_level_message(package, script, level):
     """What an Android build of a plugin at a level rules_kotlin lacks fails with."""
     return (
         "package {pkg}: {script} declares Java {level}, newer than the Java {max} " +
-        "rules_kotlin compiles at."
-    ).format(pkg = package, script = script, level = level, max = _KT_MAX_JVM_TARGET)
+        "rules_kotlin compiles at. {hint}"
+    ).format(pkg = package, script = script, level = level, max = _KT_MAX_JVM_TARGET, hint = replace_library_hint(package, "android"))

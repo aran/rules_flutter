@@ -76,6 +76,7 @@ load(
     "podspec_dropped_fields",
     "podspec_dropped_fields_message",
     "podspec_native_build",
+    "replace_library_hint",
     "unbuilt_native_code_message",
 )
 
@@ -255,8 +256,10 @@ def _swiftpm_path_dependencies_message(package_name, platform, manifests):
                 "package:{pkg} ({plat}) declares Swift package dependencies in " +
                 "{manifest} on directories outside the plugin, which nothing in " +
                 "the build supplies:\n" +
-                "{deps}"
+                "{deps}\n" +
+                "{hint}"
             ).format(
+                hint = replace_library_hint(package_name, platform),
                 pkg = package_name,
                 plat = platform,
                 manifest = manifest.path,
@@ -3153,10 +3156,16 @@ def _flutter_pub_package_impl(ctx):
         maven_unread = _unread_dicts(android_gradle_maven)
         maven_script = android_gradle_maven.script
 
+    def android_failing(message):
+        # What keeps the library from being generated, and how to replace it.
+        return make_android_failing_build_content(message + " " + replace_library_hint(ctx.attr.package_name, "android"))
+
     if "android" in libraries:
         write_android_build(ctx, build_prelude, make_android_library_alias_content(libraries["android"]))
-    elif android_native_build or android_unbuildable:
-        write_android_build(ctx, build_prelude, make_android_failing_build_content(android_native_build or android_unbuildable))
+    elif android_native_build:
+        write_android_build(ctx, build_prelude, make_android_failing_build_content(android_native_build))
+    elif android_unbuildable:
+        write_android_build(ctx, build_prelude, android_failing(android_unbuildable))
     elif android_src_dir or android_has_resources:
         # A level the reader cannot read fails the plugin's Android build, as
         # an unbuilt native library does, rather than compiling at a guess.
@@ -3169,15 +3178,16 @@ def _flutter_pub_package_impl(ctx):
             pubspec_dependencies,
         )
         if android_jvm.error:
+            # Its messages say how to replace the library.
             write_android_build(ctx, build_prelude, make_android_failing_build_content(android_jvm.error))
         elif plugin_libs.error:
-            write_android_build(ctx, build_prelude, make_android_failing_build_content(plugin_libs.error))
+            write_android_build(ctx, build_prelude, android_failing(plugin_libs.error))
         elif build_config.unknown:
             write_android_build(ctx, build_prelude, make_android_failing_build_content(
                 unknown_build_config_message(ctx.attr.package_name, build_config.unknown),
             ))
         elif build_config.unread:
-            write_android_build(ctx, build_prelude, make_android_failing_build_content(
+            write_android_build(ctx, build_prelude, android_failing(
                 unread_build_config_message(ctx.attr.package_name, build_config.unread),
             ))
         else:

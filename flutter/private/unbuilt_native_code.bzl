@@ -50,6 +50,23 @@ PLATFORM_NAMES = {
     "windows": "Windows",
 }
 
+def replace_library_hint(package, platform):
+    """The sentence pointing at `flutter_pub.annotation(<platform>_library = ...)`.
+
+    Args:
+        package: The pub package's name.
+        platform: A key of `PLATFORM_NAMES`.
+
+    Returns:
+        The sentence, to end a message that says why the plugin's library for
+        `platform` cannot be generated.
+    """
+    return (
+        "Or build that library yourself and keep the rest of the plugin generated: " +
+        "`flutter_pub.annotation(package = \"{pkg}\", {platform}_library = \"//<package>:<target>\")` " +
+        "in the root MODULE.bazel replaces {pkg}'s {name} library alone."
+    ).format(pkg = package, platform = platform, name = PLATFORM_NAMES[platform])
+
 def gradle_native_build(content, path):
     """The native build a plugin's Gradle script runs, or "".
 
@@ -165,8 +182,9 @@ def podspec_dropped_fields_message(package, version, platform, path, fields):
         "Give {pkg} a plugin overlay (`flutter_pub.plugin_overlays` in MODULE.bazel) whose " +
         "`flutter_apple_plugin_library` builds it with them: the pods and vendored frameworks as " +
         "Bazel targets in `deps`, the defines in `copts`. Or give it a `flutter_plugin` of your own " +
-        "that `flutter_pub.from_lock(resolve = ...)` maps the package to."
+        "that `flutter_pub.from_lock(resolve = ...)` maps the package to. {hint}"
     ).format(
+        hint = replace_library_hint(package, platform),
         pkg = package,
         version = version,
         platform = PLATFORM_NAMES[platform],
@@ -233,12 +251,13 @@ def unbuilt_native_code_message(package, version, platform, mechanism):
         "a `cc_shared_library` for C or C++) and give {pkg} a target that lists it in `native_deps`: " +
         "a plugin overlay for {pkg} (`flutter_pub.plugin_overlays` in MODULE.bazel; " +
         "@rules_flutter//flutter/ext/jni is one), or a `flutter_plugin` of your own that " +
-        "`flutter_pub.from_lock(resolve = ...)` maps the package to."
+        "`flutter_pub.from_lock(resolve = ...)` maps the package to. {hint}"
     ).format(
         pkg = package,
         version = version,
         platform = PLATFORM_NAMES[platform],
         mechanism = mechanism,
+        hint = replace_library_hint(package, platform),
     )
 
 FlutterUnbuiltNativeCodeInfo = provider(

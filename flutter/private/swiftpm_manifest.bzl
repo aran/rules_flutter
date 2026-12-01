@@ -37,6 +37,8 @@ evaluated again for each app, which its defines are taken from
 (`swiftpm_app_settings.bzl`).
 """
 
+load("//flutter/private:unbuilt_native_code.bzl", "replace_library_hint")
+
 visibility("//flutter/...")
 
 def _strip_comments(text):
@@ -745,8 +747,9 @@ def swift_package_message(package, version, platform, manifest, problems):
     return (
         "package:{pkg} {version} cannot be built for {platform} as its {manifest} says:\n    {problems}\n" +
         "Give {pkg} a plugin overlay (`flutter_pub.plugin_overlays` in MODULE.bazel) " +
-        "that builds it with `flutter_apple_plugin_library`."
+        "that builds it with `flutter_apple_plugin_library`. {hint}"
     ).format(
+        hint = replace_library_hint(package, platform),
         pkg = package,
         version = version,
         manifest = manifest,

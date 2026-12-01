@@ -809,9 +809,34 @@ flutter_pub.annotation(
 
 The type stays the one the Gradle line declares, and the annotation wins over what rules_flutter reads or recognises. A field the plugin's Gradle build doesn't declare fails its Android build, naming the plugin and the field. An annotation names a package, not a version: a version written there goes stale when the lock moves the package, so update it with each bump.
 
-Only the root module may use `flutter_pub.annotation`, once per package. It fails the build when no lock lists the package, or when the package isn't a plugin with Android sources whose library rules_flutter generates.
+Only the root module may use `flutter_pub.annotation`, once per package. It fails the build when no lock lists the package, or, for `android_deps` and `build_config_fields`, when the package isn't a plugin with Android sources whose library rules_flutter generates.
 
 A plugin that needs more than dependencies can have an overlay instead (see [Packages with build hooks](#packages-with-build-hooks)). That is a `BUILD.bazel.tpl` for the package, and an `android/BUILD.bazel.tpl` that declares its Android library with the `@rules_flutter_maven` labels it needs. The `android/` template is used only beside the top-level one, and the top-level template's `flutter_plugin` must list that library in `exports`, as above, for an app to link it.
+
+#### Replacing a plugin's library on one platform
+
+When rules_flutter can't generate a plugin's native library for a platform, or you need it built differently, the root module can give that platform a library of its own. The annotation's `android_library`, `ios_library`, `macos_library`, `linux_library` and `windows_library` each take a label, and each replaces that platform's library of that one plugin:
+
+```starlark
+flutter_pub.annotation(
+    package = "some_plugin",
+    android_library = "//third_party/some_plugin:android",
+    macos_library = "//third_party/some_plugin:macos",
+)
+```
+
+The rest of the plugin is still generated: its Dart code, its other platforms' libraries, and its registration, which comes from its pubspec as before (`pluginClass`, `dartPluginClass`, `ffiPlugin`, the Android `package`). This works like `crate.annotation(override_target_lib = ...)` in rules_rust. Each target must be visible to the package's repository (`//visibility:public`) and be the kind that platform takes:
+
+| Attribute | Target |
+|---|---|
+| `android_library` | A `flutter_android_plugin_library`, whose `flutter_engine` is a `flutter_android_engine(neverlink = True)`, as for a plugin in your workspace. Any Android library (`android_library`, `kt_android_library`) will do. |
+| `ios_library`, `macos_library` | A `flutter_apple_plugin_library` (`platform = "ios"`, `"macos"` or `"darwin"`) whose `module_name` is the package's name. The plugin registrant imports that module. |
+| `linux_library` | A `flutter_linux_plugin_library`. |
+| `windows_library` | A `flutter_windows_plugin_library`. |
+
+The replacement takes the generated library's place everywhere: an app for that platform links it, an iOS or macOS add-to-app build makes the plugin's framework from it, and `flutter_android_aar` publishes the Android one as the plugin's AAR, under the `group` of its Gradle build. The plugin's privacy manifests are still bundled. An Android replacement brings its own dependencies. rules_flutter doesn't read the plugin's Gradle dependencies for it, so `<app>_maven_artifacts` lists none for the plugin, and its AAR's POM names only the embedding, as for a plugin in your workspace.
+
+The build fails, naming the package and the attribute, for an attribute whose platform the plugin's pubspec doesn't list under `flutter.plugin.platforms`, for a package that isn't a plugin, for a package with a plugin overlay (the overlay builds the whole package; put the library there), and for `android_library` together with `android_deps` or `build_config_fields`, which add to the generated library. A build for the platform also fails, at analysis, when the target is the wrong kind, or when an iOS or macOS library's module isn't the one the registrant imports. `e2e/packages/plugin_example`'s `replaced_plugin` replaces its Android, macOS and Linux libraries this way.
 
 #### Versions Gradle would align
 
@@ -889,13 +914,13 @@ A plugin's C++ sources are compiled into your Linux or Windows app, so the app m
 - A list variable (`${wmf_libs}`) is read when the file sets it once, outside any block, to literal values before the call, as in `set(wmf_libs mf.lib mfplat.lib)`. Its values are then read as above.
 - Anything else needs CMake to evaluate it: any other variable, a generator expression, an imported target such as `PkgConfig::LIBSECRET`, a target the plugin defines or fetches, a path, a linker flag, or a call inside an `if()` or `foreach()` block.
 
-If a plugin has something of the last kind, its Windows or Linux app fails to build, listing each line and its package. Other platforms are unaffected. To build it, supply a plugin overlay with `flutter_pub.plugin_overlays` (see [Packages with build hooks](#packages-with-build-hooks)): a `BUILD.bazel.tpl` for the package that declares its `flutter_windows_plugin_library` or `flutter_linux_plugin_library`, with the flags its sources need in `linkopts`.
+If a plugin has something of the last kind, its Windows or Linux app fails to build, listing each line and its package. Other platforms are unaffected. To build it, give it a `flutter_windows_plugin_library` or `flutter_linux_plugin_library` of your own, with the flags its sources need in `linkopts`, with `flutter_pub.annotation(windows_library = ...)` or `linux_library` (see [Replacing a plugin's library on one platform](#replacing-a-plugins-library-on-one-platform)). A plugin overlay with `flutter_pub.plugin_overlays` (see [Packages with build hooks](#packages-with-build-hooks)) can declare the same library in a `BUILD.bazel.tpl` for the package.
 
 ### Plugins' Java and Kotlin level
 
 A plugin's Android sources compile at the Java level its `android/build.gradle(.kts)` declares, as under Gradle: `compileOptions { targetCompatibility = JavaVersion.VERSION_17 }`, else Kotlin's `jvmTarget`, else the version of a Java toolchain (`kotlin { jvmToolchain(17) }`), else Java 11, the default of the Android Gradle plugin 9 that Flutter's templates use. `flutter create`'s plugin template declares 17. One level covers the plugin's Java and its Kotlin, and a level below 8 compiles at 8.
 
-The level may be written as a variable the script, or a script of the package it applies (`apply from: "config.gradle"`), sets. When rules_flutter can't read a value that could decide the level (one held in `rootProject.ext`, say, which the app's Gradle build sets), an Android app that links the plugin fails to build, naming the package, the file and the line. So does one whose script declares no level it can read and applies a script it can't read, which could. Other platforms are unaffected. To build it, supply a plugin overlay with `flutter_pub.plugin_overlays` (see [Packages with build hooks](#packages-with-build-hooks)) whose `android/BUILD.bazel.tpl` sets the level as the `jvm_target` of a `kt_kotlinc_options` its `kt_android_library` takes as `kotlinc_opts`, as rules_flutter's bundled overlay for `package:jni` does.
+The level may be written as a variable the script, or a script of the package it applies (`apply from: "config.gradle"`), sets. When rules_flutter can't read a value that could decide the level (one held in `rootProject.ext`, say, which the app's Gradle build sets), an Android app that links the plugin fails to build, naming the package, the file and the line. So does one whose script declares no level it can read and applies a script it can't read, which could. Other platforms are unaffected. To build it, give it an Android library of your own that compiles at the right level, with `flutter_pub.annotation(android_library = ...)` (see [Replacing a plugin's library on one platform](#replacing-a-plugins-library-on-one-platform)), or supply a plugin overlay with `flutter_pub.plugin_overlays` (see [Packages with build hooks](#packages-with-build-hooks)) whose `android/BUILD.bazel.tpl` sets the level as the `jvm_target` of a `kt_kotlinc_options` its `kt_android_library` takes as `kotlinc_opts`, as rules_flutter's bundled overlay for `package:jni` does.
 
 ### Plugins whose own build makes a native library
 
@@ -914,7 +939,9 @@ To build the app, build the library with Bazel: a `rust_shared_library` from rul
 - A plugin overlay (`flutter_pub.plugin_overlays`): a `BUILD.bazel.tpl` for the package whose `flutter_plugin` lists the library. rules_flutter's bundled overlay for `package:jni`, in `flutter/ext/jni/`, does this.
 - A `flutter_plugin` of your own, which `flutter_pub.from_lock(resolve = {"<package>": "//your:target"})` puts in place of the package (see [Packages in your workspace](#packages-in-your-workspace-path-dependencies-forks)).
 
-An iOS or macOS plugin built from its podspec (one with no `Package.swift` for that platform) can also need what CocoaPods adds to its build, which rules_flutter drops: the pods it depends on (`s.dependency`, except `Flutter`, `FlutterMacOS` and plugins its pubspec depends on), the frameworks and libraries it vendors (`vendored_frameworks`, `vendored_libraries`), and the preprocessor defines of its xcconfig (`GCC_PREPROCESSOR_DEFINITIONS`). The build for that platform fails at analysis, naming the package and each line. Give the package an overlay whose `flutter_apple_plugin_library` builds it with them: the pods and frameworks as Bazel targets in `deps`, the defines in `copts`.
+Where the library can instead be one the app links as the plugin's own (an Android library with the JNI library it loads, say, or an Apple library whose symbols Dart finds in the process), replace that platform's library alone and keep the rest of the plugin generated: see [Replacing a plugin's library on one platform](#replacing-a-plugins-library-on-one-platform).
+
+An iOS or macOS plugin built from its podspec (one with no `Package.swift` for that platform) can also need what CocoaPods adds to its build, which rules_flutter drops: the pods it depends on (`s.dependency`, except `Flutter`, `FlutterMacOS` and plugins its pubspec depends on), the frameworks and libraries it vendors (`vendored_frameworks`, `vendored_libraries`), and the preprocessor defines of its xcconfig (`GCC_PREPROCESSOR_DEFINITIONS`). The build for that platform fails at analysis, naming the package and each line. Give the package a `flutter_apple_plugin_library` that builds it with them, the pods and frameworks as Bazel targets in `deps` and the defines in `copts`, with `flutter_pub.annotation(ios_library = ...)` or `macos_library` (see [Replacing a plugin's library on one platform](#replacing-a-plugins-library-on-one-platform)), or in an overlay.
 
 ### Apple plugins built from their Package.swift
 
@@ -936,7 +963,7 @@ C-family sources are compiled with Clang's module autolinking on, as Xcode compi
 
 Only an iOS or macOS build reads the manifests, and it needs Xcode to do so, as any Apple build does. Other platforms and other hosts never evaluate a manifest.
 
-Some manifests can't be built this way. An iOS or macOS app that links such a plugin fails at analysis, saying why. The cases are a library product of several targets none of which is named after the plugin (Flutter imports the module of that name), a binary target, or a setting rules_flutter doesn't apply. Other platforms are unaffected. Give such a plugin an overlay (`flutter_pub.plugin_overlays`) whose `flutter_apple_plugin_library` builds it.
+Some manifests can't be built this way. An iOS or macOS app that links such a plugin fails at analysis, saying why. The cases are a library product of several targets none of which is named after the plugin (Flutter imports the module of that name), a binary target, or a setting rules_flutter doesn't apply. Other platforms are unaffected. Give such a plugin a `flutter_apple_plugin_library` that builds it, with `flutter_pub.annotation(ios_library = ...)` or `macos_library` (see [Replacing a plugin's library on one platform](#replacing-a-plugins-library-on-one-platform)), or an overlay (`flutter_pub.plugin_overlays`) that does.
 
 #### Swift packages a plugin depends on
 

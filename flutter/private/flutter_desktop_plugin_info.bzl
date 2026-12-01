@@ -73,6 +73,9 @@ def plugin_link_flags(entries, platform):
             "(flutter_pub.plugin_overlays in MODULE.bazel): " +
             "<root>/<package>/BUILD.bazel.tpl, declaring the plugin's " +
             "`flutter_{lower}_plugin_library` with the `linkopts` its " +
-            "sources need."
+            "sources need. Or build that library yourself and keep the rest " +
+            "of the plugin generated: `flutter_pub.annotation(package = " +
+            "\"<package>\", {lower}_library = \"//<package>:<target>\")` in " +
+            "the root MODULE.bazel replaces the plugin's {platform} library alone."
         ).format(platform = platform, lower = platform.lower(), groups = "\n".join(groups)))
     return flags
