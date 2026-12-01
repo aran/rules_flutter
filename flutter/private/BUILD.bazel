@@ -1208,6 +1208,7 @@ bzl_library(
         "//flutter:providers",
         "@rules_apple//apple:providers",
         "@rules_cc//cc/common:cc_info",
+        "@rules_java//java/common",
         "@rules_swift//swift",
     ],
 )

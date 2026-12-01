@@ -45,7 +45,7 @@ load("@rules_flutter//tools/e2e_testing:device_profile.bzl", "device_profile")
 load("@rules_flutter//tools/e2e_testing:gradle_host.bzl", "gradle_host_config")
 load(":add_to_app_app_settings_test.bzl", "add_to_app_module_environment_test", "add_to_app_module_settings_test")
 load(":android_apk.bzl", "android_apk")
-load(":desktop_link_libraries_test.bzl", "linux_link_libraries_test", "windows_link_libraries_test")
+load(":desktop_link_libraries_test.bzl", "linux_link_libraries_test", "replaced_linux_library_test", "windows_link_libraries_test")
 load(":ignored_package_test.bzl", "ignored_package_test")
 load(":maven_repo_in_mode.bzl", "maven_repo_in_mode")
 
@@ -464,6 +464,86 @@ flutter_android_build(
     name = "annotated_arm64_build",
     android_platforms = ["@rules_android//:arm64-v8a"],
     targets = [":annotated_android"],
+)
+
+# An app whose only plugin is `replaced_plugin`, whose Android, macOS and Linux
+# libraries rules_flutter cannot generate: the annotation in MODULE.bazel
+# replaces each with a target of //plugin_example/replaced_plugin. The APK, the
+# AAR of the module, the macOS bundle and its add-to-app frameworks build with them
+# (`:replaced_android_build_test`, `:replaced_module_aar_build_test`,
+# `:replaced_macos_build_test`), and the Linux runner takes the replacement's
+# sources (`:replaced_linux_library_test`).
+flutter_application(
+    name = "replaced_app",
+    main = "lib/replaced_only.dart",
+    package = ":pubspec-metadata",
+    deps = [
+        "@plugin_deps//:flutter",
+        "@plugin_deps//:replaced_plugin",
+    ],
+)
+
+flutter_android_app(
+    name = "replaced_android",
+    application = ":replaced_app",
+    application_id = "com.example.replaced",
+    namespace = "com.example.plugin_example",
+    proguard_specs = [],
+)
+
+flutter_android_build(
+    name = "replaced_arm64_build",
+    android_platforms = ["@rules_android//:arm64-v8a"],
+    targets = [":replaced_android"],
+)
+
+build_test(
+    name = "replaced_android_build_test",
+    tags = ["android"],
+    targets = [":replaced_arm64_build"],
+)
+
+# The replacement is the plugin's AAR, under the `group` of its Gradle build.
+flutter_android_aar(
+    name = "replaced_module_aar",
+    package_name = "com.example.plugin_example.module",
+    abis = ["arm64-v8a"],
+    application = ":replaced_app",
+)
+
+build_test(
+    name = "replaced_module_aar_build_test",
+    tags = ["android"],
+    targets = [":replaced_module_aar"],
+)
+
+flutter_macos_app(
+    name = "replaced_macos",
+    application = ":replaced_app",
+    bundle_id = "com.example.plugin.replaced",
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:macos"],
+)
+
+# Add-to-app makes the replacement the plugin's framework.
+flutter_macos_xcframeworks(
+    name = "replaced_module_macos",
+    application = ":replaced_app",
+    tags = ["manual"],
+)
+
+build_test(
+    name = "replaced_macos_build_test",
+    target_compatible_with = ["@platforms//os:macos"],
+    targets = [
+        ":replaced_macos",
+        ":replaced_module_macos",
+    ],
+)
+
+replaced_linux_library_test(
+    name = "replaced_linux_library_test",
+    target_under_test = "@plugin_deps//:replaced_plugin",
 )
 
 flutter_android_app(
@@ -1095,6 +1175,7 @@ flutter_library(
         "@plugin_deps//:package_info_plus",
         "@plugin_deps//:path_provider",
         "@plugin_deps//:record_android",
+        "@plugin_deps//:replaced_plugin",
         "@plugin_deps//:shared_preferences",
         "@plugin_deps//:url_launcher",
     ],

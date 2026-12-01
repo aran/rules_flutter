@@ -36,6 +36,17 @@ flutter_pub.annotation(
     android_deps = ["@rules_flutter_maven//:androidx_browser_browser"],
     package = "annotated_plugin",
 )
+
+# `replaced_plugin`'s Android, macOS and Linux libraries are made by builds
+# rules_flutter does not run (Gradle's externalNativeBuild, a CocoaPods script
+# phase, a CMake-built bundled library): each is replaced by a Bazel target,
+# and its other parts stay generated.
+flutter_pub.annotation(
+    android_library = "//plugin_example/replaced_plugin:android",
+    linux_library = "//plugin_example/replaced_plugin:linux",
+    macos_library = "//plugin_example/replaced_plugin:macos",
+    package = "replaced_plugin",
+)
 flutter_pub.from_lock(
     name = "plugin_deps",
     # A Kotlin-only Android plugin with no Bazel build, built from its pubspec
@@ -45,6 +56,7 @@ flutter_pub.from_lock(
         "java17_plugin",
         "kotlin_only_plugin",
         "kotlin_plugin_user",
+        "replaced_plugin",
     ],
     # A tool's package: anything that depends on it fails, giving this reason.
     ignored = {"pub_only_tool": "it is a tool run with `dart run` outside Bazel"},

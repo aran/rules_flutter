@@ -18,13 +18,14 @@ load("@rules_apple//apple:providers.bzl", "AppleResourceInfo")
 # buildifier: disable=bzl-visibility
 load("@rules_apple//apple/internal/aspects:resource_aspect.bzl", "apple_resource_aspect")
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
+load("@rules_java//java/common:java_info.bzl", "JavaInfo")
 load("@rules_swift//swift:swift.bzl", "swift_clang_module_aspect")
 load("//flutter:providers.bzl", "FlutterPluginPlatformInfo")
 load("//flutter/private:constants.bzl", "PLUGIN_PLATFORMS")
 load("//flutter/private:flutter_apple_plugin_library.bzl", "module_headers_aspect")
 load("//flutter/private:flutter_desktop_plugin_info.bzl", "FlutterLinuxPluginInfo", "FlutterWindowsPluginInfo")
 load("//flutter/private:swiftpm_app_settings.bzl", "FlutterSwiftPMAppLibraryInfo")
-load("//flutter/private:unbuilt_native_code.bzl", "FlutterUnbuiltNativeCodeInfo")
+load("//flutter/private:unbuilt_native_code.bzl", "FlutterUnbuiltNativeCodeInfo", "PLATFORM_NAMES")
 
 visibility("//flutter/...")
 
@@ -53,13 +54,21 @@ def _check(ctx):
         fail("%s: `group` is the Maven group of an Android plugin's AAR; this platform is %s." % (ctx.label, p))
     if p == "android" and a.plugin_class and a.plugin_class != "none" and not a.package:
         fail("%s: an Android `plugin_class` needs its Java `package`." % ctx.label)
+    annotated = getattr(a, "annotated_package", "")
+    android_lib = getattr(a, "android_lib", None)
+    if android_lib != None and JavaInfo not in android_lib:
+        fail("%s names %s, which is not an Android library: use a `flutter_android_plugin_library`, or any target with JavaInfo." % (_annotation(annotated, p), android_lib.label))
     lib = a.apple_lib or a.lib
     if lib == None:
         return
     providers, what = _LIB_PROVIDERS[p]
-    if FlutterUnbuiltNativeCodeInfo in lib or [x for x in providers if x in lib]:
-        return
-    fail("%s: `lib` %s is not a %s library: use %s." % (ctx.label, lib.label, p, what))
+    if not (FlutterUnbuiltNativeCodeInfo in lib or [x for x in providers if x in lib]):
+        if annotated:
+            fail("%s names %s, which is not a %s plugin library: use %s." % (_annotation(annotated, p), lib.label, PLATFORM_NAMES[p], what))
+        fail("%s: `lib` %s is not a %s library: use %s." % (ctx.label, lib.label, p, what))
+
+def _annotation(package, platform):
+    return "`flutter_pub.annotation(package = \"%s\", %s_library = ...)`" % (package, platform)
 
 def _flutter_plugin_platform_impl(ctx):
     _check(ctx)
@@ -77,45 +86,48 @@ def _flutter_plugin_platform_impl(ctx):
         lib = a.apple_lib or a.lib,
     )]
 
-flutter_plugin_platform_rule = rule(
-    implementation = _flutter_plugin_platform_impl,
-    attrs = {
-        "platform": attr.string(
-            doc = "The platform: the entry's key under `platforms:`.",
-            mandatory = True,
-            values = PLUGIN_PLATFORMS,
-        ),
-        "plugin_class": attr.string(
-            doc = "`pluginClass`: the class registered with the platform's plugin registry. On web, the Dart class whose `registerWith(Registrar)` the web registrant calls.",
-        ),
-        "dart_plugin_class": attr.string(
-            doc = "`dartPluginClass`: the Dart class whose `registerWith()` the Dart plugin registrant calls before `main()`.",
-        ),
-        "dart_file_name": attr.string(
-            doc = "`dartFileName`: the library under `lib/` that declares `dart_plugin_class`. Defaults to `<package>.dart`.",
-        ),
-        "file_name": attr.string(
-            doc = "`fileName`: the library under `lib/` that declares a web `plugin_class`. Defaults to `<package>.dart`.",
-        ),
-        "ffi_plugin": attr.bool(
-            doc = "`ffiPlugin`: the platform's native code is a library that Dart opens through `dart:ffi`, not a registered class.",
-        ),
-        "default_package": attr.string(
-            doc = "`default_package`: for a federated plugin, the package that implements it on this platform.",
-        ),
-        "package": attr.string(
-            doc = "`package`: the Java package of an Android `plugin_class`.",
-        ),
-        "group": attr.string(
-            doc = "Android only: the Maven group `flutter_android_aar` publishes the plugin's AAR under (Gradle's `group`, which a plugin's `android/build.gradle` sets). A workspace plugin built into an AAR must set it; there is no default, as a wrong group would publish under someone else's coordinates.",
-        ),
+_ATTRS = {
+    "platform": attr.string(
+        doc = "The platform: the entry's key under `platforms:`.",
+        mandatory = True,
+        values = PLUGIN_PLATFORMS,
+    ),
+    "plugin_class": attr.string(
+        doc = "`pluginClass`: the class registered with the platform's plugin registry. On web, the Dart class whose `registerWith(Registrar)` the web registrant calls.",
+    ),
+    "dart_plugin_class": attr.string(
+        doc = "`dartPluginClass`: the Dart class whose `registerWith()` the Dart plugin registrant calls before `main()`.",
+    ),
+    "dart_file_name": attr.string(
+        doc = "`dartFileName`: the library under `lib/` that declares `dart_plugin_class`. Defaults to `<package>.dart`.",
+    ),
+    "file_name": attr.string(
+        doc = "`fileName`: the library under `lib/` that declares a web `plugin_class`. Defaults to `<package>.dart`.",
+    ),
+    "ffi_plugin": attr.bool(
+        doc = "`ffiPlugin`: the platform's native code is a library that Dart opens through `dart:ffi`, not a registered class.",
+    ),
+    "default_package": attr.string(
+        doc = "`default_package`: for a federated plugin, the package that implements it on this platform.",
+    ),
+    "package": attr.string(
+        doc = "`package`: the Java package of an Android `plugin_class`.",
+    ),
+    "group": attr.string(
+        doc = "Android only: the Maven group `flutter_android_aar` publishes the plugin's AAR under (Gradle's `group`, which a plugin's `android/build.gradle` sets). A workspace plugin built into an AAR must set it; there is no default, as a wrong group would publish under someone else's coordinates.",
+    ),
+}
+
+def _lib_attrs(providers):
+    """`lib` and `apple_lib`, each requiring its providers when `providers` is True."""
+    return {
         "lib": attr.label(
             doc = "The platform's native library on Linux and Windows. `flutter_plugin_platform` selects it on the platform.",
-            providers = [[FlutterLinuxPluginInfo], [FlutterWindowsPluginInfo], [FlutterUnbuiltNativeCodeInfo]],
+            providers = [[FlutterLinuxPluginInfo], [FlutterWindowsPluginInfo], [FlutterUnbuiltNativeCodeInfo]] if providers else [],
         ),
         "apple_lib": attr.label(
             doc = "The platform's native library on iOS and macOS, as `lib` is on the others. A separate attribute for its aspects, which need an Apple build.",
-            providers = [[CcInfo], [FlutterSwiftPMAppLibraryInfo], [FlutterUnbuiltNativeCodeInfo]],
+            providers = [[CcInfo], [FlutterSwiftPMAppLibraryInfo], [FlutterUnbuiltNativeCodeInfo]] if providers else [],
             # The libraries' resources, as an app's bundling collects them from
             # its own dependencies: the runner links the libraries through the
             # aggregator, which carries them on (`flutter_apple_plugins_aggregator`).
@@ -124,8 +136,33 @@ flutter_plugin_platform_rule = rule(
             # sees it, for the registrant's `import`.
             aspects = [apple_resource_aspect, module_headers_aspect, swift_clang_module_aspect],
         ),
-    },
+    }
+
+flutter_plugin_platform_rule = rule(
+    implementation = _flutter_plugin_platform_impl,
+    attrs = dict(_ATTRS, **_lib_attrs(providers = True)),
     doc = "The rule of `flutter_plugin_platform`, whose `lib` is analysed in every build it is reached in.",
+)
+
+# The `flutter_plugin_platform` of a generated plugin whose library on the
+# platform is the one the root's `flutter_pub.annotation` names. `_check`
+# checks that library, with a message naming the annotation rather than
+# Bazel's own for a missing provider.
+_flutter_annotated_plugin_platform_rule = rule(
+    implementation = _flutter_plugin_platform_impl,
+    attrs = dict(
+        _ATTRS,
+        annotated_package = attr.string(
+            doc = "The package whose `flutter_pub.annotation(<platform>_library = ...)` names `lib`.",
+            mandatory = True,
+        ),
+        android_lib = attr.label(
+            doc = "Android only: the library the annotation names, which the plugin's " +
+                  "`exports` lists, checked here so that a wrong one fails naming the annotation.",
+        ),
+        **_lib_attrs(providers = False)
+    ),
+    doc = "`flutter_plugin_platform` of a generated plugin whose library the root's `flutter_pub.annotation` replaces.",
 )
 
 def flutter_plugin_platform(name, platform, lib = None, **kwargs):
@@ -145,6 +182,35 @@ def flutter_plugin_platform(name, platform, lib = None, **kwargs):
             `file_name`, `ffi_plugin`, `default_package`, `package`, `group`, and the
             common attributes. See the rule.
     """
+    _plugin_platform(flutter_plugin_platform_rule, name, platform, lib, **kwargs)
+
+def flutter_annotated_plugin_platform(name, platform, lib, annotated_package, **kwargs):
+    """`flutter_plugin_platform` of a generated plugin whose `lib` the root's annotation names.
+
+    Args:
+        name: Target name.
+        platform: `android`, `ios`, `linux`, `macos` or `windows`.
+        lib: The library `flutter_pub.annotation(<platform>_library = ...)` names.
+            On Android, the plugin's `exports` is what links it, and it is only
+            checked here.
+        annotated_package: The annotated package.
+        **kwargs: As `flutter_plugin_platform`'s.
+    """
+    if platform == "android":
+        _flutter_annotated_plugin_platform_rule(
+            name = name,
+            platform = platform,
+            android_lib = select({
+                Label("@platforms//os:android"): lib,
+                "//conditions:default": None,
+            }),
+            annotated_package = annotated_package,
+            **kwargs
+        )
+        return
+    _plugin_platform(_flutter_annotated_plugin_platform_rule, name, platform, lib, annotated_package = annotated_package, **kwargs)
+
+def _plugin_platform(rule_kind, name, platform, lib, **kwargs):
     if lib != None:
         if platform not in _LIB_PROVIDERS:
             fail("flutter_plugin_platform %s: a %s plugin platform has no `lib`.%s" % (
@@ -157,9 +223,9 @@ def flutter_plugin_platform(name, platform, lib = None, **kwargs):
             "//conditions:default": None,
         })
     if platform in ("ios", "macos"):
-        flutter_plugin_platform_rule(name = name, platform = platform, apple_lib = lib, **kwargs)
+        rule_kind(name = name, platform = platform, apple_lib = lib, **kwargs)
     else:
-        flutter_plugin_platform_rule(name = name, platform = platform, lib = lib, **kwargs)
+        rule_kind(name = name, platform = platform, lib = lib, **kwargs)
 
 def plugin_platforms_of(label, targets):
     """The `FlutterPluginPlatformInfo` of each of a plugin's `platforms`, by platform.

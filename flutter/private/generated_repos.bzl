@@ -35,7 +35,7 @@ load(":flutter_ios_engine_repo.bzl", _flutter_ios_engine_repo = "flutter_ios_eng
 load(":flutter_library.bzl", _aggregate_pub_contributions = "aggregate_pub_contributions", _flutter_framework_library = "flutter_framework_library")
 load(":flutter_linux_runtime.bzl", _flutter_linux_runtime = "flutter_linux_runtime")
 load(":flutter_linux_sysroot_repo.bzl", _flutter_linux_sysroot_repo = "flutter_linux_sysroot_repo")
-load(":flutter_plugin_platform.bzl", _flutter_plugin_platform = "flutter_plugin_platform")
+load(":flutter_plugin_platform.bzl", _flutter_annotated_plugin_platform = "flutter_annotated_plugin_platform", _flutter_plugin_platform = "flutter_plugin_platform")
 load(":flutter_profile_repo.bzl", _flutter_profile_repo = "flutter_profile_repo")
 load(":flutter_pub_index.bzl", _INDEX_REPO = "INDEX_REPO", _files_repo = "files_repo", _flutter_pub_index = "flutter_pub_index", _library_repo = "library_repo", _source_repo = "source_repo")
 load(":flutter_pub_library.bzl", _flutter_pub_library = "flutter_pub_library", _flutter_pub_member = "flutter_pub_member")
@@ -63,6 +63,7 @@ flutter_android_engine_jar = _flutter_android_engine_jar
 flutter_android_engine_repo = _flutter_android_engine_repo
 flutter_android_maven_requirements = _flutter_android_maven_requirements
 flutter_android_system_image = _flutter_android_system_image
+flutter_annotated_plugin_platform = _flutter_annotated_plugin_platform
 flutter_apple_kept_symbols = _flutter_apple_kept_symbols
 flutter_cross_compilation_repo = _flutter_cross_compilation_repo
 flutter_desktop_engine_repo = _flutter_desktop_engine_repo

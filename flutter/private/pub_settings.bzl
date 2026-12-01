@@ -6,6 +6,10 @@ Its `flutter_pub.settings` and ignored hooks are read by rules_dart's
 
 visibility("//flutter/...")
 
+# The platforms whose native library a `flutter_pub.annotation` may replace,
+# each by the attribute `<platform>_library`.
+LIBRARY_PLATFORMS = ["android", "ios", "linux", "macos", "windows"]
+
 def root_annotations(modules, maven_prefix):
     """The root's `flutter_pub.annotation` tags, by package, refusing any from another module.
 
@@ -20,8 +24,10 @@ def root_annotations(modules, maven_prefix):
 
     Returns:
       `struct(by_package, error)`: the annotation fields by package name (a
-      dict of `android_deps`, a list of label strings, and
-      `build_config_fields`, field name to Java expression), and the message
+      dict of `android_deps`, a list of label strings,
+      `build_config_fields`, field name to Java expression, and `libraries`,
+      platform to the label string of the library that replaces the
+      generated one there), and the message
       refusing the statements, None when there is none.
     """
     by_package = {}
@@ -47,9 +53,22 @@ def root_annotations(modules, maven_prefix):
                         "`android_deps`, which is not an artifact of `@rules_flutter_maven`. " +
                         "Write `\"@rules_flutter_maven//:<artifact target>\"`."
                     ) % (tag.package, dep))
+            libraries = {}
+            for platform in LIBRARY_PLATFORMS:
+                label = getattr(tag, platform + "_library", None)
+                if label != None:
+                    libraries[platform] = str(label)
+            if "android" in libraries and (android_deps or tag.build_config_fields):
+                return struct(by_package = {}, error = (
+                    "`flutter_pub.annotation(package = \"{pkg}\")` gives `android_library` and " +
+                    "`{field}`. `{field}` adds to the Android library rules_flutter generates, and " +
+                    "`android_library` replaces that library. Give the replacement what it needs " +
+                    "itself, and drop `{field}`."
+                ).format(pkg = tag.package, field = "android_deps" if android_deps else "build_config_fields"))
             by_package[tag.package] = {
                 "android_deps": android_deps,
                 "build_config_fields": dict(tag.build_config_fields),
+                "libraries": libraries,
             }
     return struct(by_package = by_package, error = None)
 

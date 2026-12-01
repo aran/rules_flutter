@@ -1,0 +1,40 @@
+load("@rules_flutter//flutter:android.bzl", "flutter_android_engine", "flutter_android_plugin_library")
+load("@rules_flutter//flutter:linux.bzl", "flutter_linux_plugin_library")
+load("@rules_flutter//flutter:macos.bzl", "flutter_apple_plugin_library")
+
+# The libraries MODULE.bazel's `flutter_pub.annotation(package =
+# "replaced_plugin", ...)` puts in place of the ones rules_flutter would
+# generate for the `path` package `replaced_plugin`, whose own builds of them
+# it cannot run. Each is the plugin's library on its platform; the plugin's
+# registration still comes from its pubspec.
+
+package(default_visibility = ["//visibility:public"])
+
+# The engine's classes, to compile against: the app carries its own engine.
+flutter_android_engine(
+    name = "engine",
+    neverlink = True,
+    tags = ["manual"],
+)
+
+flutter_android_plugin_library(
+    name = "android",
+    srcs = ["android/src/main/java/com/example/replaced_plugin/ReplacedPlugin.java"],
+    flutter_engine = ":engine",
+    java_package = "com.example.replaced_plugin",
+)
+
+# The module the plugin registrant imports is the package's name.
+flutter_apple_plugin_library(
+    name = "macos",
+    srcs = ["macos/ReplacedPlugin.swift"],
+    module_name = "replaced_plugin",
+    platform = "macos",
+)
+
+flutter_linux_plugin_library(
+    name = "linux",
+    srcs = ["linux/replaced_plugin.cc"],
+    hdrs = ["linux/include/replaced_plugin/replaced_plugin.h"],
+    includes = ["linux/include"],
+)

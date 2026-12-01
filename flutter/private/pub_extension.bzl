@@ -250,6 +250,58 @@ pub_annotation_tag = tag_class(
                   "version goes stale when the lock moves the package.",
             default = {},
         ),
+        "android_library": attr.label(
+            doc = "A library to build the plugin's Android native code from, in place of the one " +
+                  "rules_flutter generates from its sources, or the stand-in that fails its Android " +
+                  "build when it cannot: a `flutter_android_plugin_library`, or any Android library, visible to the package's repository " +
+                  "(`//visibility:public`). Only that platform's library is replaced; the " +
+                  "plugin's registration still comes from its pubspec, and its other platforms " +
+                  "stay generated. The pubspec must list the platform under " +
+                  "`flutter.plugin.platforms`, and the package must not have a plugin overlay. " +
+                  "An Android build links it as the plugin's Android library, and " +
+                  "`flutter_android_aar` publishes it under the plugin's Gradle `group`. It " +
+                  "brings its own dependencies: the plugin's Gradle dependencies are not " +
+                  "required of `@rules_flutter_maven` for it, and `android_deps` and " +
+                  "`build_config_fields`, which add to the generated library, cannot go with it.",
+        ),
+        "ios_library": attr.label(
+            doc = "A library to build the plugin's iOS native code from, in place of the one " +
+                  "rules_flutter generates from its sources, or the stand-in that fails its iOS " +
+                  "build when it cannot: a `flutter_apple_plugin_library` of `platform = \"ios\"` or `\"darwin\"`, visible to the package's repository " +
+                  "(`//visibility:public`). Only that platform's library is replaced; the " +
+                  "plugin's registration still comes from its pubspec, and its other platforms " +
+                  "stay generated. The pubspec must list the platform under " +
+                  "`flutter.plugin.platforms`, and the package must not have a plugin overlay. " +
+                  "Its module must be named after the package, which the plugin registrant imports.",
+        ),
+        "linux_library": attr.label(
+            doc = "A library to build the plugin's Linux native code from, in place of the one " +
+                  "rules_flutter generates from its sources, or the stand-in that fails its Linux " +
+                  "build when it cannot: a `flutter_linux_plugin_library`, visible to the package's repository " +
+                  "(`//visibility:public`). Only that platform's library is replaced; the " +
+                  "plugin's registration still comes from its pubspec, and its other platforms " +
+                  "stay generated. The pubspec must list the platform under " +
+                  "`flutter.plugin.platforms`, and the package must not have a plugin overlay.",
+        ),
+        "macos_library": attr.label(
+            doc = "A library to build the plugin's macOS native code from, in place of the one " +
+                  "rules_flutter generates from its sources, or the stand-in that fails its macOS " +
+                  "build when it cannot: a `flutter_apple_plugin_library` of `platform = \"macos\"` or `\"darwin\"`, visible to the package's repository " +
+                  "(`//visibility:public`). Only that platform's library is replaced; the " +
+                  "plugin's registration still comes from its pubspec, and its other platforms " +
+                  "stay generated. The pubspec must list the platform under " +
+                  "`flutter.plugin.platforms`, and the package must not have a plugin overlay. " +
+                  "Its module must be named after the package, which the plugin registrant imports.",
+        ),
+        "windows_library": attr.label(
+            doc = "A library to build the plugin's Windows native code from, in place of the one " +
+                  "rules_flutter generates from its sources, or the stand-in that fails its Windows " +
+                  "build when it cannot: a `flutter_windows_plugin_library`, visible to the package's repository " +
+                  "(`//visibility:public`). Only that platform's library is replaced; the " +
+                  "plugin's registration still comes from its pubspec, and its other platforms " +
+                  "stay generated. The pubspec must list the platform under " +
+                  "`flutter.plugin.platforms`, and the package must not have a plugin overlay.",
+        ),
     },
     doc = "Adds to one pub package's generated targets what its own files cannot " +
           "say, as `crate.annotation` does for a Rust crate. Only the root module " +
@@ -720,6 +772,7 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
             index = index_label(),
             android_deps = annotations.get(name, {}).get("android_deps", []),
             build_config_fields = annotations.get(name, {}).get("build_config_fields", {}),
+            libraries = annotations.get(name, {}).get("libraries", {}),
         )
 
     for name, pkg in sorted(plan.hosted.items()):
@@ -794,6 +847,7 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
                 overlay_roots = overlay_roots,
                 android_deps = annotations.get(name, {}).get("android_deps", []),
                 build_config_fields = annotations.get(name, {}).get("build_config_fields", {}),
+                libraries = annotations.get(name, {}).get("libraries", {}),
             )
 
     # The build's Android Maven data: what every built spoke's Gradle build

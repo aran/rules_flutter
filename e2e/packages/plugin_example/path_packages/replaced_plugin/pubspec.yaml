@@ -1,0 +1,28 @@
+# A `path` package whose native code on Android, macOS and Linux is made by a
+# build rules_flutter does not run, so each platform's generated library would
+# fail its build. MODULE.bazel replaces each with a Bazel target of
+# `//plugin_example/replaced_plugin` through
+# `flutter_pub.annotation(<platform>_library = ...)`.
+name: replaced_plugin
+description: A plugin whose Android, macOS and Linux libraries the root module replaces.
+version: 0.0.1
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.3.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.example.replaced_plugin
+        pluginClass: ReplacedPlugin
+      linux:
+        pluginClass: ReplacedPlugin
+      macos:
+        pluginClass: ReplacedPlugin

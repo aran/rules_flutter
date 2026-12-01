@@ -69,6 +69,7 @@ load("//flutter/private:gradle_script.bzl", "gradle_applied_scripts", "gradle_st
 load("//flutter/private:swiftpm_manifest.bzl", "find_manifest_computations", "find_swiftpm_build_settings", "find_unsupported_swiftpm_dependencies")
 load(
     "//flutter/private:unbuilt_native_code.bzl",
+    "PLATFORM_NAMES",
     "cmake_native_build",
     "ffi_plugin_native_build",
     "gradle_native_build",
@@ -614,6 +615,61 @@ def _detect_unbuilt_native_code(ctx, version, plugin_block, pub_dependencies):
             if outside:
                 out[platform] = outside
     return out
+
+def library_override_error(package, libraries, overlay, plugin_platforms):
+    """Why the root's `<platform>_library` annotations of a package cannot apply, or None.
+
+    Args:
+        package: The package's name.
+        libraries: Its annotation's `libraries`: platform to the label of the
+            library that replaces the generated one there.
+        overlay: Whether a plugin overlay builds the package.
+        plugin_platforms: The platforms the pubspec's `flutter.plugin.platforms`
+            lists, or None when the package is not a Flutter plugin.
+
+    Returns:
+        The message for the first platform that cannot be replaced, or None.
+    """
+    for platform in sorted(libraries.keys()):
+        what = "`flutter_pub.annotation(package = \"{pkg}\", {platform}_library = \"{label}\")` replaces {pkg}'s {name} library".format(
+            pkg = package,
+            platform = platform,
+            label = libraries[platform],
+            name = PLATFORM_NAMES[platform],
+        )
+        if overlay:
+            return what + (
+                ", and the plugin overlay of {pkg} supplies its own targets. Build the library " +
+                "in the overlay and remove `{platform}_library`, or drop the overlay."
+            ).format(pkg = package, platform = platform)
+        if plugin_platforms == None:
+            return what + (
+                ", and {pkg} is not a Flutter plugin: its pubspec has no `flutter.plugin` block. " +
+                "Remove the annotation."
+            ).format(pkg = package)
+        if platform not in plugin_platforms:
+            return what + (
+                ", and its pubspec lists no `{platform}` under `flutter.plugin.platforms` ({listed}), " +
+                "so the plugin has nothing to register there. Remove `{platform}_library`."
+            ).format(
+                platform = platform,
+                listed = ", ".join(sorted(plugin_platforms)) if plugin_platforms else "it lists none",
+            )
+    return None
+
+def make_android_library_alias_content(label):
+    """An `android/BUILD.bazel` whose `:lib` is the library the root's `android_library` annotation names.
+
+    The member and the package's library name `//android:lib` on Android,
+    whatever builds it, so the replacement takes its place there.
+    """
+    return """
+alias(
+    name = "lib",
+    actual = {label},
+    visibility = ["//visibility:public"],
+)
+""".format(label = repr(label))
 
 def make_android_failing_build_content(message):
     """An `android/BUILD.bazel` whose `:lib` fails at analysis with `message`.
@@ -1524,7 +1580,7 @@ _PLUGIN_PLATFORM_KEY_PLATFORMS = {
     "package": ("android",),
 }
 
-def _format_plugin_platform(platform, info, lib, group = ""):
+def _format_plugin_platform(platform, info, lib, group = "", annotated_package = ""):
     """The `flutter_plugin_platform` of one `flutter.plugin.platforms` entry, as BUILD source.
 
     Args:
@@ -1532,11 +1588,17 @@ def _format_plugin_platform(platform, info, lib, group = ""):
         info: Its keys and values, as `flutter_plugin_block` projects them.
         lib: The label of the platform's native library, or None.
         group: The Maven group the plugin's Gradle build sets (Android), or "".
+        annotated_package: The package, when `lib` is the one the root's
+            `flutter_pub.annotation(<platform>_library = ...)` names: the
+            target is then a `flutter_annotated_plugin_platform`, which checks
+            it saying so.
 
     Returns:
         The target's BUILD source.
     """
     attrs = {"platform": repr(platform)}
+    if annotated_package:
+        attrs["annotated_package"] = repr(annotated_package)
     if group and platform == "android":
         attrs["group"] = repr(group)
     if lib:
@@ -1554,7 +1616,8 @@ def _format_plugin_platform(platform, info, lib, group = ""):
         "    {} = {},".format(attr, attrs[attr])
         for attr in sorted(attrs)
     ]
-    return "\nflutter_plugin_platform(\n{}\n)".format("\n".join(attrs))
+    rule = "flutter_annotated_plugin_platform" if annotated_package else "flutter_plugin_platform"
+    return "\n{}(\n{}\n)".format(rule, "\n".join(attrs))
 
 def make_flutter_member_build_content(
         name,
@@ -1583,6 +1646,7 @@ def make_flutter_member_build_content(
         has_android_lib = False,
         unbuilt_native_code = {},
         android_group = "",
+        libraries = {},
         license_file = "",
         link_hook = "",
         source = None,
@@ -1667,6 +1731,12 @@ def make_flutter_member_build_content(
             `flutter_unbuilt_plugin_library` instead of compiled sources.
         android_group: The Maven group the plugin's Gradle build sets, which its
             Android `flutter_plugin_platform` states as `group`, or "".
+        libraries: Dict of platform to the label of the library the root's
+            `flutter_pub.annotation(<platform>_library = ...)` replaces the
+            generated one with. An iOS, macOS, Linux or Windows one is that
+            platform's `lib`; an Android one is the `android/` package's `:lib`
+            (`make_android_library_alias_content`). Each platform is a
+            `flutter_annotated_plugin_platform`, which checks the library.
 
     Returns:
         BUILD.bazel content as a string.
@@ -1749,15 +1819,29 @@ flutter_unbuilt_plugin_library(
     if windows_src_dir or "windows" in unbuilt_native_code:
         libs["windows"] = ":{}_windows".format(name)
 
+    # An annotated Android library is the `android/` package's `:lib`,
+    # which the member's `exports` lists; its platform checks it.
+    annotated = sorted(libraries.keys())
+    for platform in annotated:
+        libs[platform] = "//android:lib" if platform == "android" else libraries[platform]
+
     platform_labels = []
     if plugin_platforms != None:
         for platform in PLUGIN_PLATFORMS:
             if platform not in plugin_platforms:
                 continue
             platform_labels.append(":plugin_" + platform)
-            extra_targets.append(_format_plugin_platform(platform, plugin_platforms[platform], libs.get(platform), android_group))
-        if platform_labels:
+            extra_targets.append(_format_plugin_platform(
+                platform,
+                plugin_platforms[platform],
+                libs.get(platform),
+                android_group,
+                annotated_package = name if platform in annotated else "",
+            ))
+        if len(annotated) < len(platform_labels):
             extra_loads.append('load("@rules_flutter//flutter/private:generated_repos.bzl", "flutter_plugin_platform")')
+        if annotated:
+            extra_loads.append('load("@rules_flutter//flutter/private:generated_repos.bzl", "flutter_annotated_plugin_platform")')
     platforms_arg = "    platforms = {},\n".format(_format_label_list_literal(platform_labels)) if platform_labels else ""
     if implements and plugin_platforms != None:
         platforms_arg = "    implements = {},\n".format(repr(implements)) + platforms_arg
@@ -2767,6 +2851,15 @@ def _flutter_pub_package_impl(ctx):
             )
             break
 
+    library_error = library_override_error(
+        ctx.attr.package_name,
+        ctx.attr.libraries,
+        bool(overlay_content),
+        plugin_block.platforms.keys() if plugin_block.present else None,
+    )
+    if library_error:
+        fail(library_error)
+    libraries = ctx.attr.libraries
     if overlay_content and ctx.attr.build_config_fields:
         fail((
             "flutter_pub.annotation(package = \"{pkg}\", build_config_fields = ...) gives " +
@@ -2820,7 +2913,14 @@ def _flutter_pub_package_impl(ctx):
         # A platform whose library the plugin's own build makes by means
         # rules_flutter does not run gets a stand-in for its library that
         # fails that platform's build; its sources are not compiled.
-        unbuilt_native_code = _detect_unbuilt_native_code(ctx, version, plugin_block, pubspec_dependencies)
+        #
+        # A platform whose library the root's annotation replaces has neither:
+        # the replacement is its library.
+        unbuilt_native_code = {
+            platform: message
+            for platform, message in _detect_unbuilt_native_code(ctx, version, plugin_block, pubspec_dependencies).items()
+            if platform not in libraries
+        }
 
         # Each Apple platform with a plugin class has a library in the
         # plugin's Apple repository, built from its Package.swift or, without
@@ -2833,6 +2933,10 @@ def _flutter_pub_package_impl(ctx):
             srcs_dirs = _detect_apple_source_dirs(ctx, ctx.attr.package_name, platform, shared_darwin)
             manifest_dir = _apple_manifest_dir(ctx, platform, shared_darwin)
             if not manifest_dir and not srcs_dirs:
+                continue
+            if platform in libraries:
+                # The plugin's privacy manifest is still the plugin's.
+                apple_privacy_manifests[platform] = _detect_apple_privacy_manifests(ctx, srcs_dirs)
                 continue
             apple_layouts[platform] = {
                 "include_dirs": [] if manifest_dir else _detect_apple_include_dirs(ctx, srcs_dirs, ctx.attr.package_name),
@@ -2856,9 +2960,9 @@ def _flutter_pub_package_impl(ctx):
         # directory is the canonical location.
         linux_src_dir = ""
         windows_src_dir = ""
-        if linux_info and linux_info.get("pluginClass", "") and "linux" not in unbuilt_native_code:
+        if linux_info and linux_info.get("pluginClass", "") and "linux" not in unbuilt_native_code and "linux" not in libraries:
             linux_src_dir = _detect_desktop_source_dir(ctx, "linux")
-        if windows_info and windows_info.get("pluginClass", "") and "windows" not in unbuilt_native_code:
+        if windows_info and windows_info.get("pluginClass", "") and "windows" not in unbuilt_native_code and "windows" not in libraries:
             windows_src_dir = _detect_desktop_source_dir(ctx, "windows")
         linux_link = _read_desktop_link_libraries(ctx, "linux") if linux_src_dir else None
         windows_link = _read_desktop_link_libraries(ctx, "windows") if windows_src_dir else None
@@ -2873,7 +2977,12 @@ def _flutter_pub_package_impl(ctx):
         android_has_resources = False
         android_native_build = unbuilt_native_code.get("android", "")
         android_unbuildable = ""
-        if android_info and android_info.get("pluginClass", "") and not android_native_build:
+        if "android" in libraries:
+            # The replacement is the plugin's Android library, with its own
+            # dependencies; the Gradle build gives only the Maven group an
+            # AAR of the plugin is published under.
+            android_gradle_maven = _read_plugin_maven_deps(ctx)
+        elif android_info and android_info.get("pluginClass", "") and not android_native_build:
             android_src_dir = _detect_android_source_dir(ctx)
             android_has_resources = _detect_android_resources(ctx)
 
@@ -2937,8 +3046,9 @@ def _flutter_pub_package_impl(ctx):
             shader_flavors = shader_flavors,
             linux_link = linux_link,
             windows_link = windows_link,
-            has_android_lib = bool(android_src_dir or android_has_resources or android_native_build),
+            has_android_lib = bool(android_src_dir or android_has_resources or android_native_build or "android" in libraries),
             android_group = (android_gradle_maven.group or "") if android_gradle_maven else "",
+            libraries = libraries,
             unbuilt_native_code = {
                 platform: message
                 for platform, message in unbuilt_native_code.items()
@@ -3004,7 +3114,7 @@ def _flutter_pub_package_impl(ctx):
     ctx.file(MEMBER_FILE, json.encode({
         "kind": MEMBER_FLUTTER if is_flutter_member else MEMBER_DART,
         "material_icons": uses_material_icons,
-        "android_lib": bool(android_src_dir or android_has_resources or android_native_build),
+        "android_lib": bool(android_src_dir or android_has_resources or android_native_build or "android" in libraries),
     }))
 
     # `android/BUILD.bazel` exists for a package with an Android library: the
@@ -3037,12 +3147,15 @@ def _flutter_pub_package_impl(ctx):
     maven_boms = []
     maven_unread = []
     maven_script = ""
-    if android_gradle_maven and not android_native_build:
+    if android_gradle_maven and not android_native_build and "android" not in libraries:
         maven_deps = _maven_dep_dicts(android_gradle_maven)
         maven_boms = _bom_dicts(android_gradle_maven)
         maven_unread = _unread_dicts(android_gradle_maven)
         maven_script = android_gradle_maven.script
-    if android_native_build or android_unbuildable:
+
+    if "android" in libraries:
+        write_android_build(ctx, build_prelude, make_android_library_alias_content(libraries["android"]))
+    elif android_native_build or android_unbuildable:
         write_android_build(ctx, build_prelude, make_android_failing_build_content(android_native_build or android_unbuildable))
     elif android_src_dir or android_has_resources:
         # A level the reader cannot read fails the plugin's Android build, as
@@ -3147,6 +3260,12 @@ _ATTRS = {
     "build_config_fields": attr.string_dict(
         doc = "Values of the plugin's `buildConfigField`s, by field name, from the root's " +
               "`flutter_pub.annotation`, each a Java expression. They replace what the reader reads.",
+        default = {},
+    ),
+    "libraries": attr.string_dict(
+        doc = "The libraries that replace the plugin's generated native library on a platform, " +
+              "by platform (`android`, `ios`, `linux`, `macos`, `windows`), from the root's " +
+              "`flutter_pub.annotation(<platform>_library = ...)`, as the labels' canonical strings.",
         default = {},
     ),
     "ignore_hook": attr.bool(

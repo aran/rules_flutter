@@ -1,0 +1,16 @@
+// The library rules_flutter would generate from this plugin's Java cannot be
+// built: Gradle's externalNativeBuild makes part of it.
+group 'com.example.replaced_plugin'
+version '1.0'
+
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'com.example.replaced_plugin'
+    compileSdk 35
+    externalNativeBuild {
+        cmake {
+            path "src/main/cpp/CMakeLists.txt"
+        }
+    }
+}

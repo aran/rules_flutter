@@ -54,3 +54,23 @@ linux_link_libraries_test = analysistest.make(
     _linux_impl,
     config_settings = _platform("@rules_flutter//flutter/platforms:linux_x64"),
 )
+
+def _replaced_linux_impl(ctx):
+    env = analysistest.begin(ctx)
+
+    # `replaced_plugin`'s Linux library is the one MODULE.bazel's annotation
+    # names, with its sources, not the stand-in that fails a Linux build.
+    libs = {lib.package: lib for lib in _libraries(env, "linux_plugin_libraries")}
+    asserts.true(env, "replaced_plugin" in libs, "no replaced_plugin in %s" % libs.keys())
+    lib = libs["replaced_plugin"]
+    asserts.equals(env, Label("//plugin_example/replaced_plugin:linux"), lib.label)
+    asserts.equals(env, "", lib.unbuilt_native_code)
+    asserts.equals(env, ["replaced_plugin.cc"], [f.basename for f in lib.srcs.to_list()])
+    return analysistest.end(env)
+
+# A plugin whose Linux library `flutter_pub.annotation(linux_library = ...)`
+# replaces carries the replacement in a build for Linux.
+replaced_linux_library_test = analysistest.make(
+    _replaced_linux_impl,
+    config_settings = _platform("@rules_flutter//flutter/platforms:linux_x64"),
+)

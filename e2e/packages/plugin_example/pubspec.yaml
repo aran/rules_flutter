@@ -31,6 +31,10 @@ dependencies:
   # its sources need.
   java17_plugin:
     path: path_packages/java17_plugin
+  # A `path` package whose Android, macOS and Linux libraries MODULE.bazel
+  # replaces with `flutter_pub.annotation(<platform>_library = ...)`.
+  replaced_plugin:
+    path: path_packages/replaced_plugin
   geolocator_apple: 2.4.3
   # FlutterFire: a BoM whose version comes from firebase_core's
   # gradle.properties through a function of its build, versionless artifacts,
