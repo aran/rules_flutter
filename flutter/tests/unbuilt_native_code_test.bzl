@@ -305,6 +305,21 @@ def _message_test_impl(ctx):
     ), message)
     for part in ["so the macOS build stops here", "`native_deps`", "`flutter_pub.plugin_overlays`", "`flutter_pub.from_lock(resolve = ...)`", '`flutter_pub.annotation(package = "rhttp", macos_library = "//<package>:<target>")`']:
         asserts.true(env, part in message, "%r not in %r" % (part, message))
+
+    # A library Dart opens by name is replaced to effect only by one the app
+    # links as the plugin's own; the hint says so for Linux and Windows,
+    # where a bundled or ffiPlugin library is opened that way.
+    condition = "only where the app links the library as the plugin's own, not where Dart opens it by name"
+    asserts.false(env, condition in message, message)
+    for platform in ["linux", "windows"]:
+        desktop = unbuilt_native_code_message(
+            "rhttp",
+            "0.18.0",
+            platform,
+            ffi_plugin_native_build("its CMakeLists.txt"),
+        )
+        asserts.true(env, condition in desktop, desktop)
+        asserts.true(env, '`flutter_pub.annotation(package = "rhttp", %s_library = "//<package>:<target>")`' % platform in desktop, desktop)
     return unittest.end(env)
 
 _message_test = unittest.make(_message_test_impl)

@@ -50,12 +50,15 @@ PLATFORM_NAMES = {
     "windows": "Windows",
 }
 
-def replace_library_hint(package, platform):
+def replace_library_hint(package, platform, linked_only = False):
     """The sentence pointing at `flutter_pub.annotation(<platform>_library = ...)`.
 
     Args:
         package: The pub package's name.
         platform: A key of `PLATFORM_NAMES`.
+        linked_only: Whether the library is one the plugin's Dart code opens
+            by name, which a replacement serves only when the app links it
+            as the plugin's own.
 
     Returns:
         The sentence, to end a message that says why the plugin's library for
@@ -64,7 +67,8 @@ def replace_library_hint(package, platform):
     return (
         "Or build that library yourself and keep the rest of the plugin generated: " +
         "`flutter_pub.annotation(package = \"{pkg}\", {platform}_library = \"//<package>:<target>\")` " +
-        "in the root MODULE.bazel replaces {pkg}'s {name} library alone."
+        "in the root MODULE.bazel replaces {pkg}'s {name} library alone" +
+        (", which serves only where the app links the library as the plugin's own, not where Dart opens it by name." if linked_only else ".")
     ).format(pkg = package, platform = platform, name = PLATFORM_NAMES[platform])
 
 def gradle_native_build(content, path):
@@ -257,7 +261,7 @@ def unbuilt_native_code_message(package, version, platform, mechanism):
         version = version,
         platform = PLATFORM_NAMES[platform],
         mechanism = mechanism,
-        hint = replace_library_hint(package, platform),
+        hint = replace_library_hint(package, platform, linked_only = platform in ("linux", "windows")),
     )
 
 FlutterUnbuiltNativeCodeInfo = provider(
