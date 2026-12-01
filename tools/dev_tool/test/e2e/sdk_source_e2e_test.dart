@@ -7,7 +7,9 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import 'dev_tool_e2e_harness.dart';
 import 'digest_probe.dart';
+import 'pub_inputs_fixture.dart';
 
 /// A Flutter SDK package of the lock is fetched from the pinned Flutter source.
 ///
@@ -308,4 +310,58 @@ void main() {
       );
     },
   );
+
+  group('a lock that names an SDK package the pinned release lacks', () {
+    // Through the real `flutter_pub` extension, in a generated workspace
+    // whose toolchain is the repository's pinned release. The extension
+    // declares the package's repository with no files and says why, so its
+    // target fails when it is built; a package the release has, in the same
+    // lock, builds.
+    const lacking = 'flutter_not_in_the_release';
+    late PubInputsWorkspace ws;
+
+    String sdkEntry(String name) =>
+        '''
+  $name:
+    dependency: "direct dev"
+    description: flutter
+    source: sdk
+    version: "0.0.0"
+''';
+
+    setUpAll(() async {
+      ws = await PubInputsFixture(
+        extraLockEntries: sdkEntry(lacking) + sdkEntry('flutter_web_plugins'),
+        spokes: [lacking, 'flutter_web_plugins'],
+      ).materialize();
+    });
+
+    test(
+      'its target fails, naming the package, the release and the command',
+      () async {
+        final result = await ws.analyzeSpoke(lacking);
+        expect(result.succeeded, isFalse, reason: 'built a package not there');
+        final release =
+            RegExp(
+              r'flutter_version\s*=\s*"([^"]+)"',
+            ).firstMatch(
+              File(p.join(repositoryRoot, 'MODULE.bazel')).readAsStringSync(),
+            )![1]!;
+        expect(
+          result.output,
+          allOf(
+            contains('`$lacking`'),
+            contains("Flutter $release's source has no packages/$lacking"),
+            contains('bazel run @rules_flutter//flutter/pub -- get'),
+          ),
+          reason: '$result',
+        );
+      },
+    );
+
+    test('a package the release has, in the same lock, builds', () async {
+      final result = await ws.analyzeSpoke('flutter_web_plugins');
+      expect(result.succeeded, isTrue, reason: '$result');
+    });
+  });
 }
