@@ -143,6 +143,13 @@ load("//flutter/private:flutter_android_release.bzl", _flutter_android_release =
 ANDROID_MIN_SDK_VERSION = _ANDROID_MIN_SDK_VERSION
 ANDROID_TARGET_SDK_VERSION = _ANDROID_TARGET_SDK_VERSION
 
+# The files of a debug app's Dart program, which its APK stores uncompressed.
+_DEBUG_PROGRAM_FILES = [
+    "flutter_assets/isolate_snapshot_data",
+    "flutter_assets/kernel_blob.bin",
+    "flutter_assets/vm_snapshot_data",
+]
+
 # AndroidX deps of flutter.jar, mirroring the dependency list of Flutter's
 # official io.flutter:flutter_embedding_* Maven POM (the deps every
 # Gradle-built Flutter app ships): lifecycle for FlutterActivity's
@@ -1187,7 +1194,19 @@ def flutter_android_app(
     # page-aligns stored `.so` files; the manifest step above tells the
     # installer not to extract them. `.so` stays whatever else is given,
     # since the manifest promises it.
-    kwargs["nocompress_extensions"] = kwargs.pop("nocompress_extensions", []) + [".so"]
+    #
+    # A debug app's Dart program is stored too, unless
+    # `--@rules_flutter//flutter:compress_android_debug_program` is set:
+    # deflating the kernel at aapt2's maximum level is nearly all of the time
+    # rules_android's resource packaging takes after a Dart edit. The suffixes
+    # match the end of an entry's path. A release or profile APK has none of
+    # these files.
+    kwargs["nocompress_extensions"] = (
+        kwargs.pop("nocompress_extensions", []) + [".so"] + select({
+            Label("//flutter:compressed_android_debug_program"): [],
+            "//conditions:default": _DEBUG_PROGRAM_FILES,
+        })
+    )
 
     # 9b. listenablefuture 1.0 at runtime, unless the app links a Guava that
     # brings the interface, as Gradle resolves it: see

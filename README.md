@@ -2215,6 +2215,18 @@ An app that doesn't need 16 KB support can turn both checks off with `--@rules_f
 
 `--norun_validations` skips the check of the plugins' libraries and not that of the application's own (`libapp.so`, `native_deps` and code assets). Those are checked as a step of packaging them, so that the check runs only where an APK takes them, and not again for the copy `android_binary` builds for its assets. Use the flag above to turn it off.
 
+#### Debug APK size
+
+A `-c dbg` APK carries the app's Dart program as `kernel_blob.bin`, `isolate_snapshot_data` and `vm_snapshot_data` in `flutter_assets/`, and stores them uncompressed. The kernel is 80 MB or more, and deflating it is nearly all of the ten seconds rules_android's resource packaging takes after a one-line Dart edit; stored, the step takes about a second. The price is a larger APK: the example app's grows from 85 MB to 151 MB, and an install, which pushes the whole APK, moves that much more.
+
+Where the APK's size matters more than the edit loop, such as an install over wireless adb, compress them:
+
+```sh
+bazel build -c dbg --@rules_flutter//flutter:compress_android_debug_program //:my_app_android
+```
+
+Release and profile APKs hold none of these files, so the flag changes nothing there.
+
 #### `flutter_android_app` attributes
 
 | Attribute | Description |

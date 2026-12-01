@@ -168,6 +168,31 @@ bool_flag(
     visibility = ["//visibility:public"],
 )
 
+# Compresses the Dart program a debug Android app carries (`kernel_blob.bin`,
+# `isolate_snapshot_data` and `vm_snapshot_data` in its `flutter_assets/`).
+# By default a `-c dbg` APK stores them uncompressed: deflating the kernel,
+# 80 MB or more, is nearly all of the ten seconds that repackaging the APK
+# takes after a one-line Dart edit, and storing it takes one second. The APK
+# grows by about 60 MB. Turn it on where the APK's size matters more than the
+# edit loop, such as an install over wireless adb:
+#
+#   bazel build -c dbg --@rules_flutter//flutter:compress_android_debug_program //app
+#
+# Release and profile APKs hold none of these files, so it changes nothing there.
+bool_flag(
+    name = "compress_android_debug_program",
+    build_setting_default = False,
+    # It describes the app, and no build tool reads it.
+    scope = "target",
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "compressed_android_debug_program",
+    flag_values = {":compress_android_debug_program": "true"},
+    visibility = ["//visibility:public"],
+)
+
 # Release mode: `-c opt` without the profile flag. Used by select() in macros.
 config_setting(
     name = "release",

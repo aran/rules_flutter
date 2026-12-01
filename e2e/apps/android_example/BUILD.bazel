@@ -19,6 +19,7 @@ load(
 load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata", "flutter_application", "flutter_library")
 load("@rules_flutter//flutter:web.bzl", "flutter_web_bundle")
 load("@rules_flutter//tools/e2e_testing:android_analysis_test.bzl", "android_split_debug_info_test")
+load("@rules_flutter//tools/e2e_testing:android_debug_apk.bzl", "android_debug_apk")
 load("@rules_flutter//tools/e2e_testing:javacopt_build.bzl", "javacopt_build")
 load("@rules_flutter//tools/e2e_testing:mobile_install_build.bzl", "mobile_install_build")
 load("@rules_flutter//tools/e2e_testing:version_build.bzl", "version_build")
@@ -635,6 +636,38 @@ dart_test(
     env = {"ZIPPER_RUNFILE": "$(rlocationpath @bazel_tools//tools/zip:zipper)"},
     main = "test/verify_android_permissions_test.dart",
     deps = ["@rules_flutter//tools/e2e_testing"],
+)
+
+# `:app.apk` in debug, which stores the Dart program uncompressed by default
+# and deflates it under `--@rules_flutter//flutter:compress_android_debug_program`.
+android_debug_apk(
+    name = "app_debug_stored",
+    apk = ":app.apk",
+)
+
+android_debug_apk(
+    name = "app_debug_compressed",
+    apk = ":app.apk",
+    compress = True,
+)
+
+dart_test(
+    name = "verify_android_debug_program_test",
+    args = [
+        "$(rlocationpath :app_debug_stored)",
+        "$(rlocationpath :app_debug_compressed)",
+    ],
+    data = [
+        ":app_debug_compressed",
+        ":app_debug_stored",
+        "@androidsdk//:zipalign",
+    ],
+    env = {"ZIPALIGN_RUNFILE": "$(rlocationpath @androidsdk//:zipalign)"},
+    main = "test/verify_android_debug_program_test.dart",
+    deps = [
+        "@rules_dart//dart/runfiles",
+        "@rules_flutter//tools/e2e_testing",
+    ],
 )
 
 # Runs `:app_release` as `bazel run` would, with a keystore of its own, and
