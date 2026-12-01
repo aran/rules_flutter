@@ -117,11 +117,12 @@ class _Release {
         name = ${str('${repo}_source')},
         flutter_version = ${str(version)},
         sha256 = ${str(sha256Hex(tarball))},
+        packages = ['flutter'],
     )
     flutter_framework_package(
         name = ${str(repo)},
         flutter_version = ${str(version)},
-        source = ${str('@${repo}_source//:BUILD.bazel')},${prefix == null ? '' : '\n        prefix = ${str(prefix!)},'}
+        source = ${str('@${repo}_source//packages/flutter:BUILD.bazel')},${prefix == null ? '' : '\n        prefix = ${str(prefix!)},'}
         index = ${str('@${prefix ?? 'flutter_pub'}_index//:index.json')},
     )
 """;

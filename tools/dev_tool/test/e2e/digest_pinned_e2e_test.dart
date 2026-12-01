@@ -161,12 +161,12 @@ void main() {
         flutterSourcePackages(
           'flutter_source_ok',
           sha256: sha256Hex(flutterSource),
+          packages: ['integration_test'],
         ),
         ...sdkSourcePackage(
           'sdk_source_ok',
           package: 'integration_test',
           source: 'flutter_source_ok',
-          packages: ['integration_test'],
         ),
         // A digest that is a SHA-256 but not these bytes'.
         ProbeRepo('sky_wrong', 'flutter_sky_engine_repo', {

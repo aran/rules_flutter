@@ -19,11 +19,10 @@ not neutral: `package_config.json` reads a missing `languageVersion` as the
 current SDK's.
 """
 
-load("@rules_dart//dart/pub:pub_lock_package.bzl", "find_pub_license_file", "make_package_metadata_content", "pub_package_identity")
+load("@rules_dart//dart/pub:pub_lock_package.bzl", "find_pub_license_file", "link_pub_files", "make_package_metadata_content", "pub_package_identity")
 load("@rules_dart//dart/pub:pubspec.bzl", "read_pubspec")
 load("//flutter/private:flutter_pub_index.bzl", "library_label", "read_index")
-load("//flutter/private:flutter_source_files.bzl", "flutter_source_load")
-load("//flutter/private:framework_source.bzl", "NEVER_LINKED", "dependency_constraint_message", "link_framework_package", "lock_floor_message", "locked_versions", "read_framework", "unusable_message", "write_failing_stub")
+load("//flutter/private:framework_source.bzl", "dependency_constraint_message", "link_framework_package", "lock_floor_message", "locked_versions", "read_framework", "unusable_message", "write_failing_stub")
 load("//flutter/private:package_metadata_content.bzl", "METADATA_TARGET_NAME")
 
 visibility("//flutter/...")
@@ -104,8 +103,7 @@ def _flutter_framework_package_impl(repository_ctx):
             return
         prelude = ""
     else:
-        _link_release_framework(repository_ctx)
-        prelude = flutter_source_load(repository_ctx.attr.source)
+        prelude = _link_release_framework(repository_ctx)
 
     # Discover deps and the language version from the pubspec.yaml, read as
     # pub reads it, and filter deps to packages available in the lock
@@ -152,12 +150,8 @@ def _link_release_framework(repository_ctx):
     # The release's `packages/` is extracted once, by its
     # `flutter_source_packages`, for this and every other SDK package of it to
     # link from: the tarball holds the whole monorepo, so each extraction of
-    # it reads all of it. Unwatched, as that repository changes only with its
-    # attributes, and `rctx.path(source)` already makes this one depend on it.
-    package_dir = repository_ctx.path(repository_ctx.attr.source).dirname.get_child(_PACKAGE)
-    for child in package_dir.readdir(watch = "no"):
-        if child.basename not in NEVER_LINKED:
-            repository_ctx.symlink(child, child.basename)
+    # it reads all of it.
+    return link_pub_files(repository_ctx, repository_ctx.attr.source)
 
 flutter_framework_package = repository_rule(
     implementation = _flutter_framework_package_impl,
@@ -167,7 +161,8 @@ flutter_framework_package = repository_rule(
             doc = "Flutter SDK version tag on GitHub. Unused with `framework_json`.",
         ),
         "source": attr.label(
-            doc = "The `BUILD.bazel` of the release's `flutter_source_packages`. Unused with `framework_json`.",
+            doc = "The release's `packages/flutter` among its `flutter_source_packages`, as `pub_files_label` names it. " +
+                  "Unused with `framework_json`.",
             allow_single_file = True,
         ),
         "framework_json": attr.label(

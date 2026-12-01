@@ -108,36 +108,33 @@ List<ProbeRepo> hostedPubPackage(
 /// The repository [name] that `packages/` of the Flutter source tarball of
 /// [fakeFlutterVersion] is extracted into, checked against [sha256], as
 /// `flutter_pub.from_lock()` declares one per release for its SDK packages to
-/// link from.
-ProbeRepo flutterSourcePackages(String name, {required String sha256}) =>
-    ProbeRepo(name, 'flutter_source_packages', {
-      'flutter_version': str(fakeFlutterVersion),
-      'sha256': str(sha256),
-    });
+/// link from. [packages] are those the release's source has, each a pub files
+/// root at `packages/<name>`.
+ProbeRepo flutterSourcePackages(
+  String name, {
+  required String sha256,
+  required List<String> packages,
+}) => ProbeRepo(name, 'flutter_source_packages', {
+  'flutter_version': str(fakeFlutterVersion),
+  'sha256': str(sha256),
+  'packages': '[${packages.map(str).join(', ')}]',
+});
 
-/// A Flutter SDK package's source repository [name] and the repository its
-/// files are linked into from [source], a [flutterSourcePackages], as
-/// `flutter_pub.from_lock()` declares the two.
-/// [packages] are those the release's source has; [attrs] are more attributes
-/// of the package's repository (its `sdk`, say).
+/// A Flutter SDK package's source repository [name], linked from [package]
+/// of [source], a [flutterSourcePackages], as `flutter_pub.from_lock()`
+/// declares it. [attrs] are more attributes of the package's repository (its
+/// `sdk`, say).
 List<ProbeRepo> sdkSourcePackage(
   String name, {
   required String package,
   required String source,
-  required List<String> packages,
   Map<String, String> attrs = const {},
 }) => [
-  ProbeRepo('${name}_files', 'flutter_source_files', {
-    'package_name': str(package),
-    'flutter_version': str(fakeFlutterVersion),
-    'source': str('@$source//:BUILD.bazel'),
-    'packages': '[${packages.map(str).join(', ')}]',
-  }),
   ProbeRepo(
     name,
     'flutter_pub_package',
     {
-      'files': str('@${name}_files//:BUILD.bazel'),
+      'files': str('@$source//packages/$package:BUILD.bazel'),
       'package_name': str(package),
       'version': str('0.0.0'),
       ...attrs,

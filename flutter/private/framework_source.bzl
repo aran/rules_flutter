@@ -90,6 +90,22 @@ def write_failing_stub(ctx, names, message):
 # `link_pub_files` links none.
 NEVER_LINKED = ["BUILD", "BUILD.bazel", "MODULE.bazel", "REPO.bazel", "WORKSPACE", "WORKSPACE.bazel", "WORKSPACE.bzlmod"]
 
+def missing_sdk_package_message(name, version):
+    """What a build of a Flutter release says of a lock's SDK package the release does not have.
+
+    Args:
+        name: The package.
+        version: The Flutter release.
+
+    Returns:
+        The message, which the package's target fails with.
+    """
+    return (
+        "pubspec.lock lists `{name}` from the Flutter SDK, but Flutter {version}'s " +
+        "source has no packages/{name}; re-resolve the lock with the pinned " +
+        "toolchain (`bazel run @rules_flutter//flutter/pub -- get`)."
+    ).format(name = name, version = version)
+
 def link_framework_package(ctx, package_name, written = []):
     """Links `packages/<package_name>` of the framework source at the repository root.
 

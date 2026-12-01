@@ -28,8 +28,9 @@ load("//flutter/private:flutter_pub_lock_hub.bzl", "flutter_pub_lock_hub")
 load("//flutter/private:flutter_pub_package.bzl", "flutter_pub_package", "flutter_pub_path_package")
 load("//flutter/private:flutter_resolved_package.bzl", "flutter_resolved_package")
 load("//flutter/private:flutter_sdks_repo.bzl", "SDKS_FILE", "decode_sdks")
-load("//flutter/private:flutter_source_files.bzl", "flutter_source_files", "flutter_source_packages", "missing_sdk_package_message")
+load("//flutter/private:flutter_source_packages.bzl", "flutter_source_packages")
 load("//flutter/private:flutter_unsupported_package.bzl", "flutter_unsupported_package", "ignored_package_message", "unsupported_package_message")
+load("//flutter/private:framework_source.bzl", "missing_sdk_package_message")
 load("//flutter/private:lock_entry_kind.bzl", "ENGINE_PROVIDED", "FLUTTER_SOURCE", "lock_entry_kind", "supplied_by_flutter")
 load("//flutter/private:pub_settings.bzl", "root_annotations", "unknown_annotation")
 load("//flutter/private:swift_packages.bzl", "SWIFT_PACKAGES_FILE", "SWIFT_PACKAGES_REPO", "declare_swift_packages")
@@ -311,24 +312,27 @@ def _framework_variants(sdks):
         prefixes[name] = key_prefix[key]
     return prefixes
 
-def _source_packages(sources, version):
-    """The label `flutter_source_packages` of `version` is read through, declaring it on first use.
+def _source_package(sources, version, package):
+    """The label of a release's package among its `flutter_source_packages`, declaring them on first use.
 
     Args:
         sources: The versions declared so far, which this adds to.
         version: The Flutter release.
+        package: A package of the release (`flutter_sdk_packages`).
 
     Returns:
-        The label of the repository's `BUILD.bazel`.
+        The label of the package's pub files root, for a source repository's
+        `files` or `source`.
     """
     if version not in sources:
         flutter_source_packages(
             name = sdk_source_repo(version),
             flutter_version = version,
             sha256 = flutter_source_sha256(version),
+            packages = flutter_sdk_packages(version),
         )
-        sources[version] = "@{}//:BUILD.bazel".format(sdk_source_repo(version))
-    return sources[version]
+        sources[version] = sdk_source_repo(version)
+    return pub_files_label(sources[version], "packages/" + package)
 
 def _framework_representatives(sdks, prefixes):
     """For each prefix that holds framework packages, the SDKs whose they are: the release first, then by name.
@@ -680,7 +684,7 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
                 name = source_repo("flutter", prefix),
                 flutter_version = sdk.version or "",
                 framework_json = framework_json(sdk.framework) if sdk.framework else None,
-                source = _source_packages(source_packages, sdk.version) if sdk.version and not sdk.framework else None,
+                source = _source_package(source_packages, sdk.version, "flutter") if sdk.version and not sdk.framework else None,
                 sdks = [s.name for s in sharers],
                 prefix = prefix,
                 index = index_label(prefix),
@@ -772,14 +776,7 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
             if sdk.version and not sdk.framework:
                 packages = flutter_sdk_packages(sdk.version)
                 if name in packages:
-                    flutter_source_files(
-                        name = files_repo(name, prefix),
-                        package_name = name,
-                        flutter_version = sdk.version,
-                        source = _source_packages(source_packages, sdk.version),
-                        packages = packages,
-                    )
-                    files = pub_files_label(files_repo(name, prefix))
+                    files = _source_package(source_packages, sdk.version, name)
                 else:
                     # Only a build of this SDK fails: another SDK may
                     # have the package.

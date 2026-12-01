@@ -11,19 +11,20 @@ import 'digest_probe.dart';
 
 /// A Flutter SDK package of the lock is fetched from the pinned Flutter source.
 ///
-/// **The property:** `flutter_pub_package` over `flutter_source_files` builds a
-/// package out of `packages/<name>` of the Flutter source tarball, and
-/// the package's files are at the repository's root as a hosted package's are.
-/// Only that package is linked in: nothing else of `packages/` is in the
-/// repository. Every SDK package of a release links from the one extraction
-/// of its source (`flutter_source_packages`): the tarball holds the whole
+/// **The property:** `flutter_pub_package` over `packages/<name>` of
+/// `flutter_source_packages` builds a package out of that directory of the
+/// Flutter source tarball, and the package's files are at the repository's
+/// root as a hosted package's are. Only that package is linked in: nothing
+/// else of `packages/` is in the repository. Every SDK package of a release
+/// links from the one extraction of its source: the tarball holds the whole
 /// monorepo, so extracting it for each package would read all of it each
-/// time. A files repository of an `sdk: flutter` package the release's
-/// source does not have (one not in `packages`, the list versions.bzl records
-/// per release) fails the fetch, naming the package, the Flutter version and
-/// the command that re-resolves the lock, instead of Bazel's message about
-/// archive prefixes. The pub extension declares none for such a package: its
-/// target fails with that message when a build of that release uses it.
+/// time. For an `sdk: flutter` package the release's source does not have
+/// (one not in the `packages` list versions.bzl records per release), the pub
+/// extension declares no files: its target fails, naming the package, the
+/// Flutter version and the command that re-resolves the lock, when a build of
+/// that release uses it (`missing_sdk_package_message`, which
+/// framework_source_test checks; here only that a package so declared fetches
+/// and fails its target with the message it is given).
 ///
 /// What a release's SDK package needs of the locked packages is checked when
 /// it is fetched: a version the build uses that the package's pubspec does not
@@ -65,7 +66,6 @@ void main() {
     repo,
     package: package,
     source: source,
-    packages: ['flutter_driver', 'flutter_test', 'integration_test'],
     attrs: attrs,
   );
 
@@ -100,10 +100,13 @@ void main() {
     fetcher = await probe(
       archives: {'$fakeFlutterVersion.tar.gz': tarball},
       repos: [
-        flutterSourcePackages(source, sha256: digest),
+        flutterSourcePackages(
+          source,
+          sha256: digest,
+          packages: ['flutter_driver', 'flutter_test', 'integration_test'],
+        ),
         ...sdkPackage('sdk_integration_test', 'integration_test'),
         ...sdkPackage('sdk_flutter_driver', 'flutter_driver'),
-        ...sdkPackage('sdk_absent', 'package_the_release_lacks'),
         ...plannedFlutterTest('pinned', '0.7.14', '@@//app:pubspec.lock'),
         ...plannedFlutterTest('raised', '0.7.15', '@@//tools:pubspec.lock'),
         // As the extension would declare a Flutter SDK package under an SDK
@@ -175,7 +178,7 @@ void main() {
     'the packages of a release link from one extraction of its source',
     () async {
       // Where each package's pubspec really is, through the links of its
-      // source repository and its files repository.
+      // source repository.
       final extracted = <String>{};
       for (final (repo, package) in [
         ('sdk_integration_test', 'integration_test'),
@@ -203,26 +206,6 @@ void main() {
         extracted,
         hasLength(1),
         reason: 'each package was extracted on its own: $extracted',
-      );
-    },
-  );
-
-  test(
-    'a package the release lacks fails the fetch, saying how to fix it',
-    () async {
-      final result = await fetcher.fetch('sdk_absent');
-      expect(result.succeeded, isFalse, reason: 'fetched a package not there');
-      expect(result.output, contains('package_the_release_lacks'));
-      expect(result.output, contains('Flutter $fakeFlutterVersion'));
-      expect(
-        result.output,
-        contains('packages/package_the_release_lacks'),
-        reason: '$result',
-      );
-      expect(
-        result.output,
-        contains('bazel run @rules_flutter//flutter/pub -- get'),
-        reason: 'the failure does not say how to re-resolve the lock\n$result',
       );
     },
   );

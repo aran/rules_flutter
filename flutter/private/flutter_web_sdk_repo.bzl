@@ -78,8 +78,7 @@ def _flutter_web_sdk_host_repo_impl(repository_ctx):
     # host's repository before this BUILD file's globs read through the links,
     # and they match nothing (`glob pattern 'web-sdk/**' didn't match
     # anything`). Loading a file of that repository first makes Bazel set it
-    # up, as `link_pub_files` does for a pub package's files (see
-    # flutter_source_files.bzl).
+    # up, as `link_pub_files` does for a pub package's files.
     load_label = sdk.same_package_label(_HOST_LOAD_FILE)
     repository_ctx.file(
         "BUILD.bazel",

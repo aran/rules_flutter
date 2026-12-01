@@ -118,12 +118,12 @@ void main() {
         flutterSourcePackages(
           'flutter_source',
           sha256: sha256Hex(flutterSource),
+          packages: ['integration_test'],
         ),
         ...sdkSourcePackage(
           sdkRepo,
           package: 'integration_test',
           source: 'flutter_source',
-          packages: ['integration_test'],
         ),
         ProbeRepo(webSdkRepo, 'flutter_web_sdk_repo', {
           'engine_revision': str(fakeEngineRevision),
@@ -198,9 +198,11 @@ void main() {
     return matches.single;
   }
 
-  for (final (repo, package) in [
-    (hostedRepo, 'sample'),
-    (sdkRepo, 'integration_test'),
+  // Each package's files root: a hosted package's repository, and a
+  // Flutter SDK package's directory of its release's one extraction.
+  for (final (repo, package, files) in [
+    (hostedRepo, 'sample', ''),
+    (sdkRepo, 'integration_test', 'packages/integration_test'),
   ]) {
     test('$package: its BUILD file begins with the load that sets up its '
         'files repository', () {
@@ -208,7 +210,10 @@ void main() {
       final first = build.readAsLinesSync().first;
       expect(
         first,
-        allOf(startsWith('load("@@'), endsWith('//:pub_files.bzl", "FILES")')),
+        allOf(
+          startsWith('load("@@'),
+          endsWith('//$files:pub_files.bzl", "FILES")'),
+        ),
         reason: 'the first line of ${build.path}',
       );
     });

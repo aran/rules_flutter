@@ -257,15 +257,22 @@ void main() {
         ),
         add(
           '$fakeFlutterVersion.tar.gz',
-          flutterSourcePackages('sdk_packages_blank', sha256: ''),
+          flutterSourcePackages(
+            'sdk_packages_blank',
+            sha256: '',
+            packages: ['integration_test'],
+          ),
         ),
         ...addPackage('$fakeFlutterVersion.tar.gz', [
-          flutterSourcePackages('sdk_source_blank_packages', sha256: ''),
+          flutterSourcePackages(
+            'sdk_source_blank_packages',
+            sha256: '',
+            packages: ['integration_test'],
+          ),
           ...sdkSourcePackage(
             'sdk_source_blank',
             package: 'integration_test',
             source: 'sdk_source_blank_packages',
-            packages: ['integration_test'],
           ),
         ]),
         // A hosted pub package is served from file://, so an unpinned fetch
