@@ -72,18 +72,34 @@ def _check(ctx):
 def _annotation(package, platform):
     return "`flutter_pub.annotation(package = \"%s\", %s_library = ...)`" % (package, platform)
 
-def _check_annotated_module(lib, package, platform, plugin_class):
-    """Fails unless an annotated Apple library is the module the plugin registrant imports.
+def _modules_found(lib, package, plugin_class):
+    """The modules of an Apple library that is not the one the registrant imports, or None when it is.
 
     The registrant imports a plugin's module by the package's name (`import
     <package>`, `@import <package>;`) when its platform has a `plugin_class`.
     A library of another module would fail the registrant's compile, far
-    from the annotation that names it.
+    from the target that names it.
+
+    Args:
+        lib: The library's target.
+        package: The plugin's package name.
+        plugin_class: The platform's `plugin_class`.
+
+    Returns:
+        None when nothing is wrong, or a description of the library's
+        modules.
     """
-    if not plugin_class or plugin_class == "none" or FlutterSwiftPMAppLibraryInfo in lib:
-        return
+    if not plugin_class or plugin_class == "none" or FlutterSwiftPMAppLibraryInfo in lib or FlutterUnbuiltNativeCodeInfo in lib:
+        return None
     modules = sorted([m.name for m in lib[SwiftInfo].direct_modules]) if SwiftInfo in lib else []
     if package in modules:
+        return None
+    return " and ".join(["`%s`" % m for m in modules]) if modules else "not one Swift can import"
+
+def _check_annotated_module(lib, package, platform, plugin_class):
+    """Fails unless an annotated Apple library is the module the plugin registrant imports."""
+    found = _modules_found(lib, package, plugin_class)
+    if found == None:
         return
     fail((
         "{annotation} names {label}, whose module is {found}, and the plugin registrant imports " +
@@ -91,10 +107,42 @@ def _check_annotated_module(lib, package, platform, plugin_class):
     ).format(
         annotation = _annotation(package, platform),
         label = lib.label,
-        found = " and ".join(["`%s`" % m for m in modules]) if modules else "not one Swift can import",
+        found = found,
         package = package,
         cls = plugin_class,
     ))
+
+def check_registrant_modules(label, package, targets):
+    """Fails unless each Apple library of a plugin's platforms is the module the registrant imports.
+
+    A `flutter_plugin_platform` does not know the package it belongs to, so
+    the plugin checks the libraries of its `platforms`, where the registrant's
+    import (named after the package) is known.
+
+    Args:
+        label: The plugin's label, for the failure message.
+        package: The plugin's package name.
+        targets: Its `platforms`, each a `flutter_plugin_platform`.
+    """
+    for target in targets:
+        info = target[FlutterPluginPlatformInfo]
+        if info.platform not in ("ios", "macos") or info.lib == None:
+            continue
+        found = _modules_found(info.lib, package, info.plugin_class)
+        if found != None:
+            fail((
+                "{label}: {target}, its {platform} platform, takes {lib}, whose module is {found}, " +
+                "and the plugin registrant imports `{package}`, the module of {package}'s `{cls}`. " +
+                "Give the library `module_name = \"{package}\"`."
+            ).format(
+                label = label,
+                target = target.label,
+                platform = PLATFORM_NAMES[info.platform],
+                lib = info.lib.label,
+                found = found,
+                package = package,
+                cls = info.plugin_class,
+            ))
 
 def _flutter_plugin_platform_impl(ctx):
     _check(ctx)

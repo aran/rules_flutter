@@ -3,11 +3,12 @@
 The generated plugin keeps its registration and its other platforms; the
 annotated platform's `flutter_plugin_platform` names the replacement, or, on
 Android, the `android/` package's `:lib` is it. What cannot be replaced is
-refused naming the package and the attribute, and an Apple replacement is
-checked to be the module the plugin registrant imports.
+refused naming the package and the attribute, and an Apple library, annotated
+or written by hand, is checked to be the module the plugin registrant imports.
 """
 
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts", "unittest")
+load("//flutter:defs.bzl", "dart_package_metadata", "flutter_plugin", "flutter_plugin_platform")
 load("//flutter:providers.bzl", "FlutterPluginPlatformInfo")
 load("//flutter/private:flutter_apple_plugin_library.bzl", "flutter_apple_plugin_library")
 load("//flutter/private:flutter_plugin_platform.bzl", "flutter_annotated_plugin_platform")
@@ -105,6 +106,22 @@ _other_module_test = analysistest.make(
     expect_failure = True,
 )
 
+_handwritten_other_module_test = analysistest.make(
+    _fails_with(
+        "@@//flutter/tests:library_annotation_test_handwritten_other_macos, its macOS platform, takes " +
+        "@@//flutter/tests:library_annotation_test_fixture_other_apple_macos, whose module is `other`, " +
+        'and the plugin registrant imports `fixture`, the module of fixture\'s `FixturePlugin`. Give the library `module_name = "fixture"`.',
+    ),
+    expect_failure = True,
+)
+
+def _handwritten_module_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    analysistest.target_under_test(env)  # Analysed without failing.
+    return analysistest.end(env)
+
+_handwritten_module_test = analysistest.make(_handwritten_module_test_impl)
+
 def _the_module_test_impl(ctx):
     env = analysistest.begin(ctx)
     lib = analysistest.target_under_test(env)[FlutterPluginPlatformInfo].lib
@@ -163,6 +180,35 @@ def library_annotation_test_suite(name):
         target_compatible_with = macos,
     )
 
+    # A plugin written by hand names its platform's library without an
+    # annotation, and the registrant imports the plugin by its package's name
+    # all the same.
+    dart_package_metadata(name = name + "_fixture_metadata", package_name = "fixture")
+    for suffix, lib in [("", "_fixture_apple_macos"), ("_other", "_fixture_other_apple_macos")]:
+        flutter_plugin_platform(
+            name = "%s_handwritten%s_macos" % (name, suffix),
+            platform = "macos",
+            lib = ":" + name + lib,
+            plugin_class = "FixturePlugin",
+            tags = ["manual"],
+        )
+        flutter_plugin(
+            name = "%s_handwritten%s" % (name, suffix),
+            package = ":%s_fixture_metadata" % name,
+            platforms = [":%s_handwritten%s_macos" % (name, suffix)],
+            tags = ["manual"],
+        )
+    _handwritten_module_test(
+        name = name + "_handwritten_module",
+        target_under_test = ":%s_handwritten" % name,
+        target_compatible_with = macos,
+    )
+    _handwritten_other_module_test(
+        name = name + "_handwritten_other_module",
+        target_under_test = ":%s_handwritten_other" % name,
+        target_compatible_with = macos,
+    )
+
     native.test_suite(
         name = name,
         tests = [
@@ -172,5 +218,7 @@ def library_annotation_test_suite(name):
             name + "_the_module",
             name + "_other_module",
             name + "_not_a_plugin_library",
+            name + "_handwritten_module",
+            name + "_handwritten_other_module",
         ],
     )

@@ -30,7 +30,7 @@ load("//flutter/private:flutter_font.bzl", "FONTS_ATTR")
 load("//flutter/private:flutter_info.bzl", "flutter_info")
 load("//flutter/private:flutter_info_forwarding.bzl", "flutter_info_forwarding_aspect")
 load("//flutter/private:flutter_library.bzl", "ADDITIONAL_LICENSES_ATTR", "ASSET_FLAVORS_ATTR", "ASSET_PLATFORMS_ATTR", "LIBRARY_DATA_ATTR", "SHADER_FLAVORS_ATTR", "SHADER_PLATFORMS_ATTR", "SKY_ENGINE_ATTR", "build_pub_contributions", "flutter_analyzable_info", "own_additional_licenses")
-load("//flutter/private:flutter_plugin_platform.bzl", "apple_resource_info", "plugin_platforms_of")
+load("//flutter/private:flutter_plugin_platform.bzl", "apple_resource_info", "check_registrant_modules", "plugin_platforms_of")
 load("//flutter/private:native_dynamic_deps_aspect.bzl", "native_dynamic_deps_aspect")
 load("//flutter/private:native_libraries.bzl", "native_library_records")
 load("//flutter/private:swiftpm_app_settings.bzl", "FlutterSwiftPMAppLibraryInfo")
@@ -89,6 +89,8 @@ def plugin_contributions(ctx, package_name, package_root, declares_plugin):
     """
 
     platforms = plugin_platforms_of(ctx.label, ctx.attr.platforms)
+    if declares_plugin:
+        check_registrant_modules(ctx.label, package_name, ctx.attr.platforms)
     plugins = [build_plugin_struct(
         name = package_name,
         plugin_platforms = platforms,

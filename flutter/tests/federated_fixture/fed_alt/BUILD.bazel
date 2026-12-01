@@ -1,7 +1,7 @@
-load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_java//java:java_library.bzl", "java_library")
 load("//flutter:defs.bzl", "dart_package_metadata", "flutter_plugin", "flutter_plugin_platform")
 load("//flutter:linux.bzl", "flutter_linux_plugin_library")
+load("//flutter:macos.bzl", "flutter_apple_plugin_library")
 load("//flutter:windows.bzl", "flutter_windows_plugin_library")
 
 package(default_visibility = ["//flutter/tests:__subpackages__"])
@@ -77,8 +77,12 @@ java_library(
     tags = ["manual"],
 )
 
-cc_library(
+# The module the plugin registrant imports is the package's name.
+flutter_apple_plugin_library(
     name = "macos_lib",
+    srcs = ["macos/FedAltPlugin.swift"],
+    module_name = "fed_alt",
+    platform = "macos",
     tags = ["manual"],
 )
 

@@ -1,5 +1,5 @@
-load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("//flutter:defs.bzl", "dart_package_metadata", "flutter_plugin", "flutter_plugin_platform")
+load("//flutter:macos.bzl", "flutter_apple_plugin_library")
 
 package(default_visibility = ["//flutter/tests:__subpackages__"])
 
@@ -37,8 +37,12 @@ flutter_plugin_platform(
     tags = ["manual"],
 )
 
-cc_library(
+# The module the plugin registrant imports is the package's name.
+flutter_apple_plugin_library(
     name = "macos_lib",
+    srcs = ["macos/FedMacosPlugin.swift"],
+    module_name = "fed_macos",
+    platform = "macos",
     tags = ["manual"],
 )
 
