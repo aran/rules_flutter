@@ -1,0 +1,30 @@
+load("@bazel_skylib//rules:common_settings.bzl", "bool_setting")
+load("//tools/bzl_deps_guard:inputs.bzl", "bzl_library_inputs")
+
+# Always and never true, which the generated registry (`@flutter_toolchains`,
+# toolchains_repo.bzl) selects between to turn a toolchain's `target_settings`
+# on or off: a toolchain takes settings, and no flag changes these. Every build
+# that resolves a toolchain loads this package, so it loads only skylib's
+# settings and applies no package metadata (its package loads all of
+# rules_flutter's rules).
+package(default_package_metadata = [])
+
+bool_setting(
+    name = "never_set",
+    build_setting_default = False,
+)
+
+config_setting(
+    name = "always",
+    flag_values = {":never_set": "False"},
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "never",
+    flag_values = {":never_set": "True"},
+    visibility = ["//visibility:public"],
+)
+
+# What //tools/bzl_deps_guard reads of this package and those below it.
+bzl_library_inputs()

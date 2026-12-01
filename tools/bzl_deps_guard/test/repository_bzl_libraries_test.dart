@@ -7,6 +7,9 @@
 /// without warning when that changes. See `bzl_library_deps.dart` for the
 /// property and what it reads.
 ///
+/// The packages every build that resolves a toolchain loads load nothing of
+/// rules_flutter's rules (see "toolchain packages" below).
+///
 /// The BUILD files and `.bzl` files are those of every package a consumer's
 /// copy of the module has, which `//:bzl_library_inputs` gathers package by
 /// package (`inputs.bzl`).
@@ -102,6 +105,52 @@ void main() {
       ]),
     );
     expect(libraries.length, greaterThan(100));
+  });
+
+  group('the packages every build resolving a toolchain loads', () {
+    // Bazel loads, for every registered toolchain, the package of its
+    // `toolchain_type`, the packages of its `target_settings`, and those of
+    // its constraints, whether or not the build has a Flutter target:
+    // `@flutter_toolchains` names `//flutter` and
+    // `//flutter/private/sdk_settings`. What they load, every build loads
+    // (rules_dart's rules among it), so they load skylib alone. The registry's
+    // own root package is generated, and checked in custom_sdks_test.bzl.
+    const packages = ['flutter', 'flutter/private/sdk_settings'];
+
+    // `inputs.bzl` is the one file of this module they load: it loads nothing,
+    // which the last test below keeps true.
+    const allowed = '//tools/bzl_deps_guard:inputs.bzl';
+
+    for (final package in packages) {
+      test('//$package loads skylib and nothing else', () {
+        final build = texts['$package/BUILD.bazel']!;
+        final loads = loadsOf(build);
+        expect(loads, isNotEmpty, reason: 'the walk did not read the loads');
+        expect(
+          loads.where(
+            (l) => !l.startsWith('@bazel_skylib//') && l != allowed,
+          ),
+          isEmpty,
+          reason:
+              '//$package is loaded by every build that resolves a toolchain. '
+              'Its targets that need rules_flutter\'s rules are aliases to '
+              'a package a build loads only when it uses them.',
+        );
+      });
+
+      test('//$package applies no package metadata', () {
+        // `REPO.bazel`'s default metadata is a target of the root package,
+        // which loads rules_dart.
+        expect(
+          stripComments(texts['$package/BUILD.bazel']!),
+          contains('package(default_package_metadata = [])'),
+        );
+      });
+    }
+
+    test('what they load of this module loads nothing', () {
+      expect(loadsOf(texts['tools/bzl_deps_guard/inputs.bzl']!), isEmpty);
+    });
   });
 
   test('every .bzl file is a src of a bzl_library', () {

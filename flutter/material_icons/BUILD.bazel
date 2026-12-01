@@ -1,0 +1,18 @@
+load("//flutter/private:flutter_material_icons.bzl", "flutter_material_icons")
+load("//tools/bzl_deps_guard:inputs.bzl", "bzl_library_inputs")
+
+# Apps that use Material widgets list `//flutter:material_icons`, an alias of
+# this, in their flutter_application(deps = [...]) to bundle
+# MaterialIcons-Regular.otf into flutter_assets/. Backed by the active flutter
+# toolchain: the file ships with every flutter_engine_artifacts repo, but the
+# file label is platform-specific, so a small custom rule resolves it via
+# ctx.toolchains[...] instead of requiring callers to select() on the host
+# platform. Here and not in //flutter because every build loads that package,
+# and the rule loads rules_dart.
+flutter_material_icons(
+    name = "material_icons",
+    visibility = ["//visibility:public"],
+)
+
+# What //tools/bzl_deps_guard reads of this package and those below it.
+bzl_library_inputs()

@@ -1,7 +1,16 @@
 load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
 load("@bazel_skylib//rules:common_settings.bzl", "bool_flag", "int_flag", "string_flag")
-load("//flutter/private:flutter_material_icons.bzl", "flutter_material_icons")
 load("//tools/bzl_deps_guard:inputs.bzl", "bzl_library_inputs")
+
+# Every build in a module with rules_flutter in its graph loads this package,
+# with or without a Flutter target: it holds the toolchain types and the `sdk`
+# flag the registered toolchains read (`@flutter_toolchains`). So it loads
+# nothing of rules_flutter's rules, and its targets that need them are aliases
+# to packages a build loads only when it uses them. The module's package
+# metadata is not applied: its package loads all of rules_flutter's rules, and
+# nothing here is code a program ships. //tools/bzl_deps_guard:repository_bzl_libraries_test
+# checks all of this.
+package(default_package_metadata = [])
 
 # This is the target rule authors should put in their "toolchains"
 # attribute in order to get a runtime for the correct platform.
@@ -204,13 +213,12 @@ int_flag(
 )
 
 # Apps that use Material widgets list this in their flutter_application(
-# deps = [...]) to bundle MaterialIcons-Regular.otf into flutter_assets/.
-# Backed by the active flutter toolchain — the file ships with every
-# flutter_engine_artifacts repo, but the file label is platform-specific,
-# so a small custom rule resolves it via ctx.toolchains[...] instead of
-# requiring callers to select() on the host platform.
-flutter_material_icons(
+# deps = [...]) to bundle MaterialIcons-Regular.otf into flutter_assets/. The
+# rule is in its own package: this one is loaded by every build, and loads
+# nothing of rules_flutter's rules.
+alias(
     name = "material_icons",
+    actual = "//flutter/material_icons",
     visibility = ["//visibility:public"],
 )
 

@@ -116,6 +116,10 @@ def _use_sdk_twice_test_impl(ctx):
     _refused(env, _sdks(_module("app", True, checkout = ["local"], use_sdk = ["local", "flutter"])), "two Flutter SDKs")
     return unittest.end(env)
 
+def _build(files):
+    """The BUILD files of the registry, as one text."""
+    return "".join([files[path] for path in sorted(files.keys())])
+
 def _setting(build, sdk):
     """The targets that make `sdk_<sdk>`: from its first `config_setting` to the toolchains after it."""
     named = build.index('name = "sdk_{}"'.format(sdk))
@@ -124,7 +128,7 @@ def _setting(build, sdk):
 
 def _settings_follow_the_choice_test_impl(ctx):
     env = unittest.begin(ctx)
-    build = toolchains_build_content(["flutter", "local", "other"], "local")
+    build = _build(toolchains_build_content(["flutter", "local", "other"], "local"))
 
     # Unset, the flag means the root module's choice, and only that SDK.
     asserts.true(env, '"@rules_flutter//flutter:sdk": ""' in build, build)
@@ -141,8 +145,8 @@ def _settings_follow_the_choice_test_impl(ctx):
     # that are; unset or naming one, it resolves no such toolchain.
     undeclared = build[build.index('name = "uses_undeclared_sdk"'):build.index('name = "undeclared_sdk"')]
     for setting in ["flag_unset", "flag_is_flutter", "flag_is_local", "flag_is_other"]:
-        asserts.true(env, '":{}": "@rules_flutter//flutter/private:never"'.format(setting) in undeclared, undeclared)
-    asserts.true(env, '"//conditions:default": "@rules_flutter//flutter/private:always"' in undeclared, undeclared)
+        asserts.true(env, '":{}": "@rules_flutter//flutter/private/sdk_settings:never"'.format(setting) in undeclared, undeclared)
+    asserts.true(env, '"//conditions:default": "@rules_flutter//flutter/private/sdk_settings:always"' in undeclared, undeclared)
     asserts.true(env, "The declared SDKs are: flutter, local, other." in build, build)
     for toolchain_type in ["toolchain_type", "exec_tools_toolchain_type"]:
         asserts.true(env, 'name = "undeclared_sdk_{}"'.format(toolchain_type) in build, build)
@@ -152,9 +156,41 @@ def _settings_follow_the_choice_test_impl(ctx):
     asserts.true(env, 'name = "local__darwin-arm64_toolchain"' in build, build)
     return unittest.end(env)
 
+def _resolving_loads_only_the_root_package_test_impl(ctx):
+    env = unittest.begin(ctx)
+    for files in [
+        toolchains_build_content(["flutter", "local"], "local"),
+        toolchains_build_content(["flutter", "local"], "local", {"local": ["darwin-arm64"]}, {"local": "not this machine"}),
+    ]:
+        asserts.equals(env, ["BUILD.bazel", "missing/BUILD.bazel"], sorted(files.keys()))
+
+        # Every build resolving a toolchain loads the root package, so it holds
+        # only the `toolchain` targets and the settings they read, and loads
+        # nothing but skylib's selects and, for a machine no engine is built
+        # for, the host's constraints.
+        root = files["BUILD.bazel"]
+        loads = [line for line in root.split("\n") if line.startswith("load(")]
+        asserts.true(env, loads in [
+            ['load("@bazel_skylib//lib:selects.bzl", "selects")'],
+            ['load("@bazel_skylib//lib:selects.bzl", "selects")', 'load("@platforms//host:constraints.bzl", "HOST_CONSTRAINTS")'],
+        ], root)
+        asserts.true(env, "flutter_missing_slice" not in root, root)
+        asserts.true(env, "\ntoolchain(\n" in root, root)
+        kinds = [line.partition("(")[0] for line in root.split("\n") if line.endswith("(") and not line.startswith(" ")]
+        asserts.equals(env, [], [kind for kind in kinds if kind not in ["toolchain", "config_setting", "alias", "selects.config_setting_group"]])
+
+        # What the toolchains resolve to that fails the build is in `missing`,
+        # which a build loads only when it selects one of them.
+        asserts.false(env, 'toolchain = ":' in root, root)
+        missing = files["missing/BUILD.bazel"]
+        asserts.true(env, 'load("@rules_flutter//flutter:engine.bzl", "flutter_missing_slice")' in missing, missing)
+        asserts.true(env, 'name = "undeclared_sdk"' in missing, missing)
+        asserts.true(env, 'toolchain = "//missing:undeclared_sdk"' in root, root)
+    return unittest.end(env)
+
 def _without_a_choice_the_release_test_impl(ctx):
     env = unittest.begin(ctx)
-    build = toolchains_build_content(["flutter", "local"], "flutter")
+    build = _build(toolchains_build_content(["flutter", "local"], "flutter"))
     asserts.true(env, '":flag_unset"' in _setting(build, "flutter"), build)
     asserts.false(env, "flag_unset" in _setting(build, "local"), build)
     return unittest.end(env)
@@ -162,7 +198,7 @@ def _without_a_choice_the_release_test_impl(ctx):
 def _a_checkout_runs_on_the_machine_alone_test_impl(ctx):
     """An SDK's toolchains are registered for the hosts its engine serves alone."""
     env = unittest.begin(ctx)
-    build = toolchains_build_content(["flutter", "local"], "local", {"local": ["darwin-arm64"]})
+    build = _build(toolchains_build_content(["flutter", "local"], "local", {"local": ["darwin-arm64"]}))
     for name in [
         "local__darwin-arm64_toolchain",
         "local__darwin-arm64_exec_tools_toolchain",
@@ -185,7 +221,7 @@ def _a_checkout_runs_on_the_machine_alone_test_impl(ctx):
 
     # On a machine no engine is built for, it serves no host, and its
     # toolchains there fail saying why, not "no matching toolchains".
-    nowhere = toolchains_build_content(["flutter", "local"], "local", {"local": []}, {"local": "not this machine"})
+    nowhere = _build(toolchains_build_content(["flutter", "local"], "local", {"local": []}, {"local": "not this machine"}))
     asserts.false(env, 'name = "local__darwin-arm64_toolchain"' in nowhere, nowhere)
     for toolchain_type in ["toolchain_type", "exec_tools_toolchain_type"]:
         asserts.true(env, 'name = "local__unknown_machine_{}"'.format(toolchain_type) in nowhere, nowhere)
@@ -228,6 +264,7 @@ _use_sdk_of_an_undeclared_name_test = unittest.make(_use_sdk_of_an_undeclared_na
 _use_sdk_outside_the_root_test = unittest.make(_use_sdk_outside_the_root_test_impl)
 _use_sdk_twice_test = unittest.make(_use_sdk_twice_test_impl)
 _settings_follow_the_choice_test = unittest.make(_settings_follow_the_choice_test_impl)
+_resolving_loads_only_the_root_package_test = unittest.make(_resolving_loads_only_the_root_package_test_impl)
 _without_a_choice_the_release_test = unittest.make(_without_a_choice_the_release_test_impl)
 _root_declares_each_form_test = unittest.make(_root_declares_each_form_test_impl)
 _a_name_is_a_letter_then_word_characters_test = unittest.make(_a_name_is_a_letter_then_word_characters_test_impl)
@@ -256,4 +293,5 @@ def custom_sdks_test_suite(name):
         _use_sdk_twice_test,
         _settings_follow_the_choice_test,
         _without_a_choice_the_release_test,
+        _resolving_loads_only_the_root_package_test,
     )
