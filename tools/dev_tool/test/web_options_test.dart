@@ -2,6 +2,8 @@
 /// place a flag that cannot apply is refused.
 library;
 
+import 'dart:ffi' show Abi;
+
 import 'package:args/args.dart';
 import 'package:flutter_bazel_dev_tool/command_failure.dart';
 import 'package:flutter_bazel_dev_tool/run_command.dart';
@@ -516,18 +518,60 @@ void main() {
       // Upstream bundles `--no-sandbox` into headless. Turning the sandbox off
       // is not what "no window" means, and a run that genuinely needs it says
       // so with --web-browser-flag.
-      expect(
-        BrowserLaunchOptions.headlessFlags,
-        isNot(contains('--no-sandbox')),
-      );
-      expect(BrowserLaunchOptions.headlessFlags, contains('--headless'));
-      // Headless Chrome's default viewport is small enough to change what a
-      // Flutter app lays out, so a headless screenshot would not show what
-      // the same run shows on screen. Upstream's size.
-      expect(
-        BrowserLaunchOptions.headlessFlags,
-        contains('--window-size=2400,1800'),
-      );
+      for (final host in Abi.values) {
+        final flags = BrowserLaunchOptions.headlessFlagsFor(host);
+        expect(flags, isNot(contains('--no-sandbox')), reason: '$host');
+        expect(flags, contains('--headless'), reason: '$host');
+        // Headless Chrome's default viewport is small enough to change what a
+        // Flutter app lays out, so a headless screenshot would not show what
+        // the same run shows on screen.
+        expect(flags, contains('--window-size=2400,1800'), reason: '$host');
+      }
+    });
+
+    // Upstream's renderer switches (`chrome.dart`), so a headless page draws
+    // through what `flutter run --web-run-headless` draws through.
+    group('renderer', () {
+      const linuxSet = [
+        '--use-gl=angle',
+        '--use-angle=swiftshader',
+        '--enable-unsafe-swiftshader',
+        '--disable-gpu-sandbox',
+      ];
+
+      test("is the GPU's, through Metal, on Apple silicon", () {
+        expect(BrowserLaunchOptions.headlessFlagsFor(Abi.macosArm64), [
+          '--headless',
+          '--window-size=2400,1800',
+          '--use-angle=metal',
+        ]);
+      });
+
+      test('is SwiftShader through ANGLE on Linux', () {
+        for (final host in [Abi.linuxX64, Abi.linuxArm64]) {
+          expect(BrowserLaunchOptions.headlessFlagsFor(host), [
+            '--headless',
+            '--window-size=2400,1800',
+            ...linuxSet,
+          ], reason: '$host');
+        }
+      });
+
+      test("is Chrome's own choice on Windows and Intel Macs", () {
+        for (final host in [Abi.windowsX64, Abi.windowsArm64, Abi.macosX64]) {
+          expect(BrowserLaunchOptions.headlessFlagsFor(host), [
+            '--headless',
+            '--window-size=2400,1800',
+          ], reason: '$host');
+        }
+      });
+
+      test('is chosen for the host the tool runs on', () {
+        expect(
+          BrowserLaunchOptions.headlessFlags,
+          BrowserLaunchOptions.headlessFlagsFor(Abi.current()),
+        );
+      });
     });
   });
 

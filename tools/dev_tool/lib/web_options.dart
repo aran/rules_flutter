@@ -16,6 +16,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:ffi' show Abi;
 import 'dart:io';
 
 import 'package:args/args.dart';
@@ -250,19 +251,62 @@ class BrowserLaunchOptions {
     return scale == null ? const [] : ['--force-device-scale-factor=$scale'];
   }
 
-  /// The switches a headless launch adds.
+  /// The switches a headless launch adds on this host: [headlessFlagsFor]
+  /// the ABI this tool runs as, which is the browser's too (the pinned
+  /// headless shell is the host's own build).
+  static List<String> get headlessFlags => headlessFlagsFor(Abi.current());
+
+  /// The switches a headless launch adds on a [host] of that ABI.
   ///
-  /// Deliberately NOT `--no-sandbox`, which upstream bundles in here
-  /// (`chrome.dart`). Turning the sandbox off is a real reduction in what
-  /// contains the browser, and it is not what "run without a window" means;
-  /// where it is genuinely needed — an unprivileged container with no user
-  /// namespaces — `--web-browser-flag=--no-sandbox` says so out loud, and the
-  /// run that needs it is the run that carries it.
+  /// The renderer switches are upstream's (`chrome.dart`), so that a headless
+  /// page draws through what `flutter run --web-run-headless` and
+  /// `flutter drive` draw through:
   ///
-  /// The window size is upstream's: headless Chrome's default viewport is
-  /// small enough to change what a Flutter app lays out, so a screenshot taken
-  /// headless would not show what the same run shows on screen.
-  static const headlessFlags = ['--headless', '--window-size=2400,1800'];
+  /// - On Apple silicon, `--use-angle=metal`: WebGL on the Mac's GPU through
+  ///   ANGLE's Metal backend. Without it headless Chrome gives WebGL
+  ///   SwiftShader, a CPU rasteriser, which upstream avoids there.
+  /// - On Linux, ANGLE on SwiftShader named outright
+  ///   (`--use-gl=angle --use-angle=swiftshader`) rather than left to Chrome's
+  ///   fallback, `--enable-unsafe-swiftshader`, without which newer Chrome
+  ///   will not give WebGL a SwiftShader context, and `--disable-gpu-sandbox`,
+  ///   which upstream adds with them.
+  /// - Elsewhere (Windows, Intel Macs), nothing: Chrome's own choice.
+  ///
+  /// Deliberately NOT `--no-sandbox`, which upstream bundles in here.
+  /// Turning the browser's sandbox off is a real reduction in what contains
+  /// the browser, and it is not what "run without a window" means; where it is
+  /// genuinely needed — an unprivileged container with no user namespaces —
+  /// `--web-browser-flag=--no-sandbox` says so out loud, and the run that
+  /// needs it is the run that carries it.
+  ///
+  /// The window size is upstream's until its Chrome 145 roll, which moved to
+  /// 1024x1024: headless Chrome's default viewport is small enough to change
+  /// what a Flutter app lays out, so a screenshot taken headless would not
+  /// show what the same run shows on screen. Kept, since every headless
+  /// screenshot taken so far is laid out at it.
+  ///
+  /// A `--web-browser-flag` comes after all of these, so it overrides any of
+  /// them Chrome resolves by position (`--use-angle`, `--window-size`).
+  static List<String> headlessFlagsFor(Abi host) => [
+    '--headless',
+    '--window-size=2400,1800',
+    if (host == Abi.macosArm64) '--use-angle=metal',
+    if (_linux.contains(host)) ...const [
+      '--use-gl=angle',
+      '--use-angle=swiftshader',
+      '--enable-unsafe-swiftshader',
+      '--disable-gpu-sandbox',
+    ],
+  ];
+
+  static const _linux = {
+    Abi.linuxArm,
+    Abi.linuxArm64,
+    Abi.linuxIA32,
+    Abi.linuxRiscv32,
+    Abi.linuxRiscv64,
+    Abi.linuxX64,
+  };
 }
 
 /// Everything the web flags resolve to, plus the refusals.

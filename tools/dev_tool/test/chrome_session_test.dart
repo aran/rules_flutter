@@ -538,10 +538,26 @@ void main() {
         );
       });
 
-      test('--web-run-headless adds headless and a real window size', () {
+      test('--web-run-headless adds the headless switches for this host', () {
         final args = argsFor(const BrowserLaunchOptions(headless: true));
+        expect(args, containsAllInOrder(BrowserLaunchOptions.headlessFlags));
         expect(args, contains('--headless'));
         expect(args, contains('--window-size=2400,1800'));
+      });
+
+      test('a --web-browser-flag comes after the headless switches', () {
+        // Chrome takes the last of a repeated switch, so a user's
+        // `--use-angle` or `--window-size` has to follow the tool's to win.
+        final args = argsFor(
+          const BrowserLaunchOptions(
+            headless: true,
+            browserFlags: ['--use-angle=gl'],
+          ),
+        );
+        expect(args.indexOf('--use-angle=gl'), args.length - 2);
+        for (final flag in BrowserLaunchOptions.headlessFlags) {
+          expect(args.indexOf(flag), lessThan(args.indexOf('--use-angle=gl')));
+        }
       });
 
       test('headless does not turn the sandbox off', () {
