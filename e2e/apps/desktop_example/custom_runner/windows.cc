@@ -15,7 +15,7 @@
 #include <string>
 
 #include "flutter_windows.h"
-#include "windows_registrant/flutter/generated_plugin_registrant.h"
+#include "desktop_example/windows_registrant/flutter/generated_plugin_registrant.h"
 
 namespace {
 

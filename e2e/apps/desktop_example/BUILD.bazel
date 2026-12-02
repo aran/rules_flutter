@@ -244,7 +244,9 @@ flutter_windows_bundle(
 # runner uses the engine's C API: it makes the top-level window, parents the
 # Flutter view in it and calls the registrant, which `flutter create`'s runner
 # does through the C++ client wrapper. System libs (user32.lib, ole32.lib) come
-# from the CC toolchain (MSVC).
+# from the CC toolchain (MSVC). The registrant's header is in `srcs`, so the
+# runner includes it by its path from the module root,
+# `desktop_example/windows_registrant/flutter/generated_plugin_registrant.h`.
 cc_binary(
     name = "windows_custom_runner_bin",
     srcs = [
