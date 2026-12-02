@@ -1,0 +1,69 @@
+diff --git a/src/tools/java/com/google/devtools/build/android/aapt2/ResourceLinker.java b/src/tools/java/com/google/devtools/build/android/aapt2/ResourceLinker.java
+index 812a5ae..eab4c6f 100644
+--- a/src/tools/java/com/google/devtools/build/android/aapt2/ResourceLinker.java
++++ b/src/tools/java/com/google/devtools/build/android/aapt2/ResourceLinker.java
+@@ -92,6 +92,7 @@ import java.util.zip.Deflater;
+ import java.util.zip.DeflaterOutputStream;
+ import java.util.zip.Inflater;
+ import java.util.zip.InflaterInputStream;
++import java.util.zip.ZipFile;
+ import javax.annotation.Nullable;
+ 
+ /** Performs linking of {@link CompiledResources} using aapt2. */
+@@ -547,11 +548,54 @@ public class ResourceLinker {
+             .add("--feature-flags", featureFlags)
+             .execute(String.format("Linking %s", compiled.getManifest())));
+     profiler.recordEndOf("fulllink");
++    final Path slashed = withSlashSeparatedNames(linked);
+     if (!optimizeThroughput) {
+-      Path optimized = optimize(compiled, linked, asProto);
++      Path optimized = optimize(compiled, slashed, asProto);
+       return asProto ? optimized : copyAndFixCompression(optimized, workingDirectory);
+     }
+-    return linked;
++    return slashed;
++  }
++
++  /**
++   * The archive {@code apk} with every entry path separated by '/', as a zip archive's must be.
++   * aapt2 on Windows names a file in a subdirectory of an assets directory with the host's
++   * separator ({@code assets/flutter_assets\kernel_blob.bin}), and Android's AssetManager finds
++   * no asset by such a name. An archive whose paths are all separated by '/' is returned as it is.
++   */
++  private Path withSlashSeparatedNames(Path apk) throws IOException {
++    try (ZipFile zip = new ZipFile(apk.toFile())) {
++      if (zip.stream().noneMatch(entry -> entry.getName().indexOf('\\') >= 0)) {
++        return apk;
++      }
++    }
++    final Path outApk = apk.resolveSibling("slashed-" + apk.getFileName());
++    try (FileChannel inChannel = FileChannel.open(apk, StandardOpenOption.READ);
++        FileChannel outChannel =
++            FileChannel.open(
++                outApk,
++                StandardOpenOption.CREATE,
++                StandardOpenOption.TRUNCATE_EXISTING,
++                StandardOpenOption.WRITE)) {
++      final ZipIn zipIn = new ZipIn(inChannel, apk.toString());
++      final ZipOut zipOut = new ZipOut(outChannel, outApk.toString());
++      zipIn.scanEntries(
++          (in, header, dirEntry, data) -> {
++            String filename = dirEntry.getFilename().replace('\\', '/');
++            byte[] extra = dirEntry.getExtraData();
++            zipOut.nextEntry(dirEntry.clone(filename, extra, dirEntry.getComment()));
++            zipOut.write(header.clone(filename, extra));
++            zipOut.write(data);
++            if ((header.get(LOCFLG) & LocalFileHeader.SIZE_MASKED_FLAG) != 0) {
++              zipOut.write(
++                  DataDescriptor.allocate()
++                      .set(EXTCRC, dirEntry.get(CENCRC))
++                      .set(EXTSIZ, dirEntry.get(CENSIZ))
++                      .set(EXTLEN, dirEntry.get(CENLEN)));
++            }
++          });
++      zipOut.close();
++    }
++    return outApk;
+   }
+ 
+   /** Modes for overriding compression of a given file. */

@@ -495,6 +495,7 @@ Some builds hit bugs in rulesets that rules_flutter depends on. Until a release 
 | A macOS app extension that runs App Intents | rules_apple 5.4.0's `macos_extension` has no `app_intents` attribute | `git_override` rules_apple to a commit with it, as [App extensions](#app-extensions) shows | Fixed by [#3112](https://github.com/bazelbuild/rules_apple/pull/3112); not yet released |
 | An Android build on a Windows host | A few of rules_android's JVMs at once fail with `There is insufficient memory for the Java Runtime Environment to continue` | `rules_android_no_initial_heap.patch` | Not fixed. [#496](https://github.com/bazelbuild/rules_android/pull/496) would let you lower the starting heap per action |
 | An Android build on a Windows host, of an app with about a hundred Android libraries (a few plugins bring that many) | Resource packaging fails with `CreateProcess error=206, The filename or extension is too long` | `rules_android_aapt2_command_length.patch` | Not fixed |
+| An Android build on a Windows host | The APK names its Flutter assets with backslashes (`assets/flutter_assets\kernel_blob.bin`), so the app finds none of them | `rules_android_aapt2_asset_paths.patch`, after `rules_android_aapt2_command_length.patch` | Not fixed |
 | An Android build with [remote execution](#remote-execution) | rules_android's Go tools, when built for the Mac, have a Linux worker run Mac-built `protoc` | `rules_go_go_proto_exec_group.patch` | Not fixed |
 | An iOS or macOS app that links Firebase, with [explicit Clang modules](#explicit-clang-modules-on-macos-and-ios) | Precompiling firebase-ios-sdk's `Firebase` module fails with `'FirebaseCore/FirebaseCore.h' file not found` | Three `swift_deps` target modifications, as [Explicit Clang modules](#explicit-clang-modules-on-macos-and-ios) shows | Not fixed: rules_swift_package_manager builds the dependency as `Package.swift` declares it |
 
@@ -2139,7 +2140,9 @@ rules_android 0.8.1 starts its tool JVMs with an initial heap as large as their 
 
 rules_android 0.8.1 also puts an `-A` (assets) and an `-R` (compiled resources) argument on the `aapt2 link` command line for every library the app links. With about a hundred libraries, which a few plugins bring, that passes Windows' limit of 32,767 characters, and resource packaging fails with `CreateProcess error=206, The filename or extension is too long`.
 
-Apply `rules_android_no_initial_heap.patch` and `rules_android_aapt2_command_length.patch`, as [Fixes to other rulesets](#fixes-to-other-rulesets) says. The first keeps each heap cap and drops only the initial sizes. The second writes the `-R` list to a file once it is long, and leaves out asset directories that hold nothing to package. macOS and Linux build without them.
+aapt2, which packages an APK's assets, names a file in a subdirectory of an assets directory with a backslash on Windows: `assets/flutter_assets\kernel_blob.bin` rather than `assets/flutter_assets/kernel_blob.bin`. Android looks assets up by `/`-separated paths, so the app finds none of its Flutter assets: a debug app has no Dart program to run, and a release app has no fonts, images or shaders.
+
+Apply `rules_android_no_initial_heap.patch`, `rules_android_aapt2_command_length.patch` and `rules_android_aapt2_asset_paths.patch`, in that order, as [Fixes to other rulesets](#fixes-to-other-rulesets) says. The first keeps each heap cap and drops only the initial sizes. The second writes the `-R` list to a file once it is long, and leaves out asset directories that hold nothing to package. The third makes every path in the APK `/`-separated. macOS and Linux build without them.
 
 #### Choosing ABIs
 

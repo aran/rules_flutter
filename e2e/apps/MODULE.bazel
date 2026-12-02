@@ -122,6 +122,12 @@ single_version_override(
         # asset directories with nothing to package. Drop it once a
         # rules_android release does.
         "//patches:rules_android_aapt2_command_length.patch",
+        # aapt2 on Windows names a file in a subdirectory of an assets
+        # directory with a backslash (`assets/flutter_assets\kernel_blob.bin`),
+        # so the app finds none of its Flutter assets. The patch makes every
+        # path in the linked APK '/'-separated. Applies after the one above.
+        # Drop it once aapt2 or rules_android does.
+        "//patches:rules_android_aapt2_asset_paths.patch",
     ],
 )
 
