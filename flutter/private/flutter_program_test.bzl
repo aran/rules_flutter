@@ -164,7 +164,7 @@ flutter_test = rule(
         ),
         "env": attr.string_dict(
             doc = "Extra environment variables for the test process. Values " +
-                  "are literal — no Make-variable or $(location) expansion. " +
+                  "are literal, with no Make variable or location expansion. " +
                   "The FLUTTER_TEST_* keys the rule sets itself cannot be " +
                   "overridden.",
         ),

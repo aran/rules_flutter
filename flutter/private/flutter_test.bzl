@@ -995,7 +995,7 @@ _BINARY_ATTRS = {
 
 _BINARY_ATTRS["env"] = attr.string_dict(
     doc = "Extra environment variables for the program. Values are " +
-          "literal — no Make-variable or $(location) expansion. The " +
+          "literal, with no Make variable or location expansion. The " +
           "FLUTTER_TEST_* keys the rule sets itself cannot be overridden.",
 )
 
