@@ -169,7 +169,7 @@ void main() {
         final tool = await spawnBoundToTest(
           spawn: () async => Process.start(
             await ensureBuiltDevTool(),
-            ['build', '-t', ':app', '-c', 'dbg', unseenDefine()],
+            ['build', '-t', '//macos_example:app', '-c', 'dbg', unseenDefine()],
             workingDirectory: workspace,
             environment: {...Platform.environment, 'LOG_FORMAT': 'json'},
           ),
