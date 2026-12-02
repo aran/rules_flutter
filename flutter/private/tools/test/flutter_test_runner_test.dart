@@ -13,6 +13,7 @@ import 'dart:io';
 import 'package:kernel_list/kernel_list.dart';
 import 'package:runfiles/runfiles.dart';
 import 'package:test/test.dart';
+import 'package:test_cpu/test_cpu.dart';
 
 // Imported under a prefix rather than plainly: this script is a `main`, and so
 // is the test. Each public member of the runner is public because it is
@@ -630,6 +631,42 @@ void main() {
         ..writeAsStringSync("@Tags(['x'])\nlibrary;\nvoid main() {}\n");
 
       expect(runner.suiteAnnotationsOf(file, 'pkg/a_test.dart').tags, {'x'});
+    });
+  });
+
+  // Bazel keeps a test's wall time only; the runner records its CPU beside
+  // the result, whatever the test's own outcome.
+  group('recordCpu', () {
+    test('writes the annotation and keeps the exit status', () {
+      final annotations = Directory.systemTemp.createTempSync('annotations_');
+      addTearDown(() => annotations.deleteSync(recursive: true));
+      final cpu = TestCpu.start({
+        'TEST_UNDECLARED_OUTPUTS_ANNOTATIONS_DIR': annotations.path,
+      });
+
+      expect(runner.recordCpu(cpu, 3), 3);
+      final line = File(
+        '${annotations.path}/${TestCpu.fileName}',
+      ).readAsStringSync();
+      final times =
+          (jsonDecode(line) as Map<String, Object?>)['test_cpu']
+              as Map<String, Object?>;
+      expect(times['user_ms'], isA<int>());
+      expect(times['system_ms'], isA<int>());
+    });
+
+    test('records nothing outside a test', () {
+      expect(runner.recordCpu(null, 0), 0);
+    });
+
+    test('fails the attempt when the annotation cannot be written', () {
+      final missing = Directory.systemTemp.createTempSync('annotations_');
+      missing.deleteSync();
+      final cpu = TestCpu.start({
+        'TEST_UNDECLARED_OUTPUTS_ANNOTATIONS_DIR': missing.path,
+      });
+
+      expect(runner.recordCpu(cpu, 0), 1);
     });
   });
 }

@@ -15,6 +15,10 @@
 /// close, collects line coverage over the VM service JSON-RPC, which rules_dart's
 /// `coverage_converter` then turns into the LCOV tracefile Bazel merges.
 ///
+/// CPU: a test's attempt records the CPU the runner and the processes it
+/// waited for used, flutter_tester's included, as an undeclared output
+/// annotation Bazel keeps with the result ([recordCpu]).
+///
 /// Goldens: `--update-goldens` (upstream's spelling) sets
 /// `FLUTTER_TEST_UPDATE_GOLDENS` in the tester's environment, which the
 /// comparator in the bootstrap reads. It is accepted only under `bazel run`,
@@ -37,6 +41,7 @@ import 'package:flutter_rule_tools/remote_suite.dart';
 import 'package:flutter_rule_tools/suite_annotations.dart';
 import 'package:kernel_list/kernel_list.dart';
 import 'package:runfiles/runfiles.dart';
+import 'package:test_cpu/test_cpu.dart';
 
 // Only the parser: that file's own `Runfiles` is a different class.
 import 'pub_runfiles.dart' show parseManifest;
@@ -162,6 +167,44 @@ String joinFailure(KernelListException e) =>
     'flutter_test runner: cannot join the test\'s kernels: $e';
 
 void main(List<String> args) async {
+  // Before any process starts, so that flutter_tester and the coverage
+  // converter are counted. Only a test is measured: a flutter_tester_binary
+  // is a tool of the build, not an attempt of a test.
+  final TestCpu? cpu;
+  try {
+    cpu = Platform.environment['FLUTTER_TEST_DILL'] == null
+        ? null
+        : TestCpu.start(Platform.environment);
+  } on TestCpuException catch (e) {
+    stderr.writeln('flutter_test runner: $e');
+    exit(1);
+  }
+  final code = recordCpu(cpu, await _run(args));
+  // The run is over and reported, so the runner exits now rather than when
+  // its event loop drains: anything the run left open would otherwise keep
+  // the target alive, silent, until Bazel's timeout.
+  await Future.wait([stdout.flush(), stderr.flush()]);
+  exit(code);
+}
+
+/// Records the CPU the attempt used, the runner's and that of every process
+/// it started and waited for, as the annotation Bazel keeps with the result
+/// (`package:test_cpu`); nothing when [cpu] is null. Answers the exit status:
+/// [code], or 1 when the annotation cannot be written.
+///
+/// Public, like [testCeiling], because the test reaches it directly.
+int recordCpu(TestCpu? cpu, int code) {
+  try {
+    cpu?.annotate();
+  } on TestCpuException catch (e) {
+    stderr.writeln('flutter_test runner: $e');
+    return 1;
+  }
+  return code;
+}
+
+/// Runs the test, or the program, and answers the runner's exit status.
+Future<int> _run(List<String> args) async {
   // A flutter_test is handed its settings by Bazel's test environment. A
   // flutter_tester_binary carries them in its own runfiles, because the
   // build action that runs it as a tool has no environment for it.
@@ -177,7 +220,7 @@ void main(List<String> args) async {
         'flutter_test runner: no runfiles beside ${Platform.executable}, and '
         'no FLUTTER_TEST_DILL in the environment.',
       );
-      exit(64);
+      return 64;
     }
     r = own;
     settings = {
@@ -198,7 +241,7 @@ void main(List<String> args) async {
     );
   } on FormatException catch (e) {
     stderr.writeln(e.message);
-    exit(64);
+    return 64;
   }
 
   final testerKey = settings['FLUTTER_TEST_TESTER'];
@@ -210,7 +253,7 @@ void main(List<String> args) async {
       'flutter_test runner: FLUTTER_TEST_TESTER, FLUTTER_TEST_ICU, and '
       'FLUTTER_TEST_DILL must be set.',
     );
-    exit(64);
+    return 64;
   }
 
   final tester = r.rlocation(testerKey);
@@ -228,7 +271,7 @@ void main(List<String> args) async {
     );
   } on StateError catch (e) {
     stderr.writeln(e.message);
-    exit(64);
+    return 64;
   }
   final testPath = settings['FLUTTER_TEST_PATH'] ?? 'test.dart';
   final coverage = CoverageRun.of(r, settings, Platform.environment);
@@ -239,14 +282,14 @@ void main(List<String> args) async {
     selection = runSelection(settings, isTest: isTest);
   } on FormatException catch (e) {
     stderr.writeln('flutter_test runner: ${e.message}');
-    exit(64);
+    return 64;
   }
   var annotations = SuiteAnnotations.none();
   if (isTest) {
     final sourceKey = settings['FLUTTER_TEST_SOURCE'];
     if (sourceKey == null) {
       stderr.writeln('flutter_test runner: FLUTTER_TEST_SOURCE must be set.');
-      exit(64);
+      return 64;
     }
     try {
       annotations = suiteAnnotationsOf(File(r.rlocation(sourceKey)), testPath);
@@ -255,7 +298,7 @@ void main(List<String> args) async {
         'flutter_test runner: cannot read the annotations of $testPath: '
         '${e.message}',
       );
-      exit(1);
+      return 1;
     }
   }
   // Touched before the run, as Bazel asks: it is how a runner says it supports
@@ -265,13 +308,12 @@ void main(List<String> args) async {
 
   final exclusion = annotations.exclusion;
   if (exclusion != null) {
-    exitCode = await reportSuiteNotRun(
+    return reportSuiteNotRun(
       suitePath: testPath,
       note: exclusion,
       logPrefix: 'flutter_test',
       xmlOutput: Platform.environment['XML_OUTPUT_FILE'],
     );
-    return;
   }
 
   final JoinedKernel program;
@@ -284,8 +326,7 @@ void main(List<String> args) async {
     );
   } on KernelListException catch (e) {
     stderr.writeln(joinFailure(e));
-    exitCode = 1;
-    return;
+    return 1;
   }
   // flutter_tester has read the program by the time it connects; the memory or
   // file is released when the run is over, however it ended.
@@ -310,11 +351,7 @@ void main(List<String> args) async {
   } finally {
     program.close();
   }
-  // The run is over and reported, so the runner exits now rather than when
-  // its event loop drains: anything the run left open would otherwise keep
-  // the target alive, silent, until Bazel's timeout.
-  await Future.wait([stdout.flush(), stderr.flush()]);
-  exit(code);
+  return code;
 }
 
 /// The selection this run applies, from [settings].
@@ -542,15 +579,20 @@ class _Harness {
   /// that cannot happen, while the value that does report it went unread.
   ///
   /// The tester is killed first, so a socket close that never answers cannot
-  /// leave it running.
+  /// leave it running. Its exit is awaited last, once nothing else is left to
+  /// close: on POSIX a process's CPU counts toward the runner's
+  /// (`recordCpu`) only once it has been waited for, and SIGKILL cannot be
+  /// ignored, so the wait ends.
   Future<void> dispose() async {
-    _process?.kill(ProcessSignal.sigkill);
+    final process = _process;
+    process?.kill(ProcessSignal.sigkill);
     try {
       await _ws?.close();
     } catch (_) {}
     try {
       await _server.close(force: true);
     } catch (_) {}
+    await process?.exitCode;
   }
 
   Future<int> run({

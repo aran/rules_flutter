@@ -267,6 +267,7 @@ dart_binary(
         ":remote_suite",
         "@rules_dart//dart/kernel_list",
         "@rules_dart//dart/runfiles",
+        "@rules_dart//dart/test_cpu",
     ],
 )
 
@@ -365,6 +366,7 @@ _UNIT_TESTS = {
             ":remote_suite",
             "@rules_dart//dart/kernel_list",
             "@rules_dart//dart/runfiles",
+            "@rules_dart//dart/test_cpu",
         ],
     ),
     "bazel_test_protocol_test": (
