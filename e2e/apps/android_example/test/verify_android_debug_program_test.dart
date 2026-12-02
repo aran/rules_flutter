@@ -34,17 +34,50 @@ String _zipalign() {
   return Runfiles.create().rlocation(key);
 }
 
+/// The `flutter_assets` entries of [entries], for a failure to show.
+String _assets(List<ZipEntry> entries) {
+  final assets = [
+    for (final entry in entries)
+      if (entry.name.contains('flutter_assets')) entry.name,
+  ];
+  return assets.isEmpty
+      ? 'none under flutter_assets'
+      : 'under flutter_assets ${assets.take(20).join(', ')}';
+}
+
 void _checkApk(String label, String rlocationPath, {required bool stored}) {
   final apk = requireRunfile(rlocationPath, what: '$label APK');
   final entries = zipEntries(File(apk).readAsBytesSync());
+  // A zip entry's path is separated by '/' (APPNOTE 4.4.17), and Android's
+  // AssetManager finds nothing by any other.
+  final backslashed = [
+    for (final entry in entries)
+      if (entry.name.contains(r'\')) entry.name,
+  ];
+  _check.expect(
+    '$label APK: every entry path is separated by /',
+    condition: backslashed.isEmpty,
+    detail:
+        '${backslashed.length} are not, such as '
+        '${backslashed.take(5).join(', ')}',
+  );
   for (final name in _program) {
     final matches = [
       for (final entry in entries)
         if (entry.name.endsWith('/$name')) entry,
     ];
     if (matches.length != 1) {
+      final file = name.split('/').last;
+      final alike = [
+        for (final entry in entries)
+          if (entry.name.contains(file)) entry.name,
+      ];
+      final named = alike.isEmpty
+          ? 'none names $file'
+          : 'these name $file: ${alike.join(', ')}';
       _check.fail(
-        '$label APK: ${matches.length} entries end in $name, not one',
+        '$label APK: ${matches.length} entries end in $name, not one; '
+        '$named (${entries.length} entries in all, ${_assets(entries)})',
       );
       continue;
     }
