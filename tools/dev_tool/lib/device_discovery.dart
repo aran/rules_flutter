@@ -418,16 +418,18 @@ class DeviceDiscovery {
       final parts = '${result.stdout}'.trim().split(RegExp(r'\s+'));
       return parts.length > 2 ? '$name ${parts.last}' : null;
     }
-    final contents = p.dirname(p.dirname(executable));
-    if (p.basename(p.dirname(executable)) == 'MacOS' &&
-        p.basename(contents) == 'Contents' &&
-        p.extension(p.dirname(contents)) == '.app') {
+    // An app bundle is macOS's, so its path is a POSIX one whatever the host.
+    final bundle = p.posix;
+    final contents = bundle.dirname(bundle.dirname(executable));
+    if (bundle.basename(bundle.dirname(executable)) == 'MacOS' &&
+        bundle.basename(contents) == 'Contents' &&
+        bundle.extension(bundle.dirname(contents)) == '.app') {
       final result = await _run('plutil', [
         '-convert',
         'json',
         '-o',
         '-',
-        p.join(contents, 'Info.plist'),
+        bundle.join(contents, 'Info.plist'),
       ]);
       if (result.exitCode != 0) return null;
       final info = jsonDecode('${result.stdout}');
