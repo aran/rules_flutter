@@ -42,6 +42,12 @@ rules_flutter compiles Dart to kernel or AOT native code, bundles assets, and pa
    by letters, digits and underscores, since it becomes part of repository
    names: `flutter.custom_engine(name = "my-engine")` fails every Bazel
    command. Rename it (`my_engine`), in `flutter.use_sdk(name = ...)` too.
+6. rules_flutter now requires rules_dart 0.11.0, so your build gets it even
+   if your `MODULE.bazel` asks for an older one. If your own BUILD or `.bzl`
+   files load rules_dart directly, check [its 0.11.0 release
+   notes](https://github.com/aran/rules_dart/releases/tag/v0.11.0):
+   `fetched_package_metadata.bzl` now loads from `@rules_dart//dart/pub`,
+   and some `pub_lock_package.bzl` exports were removed.
 
 ## Road to 1.0
 
