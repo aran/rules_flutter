@@ -829,10 +829,11 @@ void main() {
     );
 
     test('is where the file resolves to, less its path in the directory', () {
-      // A runfiles tree resolves the file where the tree puts it.
+      // A runfiles tree resolves the file where the tree puts it, in the
+      // host's separators.
       final root = Directory.systemTemp.createTempSync('mount');
       addTearDown(() => root.deleteSync(recursive: true));
-      final font = File(p.join(root.path, spec.file))
+      final font = File(p.joinAll([root.path, ...p.posix.split(spec.file)]))
         ..createSync(recursive: true);
 
       expect(
