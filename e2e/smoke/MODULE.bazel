@@ -26,7 +26,7 @@ use_repo(flutter_pub, "dev_tool_deps")
 # example in .bazelrc.user, for builds that run on a Linux arm64 worker):
 # registering it here would make every build fetch llvm-project's sources,
 # which toolchain resolution loads the generated package from.
-bazel_dep(name = "llvm", version = "0.8.26", dev_dependency = True)
+bazel_dep(name = "llvm", version = "0.8.27", dev_dependency = True)
 
 llvm_tc = use_extension("@llvm//extensions:toolchain.bzl", "toolchain", dev_dependency = True)
 llvm_tc.exec(

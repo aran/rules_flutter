@@ -4,12 +4,12 @@ module(name = "rules_flutter_e2e_packages")
 
 bazel_dep(name = "rules_flutter", version = "0.0.0")
 bazel_dep(name = "rules_dart", version = "0.11.0")
-bazel_dep(name = "bazel_lib", version = "3.7.2")
+bazel_dep(name = "bazel_lib", version = "3.9.0")
 bazel_dep(name = "bazel_skylib", version = "1.9.2")
-bazel_dep(name = "apple_support", version = "2.12.0")
+bazel_dep(name = "apple_support", version = "2.13.0")
 bazel_dep(name = "rules_apple", version = "5.4.0")
-bazel_dep(name = "rules_swift", version = "4.2.2")
-bazel_dep(name = "rules_cc", version = "0.2.28")
+bazel_dep(name = "rules_swift", version = "4.3.0")
+bazel_dep(name = "rules_cc", version = "0.2.29")
 bazel_dep(name = "platforms", version = "1.1.0")
 
 local_path_override(
@@ -170,7 +170,7 @@ system_sdk.configure_sdks(exclude_modules = {
 })
 
 # Android, as the README's Android section sets it up.
-bazel_dep(name = "rules_android", version = "0.8.1")
+bazel_dep(name = "rules_android", version = "0.8.2")
 bazel_dep(name = "rules_android_ndk", version = "0.1.5")
 
 # rules_android_ndk 0.1.5, its newest release, links every arm64 library with
@@ -431,7 +431,7 @@ gradle_offline_repository(
 # example in .bazelrc.user, for builds that run on a Linux arm64 worker):
 # registering it here would make every build fetch llvm-project's sources,
 # which toolchain resolution loads the generated package from.
-bazel_dep(name = "llvm", version = "0.8.26", dev_dependency = True)
+bazel_dep(name = "llvm", version = "0.8.27", dev_dependency = True)
 
 llvm_tc = use_extension("@llvm//extensions:toolchain.bzl", "toolchain", dev_dependency = True)
 llvm_tc.exec(

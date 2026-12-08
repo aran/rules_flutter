@@ -285,7 +285,7 @@ from the repository cache.
 
 `custom_engine` adds none and declares no install: it uses the
 root's lock, as a consumer whose plugins declare no Maven artifacts does.
-rules_android 0.8.1 pins its own installs, `@rules_android_maven`,
+rules_android 0.8.2 pins its own installs, `@rules_android_maven`,
 `@android_ide_common_30_1_3` and `@bazel_worker_maven`, with locks of its own,
 and no workspace declares them.
 
@@ -1227,7 +1227,7 @@ Configuration.proto? [y]es, [n]o, [A]ll, [N]one, [r]ename: NULL`. Each ran
 where nothing sandboxes an action on Windows, so the same genrule in a second
 configuration found the file the first had left, and every rerun that found it
 failed again until the file was deleted. It reproduced on all three fresh output
-bases of the VM run above. rules_android 0.8.1 pipes the entry through `sed`
+bases of the VM run above. rules_android 0.8.2 pipes the entry through `sed`
 instead of extracting it.
 
 ### What the automated e2e tests cover

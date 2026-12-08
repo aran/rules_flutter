@@ -200,7 +200,7 @@ The first build precompiles the SDK's system modules, a few hundred actions that
 Xcode 27.2's SDKs include private modules whose Swift interfaces do not compile, `MobileGestaltPrivate` and, in the iOS simulator's SDK, `CoreAudio_Private`. Leave them out in `MODULE.bazel`, which needs a `bazel_dep` on rules_swift to name its extension:
 
 ```starlark
-bazel_dep(name = "rules_swift", version = "4.2.2")
+bazel_dep(name = "rules_swift", version = "4.3.0")
 
 system_sdk = use_extension("@rules_swift//swift:extensions.bzl", "system_sdk")
 system_sdk.configure_sdks(exclude_modules = {
@@ -997,7 +997,7 @@ It prints the lines for every Apple plugin in the lock, with a requirement every
 
 # In the root MODULE.bazel (`bazel mod tidy` keeps the `use_repo`):
 
-    bazel_dep(name = "rules_swift_package_manager", version = "1.25.0")
+    bazel_dep(name = "rules_swift_package_manager", version = "1.26.0")
 
     swift_deps = use_extension("@rules_swift_package_manager//:extensions.bzl", "swift_deps")
     swift_deps.from_package(
@@ -1986,7 +1986,7 @@ It installs the app as split APKs, and a later run reinstalls only the splits th
 Add these lines to `MODULE.bazel`, below `rules_flutter`'s `bazel_dep`:
 
 ```starlark
-bazel_dep(name = "rules_android", version = "0.8.1")
+bazel_dep(name = "rules_android", version = "0.8.2")
 bazel_dep(name = "rules_android_ndk", version = "0.1.5")
 
 # rules_android_ndk 0.1.5 links arm64 libraries for 4 KB pages: see "16 KB
@@ -2060,13 +2060,13 @@ Current ACCEPTED_ANDROID_SDK_LICENSE_VERSION value was unset.
 
 On a Mac the downloads are about 1.1 GB, 950 MB of it the NDK, which unpacks to 2.8 GB. Bazel keeps the archives in its repository cache and the unpacked NDK in its repository contents cache, which every workspace on the machine shares. Each workspace's output base holds its own 350 MB copy of the SDK.
 
-**Keep `rules_flutter`'s `bazel_dep` above `rules_android`'s, or declare the Go SDK yourself.** rules_android builds some of its tools with Go, using the first Go SDK the module graph declares: your module's own, then each dependency's in the order your `MODULE.bazel` names them. rules_android 0.8.1 declares Go 1.22.4. That is too old for the Gazelle that comes with rules_go 0.63.0 and newer, which rules_flutter needs because older rules_go fails to build Go's standard library under the [path mapping](#bazelrc) above. rules_flutter declares a newer Go, which rules_go uses only when your `MODULE.bazel` names rules_flutter first. With rules_android named first, every Android build fails during analysis with `go: go.work requires go >= 1.24.12 (running go 1.22.4; GOTOOLCHAIN=local)`. To make the order irrelevant, declare the SDK in your own `MODULE.bazel`, which takes precedence over both:
+**Keep `rules_flutter`'s `bazel_dep` above `rules_android`'s, or declare the Go SDK yourself.** rules_android builds some of its tools with Go, using the first Go SDK the module graph declares: your module's own, then each dependency's in the order your `MODULE.bazel` names them. rules_android 0.8.2 declares Go 1.22.4. That is too old for the Gazelle that comes with rules_go 0.63.0 and newer, which rules_flutter needs because older rules_go fails to build Go's standard library under the [path mapping](#bazelrc) above. rules_flutter declares a newer Go, which rules_go uses only when your `MODULE.bazel` names rules_flutter first. With rules_android named first, every Android build fails during analysis with `go: go.work requires go >= 1.24.12 (running go 1.22.4; GOTOOLCHAIN=local)`. To make the order irrelevant, declare the SDK in your own `MODULE.bazel`, which takes precedence over both:
 
 ```starlark
-bazel_dep(name = "rules_go", version = "0.64.2")
+bazel_dep(name = "rules_go", version = "0.65.0")
 
 go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk")
-go_sdk.download(version = "1.27.3")
+go_sdk.download(version = "1.27.4")
 ```
 
 **Set the NDK's `api_level` to the app's `min_sdk_version`**, as Gradle compiles native code at `minSdk`. Your `cc_library` code (an FFI library, a plugin's C code) is built against that level. At a higher level it can call functions that older devices lack. Such a library installs on an older device, then fails to load there with an unresolved symbol. hermetic_android_toolchains defaults to 31.
@@ -2136,9 +2136,9 @@ For [remote execution](#remote-execution), use the downloaded NDK. An installed 
 
 #### Building on Windows
 
-rules_android 0.8.1 starts its tool JVMs with an initial heap as large as their cap: `-Xms3G` for resource processing, and `-Xms8g` for desugaring, D8 and R8. A JVM commits its initial heap as it starts. Windows counts that against RAM plus the pagefile whether or not the JVM uses it, so on a 16 GB machine a few of these JVMs at once fail the build with `There is insufficient memory for the Java Runtime Environment to continue` and `The paging file is too small for this operation to complete`.
+rules_android 0.8.2 starts its tool JVMs with an initial heap as large as their cap: `-Xms3G` for resource processing, and `-Xms8g` for desugaring, D8 and R8. A JVM commits its initial heap as it starts. Windows counts that against RAM plus the pagefile whether or not the JVM uses it, so on a 16 GB machine a few of these JVMs at once fail the build with `There is insufficient memory for the Java Runtime Environment to continue` and `The paging file is too small for this operation to complete`.
 
-rules_android 0.8.1 also puts an `-A` (assets) and an `-R` (compiled resources) argument on the `aapt2 link` command line for every library the app links. With about a hundred libraries, which a few plugins bring, that passes Windows' limit of 32,767 characters, and resource packaging fails with `CreateProcess error=206, The filename or extension is too long`.
+rules_android 0.8.2 also puts an `-A` (assets) and an `-R` (compiled resources) argument on the `aapt2 link` command line for every library the app links. With about a hundred libraries, which a few plugins bring, that passes Windows' limit of 32,767 characters, and resource packaging fails with `CreateProcess error=206, The filename or extension is too long`.
 
 aapt2, which packages an APK's assets, names a file in a subdirectory of an assets directory with a backslash on Windows: `assets/flutter_assets\kernel_blob.bin` rather than `assets/flutter_assets/kernel_blob.bin`. Android looks assets up by `/`-separated paths, so the app finds none of its Flutter assets: a debug app has no Dart program to run, and a release app has no fonts, images or shaders.
 
