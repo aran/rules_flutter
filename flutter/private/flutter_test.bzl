@@ -34,9 +34,9 @@ Wire-up:
      reports per-test pass/fail.
 
 Coverage: under `bazel coverage` the runner launches `flutter_tester` with
-the VM service enabled, collects line coverage over it once the suite has run,
-and converts it with rules_dart's `coverage_converter` into an LCOV tracefile
-in `COVERAGE_DIR`, naming each file by its workspace path. Which files it
+the VM service enabled, collects line and branch coverage over it once the
+suite has run, and converts it with rules_dart's `coverage_converter` into an
+LCOV tracefile in `COVERAGE_DIR`, naming each file by its workspace path. Which files it
 reports is Bazel's `--instrumentation_filter`, over the test's `srcs` and every
 library it reaches; Bazel merges the tracefile with `_lcov_merger`.
 

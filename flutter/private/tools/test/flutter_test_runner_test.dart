@@ -75,7 +75,8 @@ class _FakeVmService {
   Future<void> stop() => _server.close(force: true);
 }
 
-/// One script with a hit on line 5 and a miss on line 7, and a `dart:` one.
+/// One script with a hit on line 5 and a miss on line 7, and a block starting
+/// on each that ran on 5 and not on 7, and a `dart:` one.
 Map<String, dynamic> _oneScriptReport() => {
   'result': {
     'scripts': [
@@ -89,10 +90,18 @@ Map<String, dynamic> _oneScriptReport() => {
           'hits': [5],
           'misses': [7],
         },
+        'branchCoverage': {
+          'hits': [5],
+          'misses': [7],
+        },
       },
       {
         'scriptIndex': 1,
         'coverage': {
+          'hits': [3],
+          'misses': const [],
+        },
+        'branchCoverage': {
           'hits': [3],
           'misses': const [],
         },
@@ -120,7 +129,8 @@ void main() {
 
   group('collectCoverage', () {
     test(
-      'reports each line as package:coverage does, leaving out dart:',
+      'reports each line and branch as package:coverage does, leaving out '
+      'dart:',
       () async {
         expect(await runner.collectCoverage(vm.httpUri), {
           'type': 'CodeCoverage',
@@ -128,19 +138,42 @@ void main() {
             {
               'source': 'package:pkg/a.dart',
               'hits': [5, 1, 7, 0],
+              'branchHits': [5, 1, 7, 0],
             },
           ],
         });
       },
     );
 
-    test('asks for every library, by line, compiled or not', () async {
+    test('reports no branches for a script the VM recorded none in', () async {
+      vm.handlers['getSourceReport'] = () {
+        final report = _oneScriptReport();
+        for (final range in report['result']['ranges'] as List) {
+          (range as Map).remove('branchCoverage');
+        }
+        return report;
+      };
+
+      expect(await runner.collectCoverage(vm.httpUri), {
+        'type': 'CodeCoverage',
+        'coverage': [
+          {
+            'source': 'package:pkg/a.dart',
+            'hits': [5, 1, 7, 0],
+          },
+        ],
+      });
+    });
+
+    test('asks for lines and branches of every library, by line, compiled or '
+        'not', () async {
       await runner.collectCoverage(vm.httpUri);
 
       final request = vm.requests['getSourceReport']!;
       expect(request['libraryFilters'], isNull);
       expect(request['reportLines'], isTrue);
       expect(request['forceCompile'], isTrue);
+      expect(request['reports'], ['Coverage', 'BranchCoverage']);
     });
 
     test('reports an isolate group once', () async {

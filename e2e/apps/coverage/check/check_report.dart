@@ -6,13 +6,14 @@ import 'package:runfiles/runfiles.dart';
 /// `//coverage/...` (the first argument) against the fixture's sources: it
 /// covers exactly the sources the other arguments name, by their paths in the
 /// workspace, each line of one marked `// covered` has hits and each marked
-/// `// uncovered` has none.
+/// `// uncovered` has none, each line marked `// branch taken` starts a block
+/// that ran and each marked `// branch not taken` only blocks that did not.
 void main(List<String> args) {
   if (args.length < 2) {
     stderr.writeln('usage: check_report <lcov report> <source>...');
     exit(2);
   }
-  final report = _parse(File(args.first).readAsLinesSync());
+  final (lines: report, :branches) = _parse(File(args.first).readAsLinesSync());
   final expected = args.skip(1).toSet();
   final runfiles = Runfiles.create();
   final problems = <String>[];
@@ -26,6 +27,7 @@ void main(List<String> args) {
   for (final path in expected) {
     final lines = File(runfiles.rlocation('_main/$path')).readAsLinesSync();
     final hits = report[path] ?? const {};
+    final taken = branches[path] ?? const {};
     for (var i = 0; i < lines.length; i++) {
       final line = i + 1;
       final count = hits[line];
@@ -36,6 +38,18 @@ void main(List<String> args) {
         final found = count ?? 'no entry';
         problems.add('$path:$line should be reported uncovered, has $found');
       }
+      final branch = taken[line];
+      if (lines[i].endsWith('// branch taken') &&
+          (branch == null || branch == 0)) {
+        final found = branch ?? 'no branch';
+        problems.add('$path:$line should start a block that ran, has $found');
+      }
+      if (lines[i].endsWith('// branch not taken') && branch != 0) {
+        final found = branch ?? 'no branch';
+        problems.add(
+          '$path:$line should start only blocks that never ran, has $found',
+        );
+      }
     }
   }
   if (problems.isNotEmpty) {
@@ -45,19 +59,30 @@ void main(List<String> args) {
   stdout.writeln('coverage report matches the fixture');
 }
 
-/// Hits by line, by source file.
-Map<String, Map<int, int>> _parse(List<String> lcov) {
-  final report = <String, Map<int, int>>{};
-  Map<int, int>? current;
+/// Hits by line, and branch hits by line, by source file.
+({Map<String, Map<int, int>> lines, Map<String, Map<int, int>> branches})
+_parse(List<String> lcov) {
+  final lines = <String, Map<int, int>>{};
+  final branches = <String, Map<int, int>>{};
+  Map<int, int>? currentLines;
+  Map<int, int>? currentBranches;
   for (final line in lcov) {
     if (line.startsWith('SF:')) {
-      current = report.putIfAbsent(line.substring(3), () => {});
-    } else if (line.startsWith('DA:') && current != null) {
+      currentLines = lines.putIfAbsent(line.substring(3), () => {});
+      currentBranches = branches.putIfAbsent(line.substring(3), () => {});
+    } else if (line.startsWith('DA:') && currentLines != null) {
       final [number, count, ...] = line.substring(3).split(',');
-      current[int.parse(number)] = int.parse(count);
+      currentLines[int.parse(number)] = int.parse(count);
+    } else if (line.startsWith('BRDA:') && currentBranches != null) {
+      // `BRDA:<line>,<block>,<branch>,<count>`; `-` for a block never reached.
+      final [number, _, _, count] = line.substring(5).split(',');
+      final at = int.parse(number);
+      final hits = count == '-' ? 0 : int.parse(count);
+      currentBranches[at] = (currentBranches[at] ?? 0) + hits;
     } else if (line == 'end_of_record') {
-      current = null;
+      currentLines = null;
+      currentBranches = null;
     }
   }
-  return report;
+  return (lines: lines, branches: branches);
 }

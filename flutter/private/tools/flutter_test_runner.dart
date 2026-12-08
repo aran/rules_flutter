@@ -12,8 +12,9 @@
 /// Coverage: under `bazel coverage` ([CoverageRun]) the spawn switches to
 /// `--vm-service-port=0`. The runner pulls the VM service URI from
 /// flutter_tester's stdout and, once the suite has run and before it is told to
-/// close, collects line coverage over the VM service JSON-RPC, which rules_dart's
-/// `coverage_converter` then turns into the LCOV tracefile Bazel merges.
+/// close, collects line and branch coverage over the VM service JSON-RPC,
+/// which rules_dart's `coverage_converter` then turns into the LCOV tracefile
+/// Bazel merges.
 ///
 /// CPU: a test's attempt records the CPU the runner and the processes it
 /// waited for used, flutter_tester's included, as an undeclared output
@@ -877,10 +878,10 @@ final class DialBackTimedOut extends DialBack {
 // ---------------------------------------------------------------------------
 // Coverage support.
 
-/// A run under `bazel coverage`: the VM's line coverage of the program,
-/// collected over flutter_tester's VM service into a scratch directory, and
-/// converted by rules_dart's `coverage_converter` into the LCOV tracefile in
-/// `COVERAGE_DIR` that Bazel's coverage runner merges.
+/// A run under `bazel coverage`: the VM's line and branch coverage of the
+/// program, collected over flutter_tester's VM service into a scratch
+/// directory, and converted by rules_dart's `coverage_converter` into the
+/// LCOV tracefile in `COVERAGE_DIR` that Bazel's coverage runner merges.
 ///
 /// The converter names each file by its workspace path and reports only the
 /// files Bazel instruments (`COVERAGE_MANIFEST`), which is how
@@ -943,12 +944,14 @@ class CoverageRun {
   }
 }
 
-/// Collects the line coverage of every isolate group the VM service lists,
-/// as `package:coverage`'s `collect` reports it:
-/// `{"type": "CodeCoverage", "coverage": [{"source": <uri>, "hits":
-/// [line, count, ...]}]}`, a line that ran counted once and one that did not
-/// as 0. `dart:` libraries are left out; which of the rest are reported is
-/// the converter's to decide, from what Bazel instruments.
+/// Collects the line and branch coverage of every isolate group the VM
+/// service lists, as `package:coverage`'s `collect(..., branchCoverage: true)`
+/// reports it: `{"type": "CodeCoverage", "coverage": [{"source": <uri>,
+/// "hits": [line, count, ...], "branchHits": [line, count, ...]}]}`, a line
+/// that ran counted once and one that did not as 0. A branch is a line where
+/// the VM records a block starting, counted the same way. `dart:` libraries
+/// are left out; which of the rest are reported is the converter's to decide,
+/// from what Bazel instruments.
 ///
 /// Public so `flutter_test_runner_test.dart` can drive it against a fake VM
 /// service; nothing else in this script calls it from outside [main].
@@ -977,7 +980,7 @@ Future<Map<String, Object?>> collectCoverage(Uri httpUri) async {
       if (group != null && !groups.add(group)) continue;
       final report = await rpc.call('getSourceReport', {
         'isolateId': ref['id'] as String,
-        'reports': const ['Coverage'],
+        'reports': const ['Coverage', 'BranchCoverage'],
         // Every function, run or not, so a line that never ran is reported
         // as such rather than left out; by line rather than token position.
         'forceCompile': true,
@@ -991,38 +994,47 @@ Future<Map<String, Object?>> collectCoverage(Uri httpUri) async {
   }
 }
 
-/// [report]'s line coverage, one entry per script.
+/// [report]'s line and branch coverage, one entry per script.
 List<Map<String, Object?>> _hitEntries(Map<String, dynamic> report) {
   final scripts = (report['scripts'] as List?) ?? const [];
   final ranges = (report['ranges'] as List?) ?? const [];
   final uris = [for (final s in scripts) (s as Map)['uri'] as String];
-  final byScript = <int, Map<int, int>>{};
+  final byScript = <int, ({Map<int, int> lines, Map<int, int> branches})>{};
   for (final range in ranges) {
     final scriptIndex = (range as Map)['scriptIndex'] as int;
     if (uris[scriptIndex].startsWith('dart:')) continue;
-    final coverage = (range['coverage'] as Map?)?.cast<String, dynamic>();
-    if (coverage == null) continue;
-    final lines = byScript.putIfAbsent(scriptIndex, () => {});
-    for (final line in (coverage['hits'] as List?)?.cast<int>() ?? const []) {
-      lines[line] = 1;
-    }
-    for (final line in (coverage['misses'] as List?)?.cast<int>() ?? const []) {
-      lines.putIfAbsent(line, () => 0);
-    }
+    final script = byScript.putIfAbsent(
+      scriptIndex,
+      () => (lines: {}, branches: {}),
+    );
+    _count(script.lines, range['coverage'] as Map?);
+    _count(script.branches, range['branchCoverage'] as Map?);
   }
+  List<int> flattened(Map<int, int> counts) => [
+    for (final line in counts.keys.toList()..sort()) ...[line, counts[line]!],
+  ];
   return [
-    for (final MapEntry(key: index, value: lines) in byScript.entries)
+    for (final MapEntry(key: index, value: (:lines, :branches))
+        in byScript.entries)
       if (lines.isNotEmpty)
         {
           'source': uris[index],
-          'hits': [
-            for (final line in lines.keys.toList()..sort()) ...[
-              line,
-              lines[line],
-            ],
-          ],
+          'hits': flattened(lines),
+          if (branches.isNotEmpty) 'branchHits': flattened(branches),
         },
   ];
+}
+
+/// Counts each line of a range's [coverage] (`{hits: [...], misses: [...]}`)
+/// into [counts]: once if any range ran it, 0 if none did.
+void _count(Map<int, int> counts, Map? coverage) {
+  if (coverage == null) return;
+  for (final line in (coverage['hits'] as List?)?.cast<int>() ?? const []) {
+    counts[line] = 1;
+  }
+  for (final line in (coverage['misses'] as List?)?.cast<int>() ?? const []) {
+    counts.putIfAbsent(line, () => 0);
+  }
 }
 
 Future<WebSocket> _connectVmServiceWebSocket(Uri httpUri) {
