@@ -11,14 +11,13 @@ import 'digest_probe.dart';
 /// `bazel vendor` makes a pub package vendored as it would be fetched.
 ///
 /// **The property:** a hosted pub package's source repository, and a Flutter
-/// SDK package's, link their files in from a repository of their own. A
-/// vendored source repository is never fetched again, so nothing but its BUILD
-/// file can make Bazel set up that files repository in a new output base
-/// before the repository's globs read through the links; a glob that reads
-/// first finds no file (`lib/**` matches nothing). So a build from the
-/// vendored directory, in an output base that has never fetched anything,
-/// after the output base that vendored is deleted, sees each package's
-/// sources, and no vendored link names the output base that vendored.
+/// SDK package's, name their files by label where a repository of their own
+/// holds them, and link none in. A vendored source repository is never fetched
+/// again, so its labels are what make Bazel set up that files repository in a
+/// new output base. So a build from the vendored directory, in an output base
+/// that has never fetched anything, after the output base that vendored is
+/// deleted, sees each package's sources, and the vendored source repository
+/// holds no link, which would name the output base that vendored.
 ///
 /// The web SDK's repository is the same: it links its `web-sdk/` and
 /// `dart-sdk/` trees in from the repository of the host's archives, so its
@@ -26,8 +25,8 @@ import 'digest_probe.dart';
 /// from the vendored directory sees the web SDK's files.
 ///
 /// The bytes come from a distdir and a `file://` registry, as the other pub
-/// tests have them, and the build of a package is a query of its `srcs`: the
-/// glob is what reads through the links.
+/// tests have them, and the build of a package is a query of the files of its
+/// `srcs`, which its files repository's glob finds.
 void main() {
   const hostedRepo = 'hosted';
   const sdkRepo = 'sdk';
@@ -174,7 +173,9 @@ void main() {
       'query',
       '--vendor_dir=$vendor',
       ...common,
-      targets.map((target) => 'labels(srcs, $target)').join(' + '),
+      targets
+          .map((target) => 'labels(srcs, labels(srcs, $target))')
+          .join(' + '),
     ]);
 
     // The same output base, whose repositories are now set up.
@@ -204,34 +205,28 @@ void main() {
     (hostedRepo, 'sample', ''),
     (sdkRepo, 'integration_test', 'packages/integration_test'),
   ]) {
-    test('$package: its BUILD file begins with the load that sets up its '
-        'files repository', () {
-      final build = File(p.join(source(repo).path, 'BUILD.bazel'));
-      final first = build.readAsLinesSync().first;
+    test('$package: its BUILD file names its files in its files '
+        'repository', () {
+      final build = File(
+        p.join(source(repo).path, 'BUILD.bazel'),
+      ).readAsStringSync();
       expect(
-        first,
+        build,
         allOf(
-          startsWith('load("@@'),
-          endsWith('//$files:pub_files.bzl", "FILES")'),
+          matches(RegExp('"@@[^"]*//$files:lib_srcs"')),
+          isNot(contains('glob(')),
         ),
-        reason: 'the first line of ${build.path}',
+        reason: build,
       );
     });
 
     test(
-      '$package: no vendored link names the output base that vendored',
+      '$package: the vendored repository holds no link',
       () {
         final links = source(
           repo,
-        ).listSync(followLinks: false).whereType<Link>().toList();
-        expect(links, isNotEmpty, reason: '$repo links nothing in');
-        for (final link in links) {
-          expect(
-            p.isAbsolute(link.targetSync()),
-            isFalse,
-            reason: '${link.path} names ${link.targetSync()}',
-          );
-        }
+        ).listSync(recursive: true, followLinks: false).whereType<Link>();
+        expect(links.map((l) => '${l.path} -> ${l.targetSync()}'), isEmpty);
       },
       skip: Platform.isWindows ? 'symbolic links need privileges' : false,
     );
@@ -240,7 +235,7 @@ void main() {
       expect(built.succeeded, isTrue, reason: '$built');
       expect(
         built.output,
-        contains('//:lib/$package.dart'),
+        contains('//$files:lib/$package.dart'),
         reason: 'the package target lists no source file:\n$built',
       );
     });

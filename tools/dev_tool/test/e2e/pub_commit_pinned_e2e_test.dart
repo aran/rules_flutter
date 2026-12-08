@@ -71,7 +71,7 @@ void main() {
     test('at the repository root, without the commits after it', () async {
       final load = await ws.loadSpoke('whole');
       expect(load.succeeded, isTrue, reason: '$load');
-      final dir = await ws.spokeDirectory('whole');
+      final dir = await ws.filesDirectory('whole');
       expect(File(p.join(dir.path, 'pubspec.yaml')).existsSync(), isTrue);
       expect(
         File(p.join(dir.path, 'lib', 'src', 'whole_impl.dart')).existsSync(),
@@ -85,7 +85,7 @@ void main() {
         'repository is there', () async {
       final load = await ws.loadSpoke('inner');
       expect(load.succeeded, isTrue, reason: '$load');
-      final dir = await ws.spokeDirectory('inner');
+      final dir = await ws.filesDirectory('inner');
       expect(File(p.join(dir.path, 'pubspec.yaml')).existsSync(), isTrue);
       expect(File(p.join(dir.path, 'lib', 'inner.dart')).existsSync(), isTrue);
       expect(Directory(p.join(dir.path, 'packages')).existsSync(), isFalse);
@@ -101,7 +101,7 @@ void main() {
         expect(hub.stdout, contains('@pubhub//:sibling'));
         final load = await ws.loadSpoke('sibling');
         expect(load.succeeded, isTrue, reason: '$load');
-        final sibling = await ws.spokeDirectory('sibling');
+        final sibling = await ws.filesDirectory('sibling');
         expect(
           File(p.join(sibling.path, 'lib', 'sibling.dart')).existsSync(),
           isTrue,

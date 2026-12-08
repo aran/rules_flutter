@@ -647,11 +647,39 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
             for n in sorted(built.keys()) + other
         }
 
+    # One SDK of each framework, by the prefix of its repositories.
+    reps = _framework_representatives(sdks, prefixes)
+
+    # The releases whose source packages are declared, by version.
+    source_packages = {}
+
+    def sdk_package_files(name, prefix):
+        # The files root of a Flutter SDK package of the framework of
+        # `prefix`: `packages/<name>` of its release's source, or None for
+        # a framework source, whose package is its directory there, or for
+        # a release without the package.
+        sdk = reps[prefix][0]
+        if not sdk.version or sdk.framework or name not in flutter_sdk_packages(sdk.version):
+            return None
+        return _source_package(source_packages, sdk.version, name)
+
+    def roots(prefix):
+        # Where each built package's root is, as the index of `prefix` reads
+        # it: its files repository's root, or for a `path` package or one of
+        # a framework source, its source repository, which links the
+        # package's directory.
+        out = {name: pub_files_label(files_repo(name)) for name in sorted(plan.hosted.keys()) + sorted(plan.git.keys())}
+        out.update({name: repo_label(source_repo(name)) for name in plan.built})
+        for name in from_source:
+            out[name] = sdk_package_files(name, prefix) or repo_label(source_repo(name, prefix))
+        return out
+
     flutter_pub_index(
         name = INDEX_REPO,
         via_hub = multi,
         sdk_hubs = {n: _hub_listing(hub_packages, n) for n in sdk_packages},
         sources = sources(SPOKE_PREFIX),
+        roots = roots(SPOKE_PREFIX),
         **index_attrs
     )
     for prefix in sorted({p: True for p in prefixes.values() if p != SPOKE_PREFIX}.keys()):
@@ -661,6 +689,7 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
             sdk_prefix = prefix,
             via_hub = False,
             sources = sources(prefix),
+            roots = roots(prefix),
             **index_attrs
         )
 
@@ -703,14 +732,10 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
     # package is built from its archive, `flutter/ext/` overlays (keyed
     # `<package>/0.0.0`) and library repository included. `package:flutter` has
     # a rule of its own (its shaders are declared in no pubspec).
-    reps = _framework_representatives(sdks, prefixes)
 
     # The packages with an Apple repository: a Flutter SDK package has one per
     # framework.
     apple_packages = {}
-
-    # The releases whose source packages are declared, by version.
-    source_packages = {}
 
     swift_packages = "@{}//:{}".format(SWIFT_PACKAGES_REPO, SWIFT_PACKAGES_FILE)
     for name, u in sorted(plan.unsupplied.items()):
@@ -742,7 +767,7 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
                 index = index_label(prefix),
             )
 
-    def spoke(name, version, prefix = SPOKE_PREFIX):
+    def spoke(name, version, prefix = SPOKE_PREFIX, files = None):
         # Every built package's library repository and Apple repository.
         flutter_pub_library_repo(name = library_repo(name, prefix), package_name = name, prefix = prefix, index = index_label(prefix))
         flutter_apple_plugin_repo(
@@ -750,6 +775,7 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
             package_name = name,
             version = version,
             source = repo_label(source_repo(name, prefix)),
+            files = files,
             swift_packages = swift_packages,
         )
         apple_packages[name] = True
@@ -776,7 +802,7 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
         )
 
     for name, pkg in sorted(plan.hosted.items()):
-        spoke(name, pkg.version)
+        spoke(name, pkg.version, files = pub_files_label(files_repo(name)))
         pub_archive_files(
             name = files_repo(name),
             package_name = name,
@@ -794,7 +820,7 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
         # url is resolved against the lock's directory; any other leaves the
         # lock out, so editing the lock does not refetch the package.
         e = pkg.entry
-        spoke(name, e.version)
+        spoke(name, e.version, files = pub_files_label(files_repo(name)))
         pub_git_files(
             name = files_repo(name),
             package_name = name,
@@ -823,17 +849,13 @@ def _declare_pub_packages(module_ctx, tags, settings, annotations, sdks, user_ov
     for name, s in sorted(from_source.items()):
         for prefix, sharers in reps.items():
             sdk = sharers[0]
-            spoke(name, s.version, prefix)
-            files = None
+            files = sdk_package_files(name, prefix)
+            spoke(name, s.version, prefix, files)
             unusable = ""
-            if sdk.version and not sdk.framework:
-                packages = flutter_sdk_packages(sdk.version)
-                if name in packages:
-                    files = _source_package(source_packages, sdk.version, name)
-                else:
-                    # Only a build of this SDK fails: another SDK may
-                    # have the package.
-                    unusable = missing_sdk_package_message(name, sdk.version)
+            if sdk.version and not sdk.framework and not files:
+                # Only a build of this SDK fails: another SDK may have the
+                # package.
+                unusable = missing_sdk_package_message(name, sdk.version)
             flutter_pub_package(
                 name = source_repo(name, prefix),
                 files = files,

@@ -4,8 +4,8 @@ named in `build_from_pubspec`, or a Flutter SDK package built from the pinned
 Flutter source.
 
 For each such package in a Flutter app's pubspec.lock this rule:
-  1. Links in the package's files, which a repository of their own holds
-     (`files`): a hosted package's archive, checked against `pubspec.lock`'s
+  1. Names the package's files, which a repository of their own holds
+     (`files`), by label, linking none of them: a hosted package's archive, checked against `pubspec.lock`'s
      digest, as rules_dart's `pub_archive_files` fetches it for its own
      `pub_lock_package`; a git package (`source: git`) at the lock's
      `resolved-ref`, laid out as pub lays it out, by rules_dart's
@@ -14,10 +14,14 @@ For each such package in a Flutter app's pubspec.lock this rule:
      `packages/<name>` of the toolchain's pinned Flutter source tarball, by
      `flutter_source_packages`. Kept apart, the files are stored once in Bazel's
      repository cache however often the Starlark generating the build
-     changes. A `path` package (`lock` set) is its directory, linked
-     (`fetch_local_package`), and a package of a framework source
-     (`framework_json`) its directory there. Everything after this step is the
-     same.
+     changes, and this repository, which reads only them and its attributes,
+     is taken from the cache too (`_repo_metadata`). A glob cannot reach
+     across repositories, so each file the build names is listed from the
+     files repository's tree, which is watched. A `path` package (`lock` set)
+     is its directory, linked (`fetch_local_package`), and a package of a
+     framework source (`framework_json`) its directory there; an overlay,
+     which names the package's files by path, has them linked too. Everything
+     after this step is the same.
   2. Reads the package's pubspec.yaml, as pub does (rules_dart's `read_pubspec`).
   3. Projects `flutter.plugin.platforms` via `flutter_plugin_block`.
   4. Finds each Apple platform's library: the plugin's `Package.swift`
@@ -60,9 +64,9 @@ load("//flutter/private:android_plugin_maven.bzl", "MAVEN_DEPS_FILE", "parse_gra
 load("//flutter/private:apple_plugin_repo.bzl", "APPLE_PLUGIN_FILE", "apple_library_label")
 load("//flutter/private:asset_variants.bzl", "variant_scale")
 load("//flutter/private:cmake_link_libraries.bzl", "parse_cmake_link_libraries")
-load("//flutter/private:constants.bzl", "OTHER_PACKAGES_ASSETS", "PLUGIN_PLATFORMS")
+load("//flutter/private:constants.bzl", "PLUGIN_PLATFORMS")
 load("//flutter/private:failing_targets.bzl", "FAILING_TARGETS_LOAD", "failing_targets", "write_failing_build")
-load("//flutter/private:flutter_pub_index.bzl", "MEMBER_DART", "MEMBER_FILE", "MEMBER_FLUTTER", "MEMBER_OVERLAY", "MEMBER_STUB", "library_label", "owner_prefix", "read_index", "source_file", "source_repo")
+load("//flutter/private:flutter_pub_index.bzl", "MEMBER_DART", "MEMBER_FILE", "MEMBER_FLUTTER", "MEMBER_OVERLAY", "MEMBER_STUB", "library_label", "owner_prefix", "package_root_file", "read_index", "source_file", "source_repo")
 load("//flutter/private:flutter_pubspec.bzl", "flutter_assets_block", "flutter_licenses_block", "flutter_manifest_errors", "flutter_plugin_block")
 load("//flutter/private:framework_source.bzl", "NEVER_LINKED", "dependency_constraint_message", "link_framework_package", "locked_versions", "unusable_message")
 load("//flutter/private:gradle_script.bzl", "gradle_applied_scripts", "gradle_statements", "parse_gradle_properties")
@@ -91,9 +95,6 @@ _DESKTOP_SRC_EXTENSIONS = ("cc", "cpp", "c", "h", "hh", "hpp")
 # Kotlin/Java source extensions for Android plugin libraries.
 _ANDROID_SRC_EXTENSIONS = ("kt", "java")
 
-# Where the font files of other packages a package's pubspec names are linked.
-_OTHER_PACKAGES_FONTS = "_fonts_of_other_packages"
-
 # The extensions of the files a shader may `#include`, and of shaders.
 _SHADER_SOURCE_EXTENSIONS = (".glsl", ".frag", ".vert")
 
@@ -107,44 +108,87 @@ _WRITTEN = [
     APPLE_PLUGIN_FILE,
     MAVEN_DEPS_FILE,
     PUBSPEC_DEPENDENCIES,
-    _OTHER_PACKAGES_FONTS,
-    OTHER_PACKAGES_ASSETS,
     "android",
 ]
 
-def _has_files_under(ctx, relative_path, extensions = None):
-    """Check `<package>/<relative_path>` for source files.
+# The most directories a package's walk visits: a link to an ancestor would
+# otherwise walk for ever.
+_MAX_WALK = 100000
 
-    Returns True if the directory exists and contains at least one file
-    matching one of `extensions` (any file when `extensions` is None).
-    `ctx.path(p).readdir()` is the documented repo-rule way to walk a
-    directory; recursing in Starlark keeps the logic local instead of
-    forking out to `find`.
+def _package_files(root, label_prefix, android_prefix, local):
+    """A package's files, which the repository reads and its BUILD files name.
+
+    Args:
+        root: The `path` of the package's root.
+        label_prefix: What a path in the package is prefixed with to name it
+            in the repository's root BUILD file.
+        android_prefix: What a path below `android/` is prefixed with, once
+            `android/` is stripped, to name it in `android/BUILD.bazel`; None
+            when it keeps `android/` and takes `label_prefix`.
+        local: Whether the files are a local package's, linked into this
+            repository, rather than a files repository's.
+
+    Returns:
+        `struct(root, local, member_files, path, label, android_label,
+        files_under)`. `member_files` is the `files` rules_dart's
+        `make_pub_member_build_content` takes: `label_prefix`, or "" for
+        a local package.
+        `path(rel)` is the `path` of `rel`; `label(rel)` its label in the root
+        BUILD file, `android_label(rel)` in `android/BUILD.bazel`;
+        `files_under(rel, extensions, exclude)` the paths of the files below
+        `rel`, sorted, with one of `extensions` (any, when None), leaving out
+        those below a directory of `exclude`. As a glob does, the walk does
+        not enter a directory with a BUILD file of its own.
     """
-    root = ctx.path(relative_path)
-    if not root.exists:
-        return False
 
-    stack = [root]
-    for _ in range(10000):  # bound the walk; pub packages are not deep
-        if not stack:
-            break
-        d = stack.pop()
-        if not d.exists:
-            continue
-        for entry in d.readdir():
-            if entry.is_dir:
-                stack.append(entry)
-            else:
-                if extensions == None:
-                    return True
-                name = entry.basename
-                ext = name.rsplit(".", 1)[-1] if "." in name else ""
-                if ext in extensions:
-                    return True
-    return False
+    def path(rel):
+        return root if rel in ("", ".") else root.get_child(rel)
 
-def _detect_apple_source_dirs(ctx, package_name, platform, shared_darwin_source):
+    def label(rel):
+        return label_prefix + rel
+
+    def android_label(rel):
+        if android_prefix == None:
+            return label(rel)
+        return android_prefix + rel.removeprefix("android/")
+
+    def files_under(rel, extensions = None, exclude = []):
+        top = path(rel)
+        if not top.exists or not top.is_dir:
+            return []
+        found = []
+        pending = [(top, rel)]
+        for _ in range(_MAX_WALK):
+            if not pending:
+                return sorted(found)
+            directory, directory_rel = pending.pop()
+            children = directory.readdir()
+            if directory_rel != rel and [c for c in children if c.basename in ("BUILD", "BUILD.bazel")]:
+                continue
+            for child in children:
+                child_rel = directory_rel + "/" + child.basename if directory_rel else child.basename
+                if child.is_dir:
+                    if child_rel not in exclude:
+                        pending.append((child, child_rel))
+                elif extensions == None or child.basename.rsplit(".", 1)[-1] in extensions:
+                    found.append(child_rel)
+        fail("{}: walked {} directories below {} without reaching the end; does a link lead to an ancestor?".format(root, _MAX_WALK, rel or "the package root"))
+
+    return struct(
+        root = root,
+        local = local,
+        member_files = "" if local else label_prefix,
+        path = path,
+        label = label,
+        android_label = android_label,
+        files_under = files_under,
+    )
+
+def _has_files_under(pkg, relative_path, extensions = None):
+    """Whether the package has a file below `relative_path`, with one of `extensions` (any when None)."""
+    return bool(pkg.files_under(relative_path, extensions))
+
+def _detect_apple_source_dirs(pkg, package_name, platform, shared_darwin_source):
     """List Apple source directory globs for the given platform.
 
     Returns the relative-to-package-root directories that contain Apple
@@ -154,35 +198,36 @@ def _detect_apple_source_dirs(ctx, package_name, platform, shared_darwin_source)
 
     # Modern SwiftPM layout: <platform>/<pkg>/Sources/<pkg>/...
     swiftpm_dir = "{plat}/{pkg}/Sources/{pkg}".format(plat = platform, pkg = package_name)
-    if _has_files_under(ctx, swiftpm_dir, _APPLE_SRC_EXTENSIONS):
+    if _has_files_under(pkg, swiftpm_dir, _APPLE_SRC_EXTENSIONS):
         candidates.append(swiftpm_dir)
 
     # Shared darwin source layout: darwin/Classes/...
     if shared_darwin_source:
         darwin_dir = "darwin/Classes"
-        if _has_files_under(ctx, darwin_dir, _APPLE_SRC_EXTENSIONS):
+        if _has_files_under(pkg, darwin_dir, _APPLE_SRC_EXTENSIONS):
             candidates.append(darwin_dir)
 
         # Legacy darwin SwiftPM (older path_provider_foundation versions).
         darwin_swiftpm_dir = "darwin/{pkg}/Sources/{pkg}".format(pkg = package_name)
-        if _has_files_under(ctx, darwin_swiftpm_dir, _APPLE_SRC_EXTENSIONS):
+        if _has_files_under(pkg, darwin_swiftpm_dir, _APPLE_SRC_EXTENSIONS):
             candidates.append(darwin_swiftpm_dir)
 
     # Legacy split layout: <platform>/Classes/...
     legacy_dir = "{plat}/Classes".format(plat = platform)
-    if _has_files_under(ctx, legacy_dir, _APPLE_SRC_EXTENSIONS):
+    if _has_files_under(pkg, legacy_dir, _APPLE_SRC_EXTENSIONS):
         candidates.append(legacy_dir)
 
     return candidates
 
-def _apple_manifests(ctx, platform, shared_darwin_source):
+def _apple_manifests(ctx, pkg, platform, shared_darwin_source):
     """The `Package.swift` files of a plugin's Apple side for `platform`.
 
     Each `<platform>/<dir>/Package.swift`, and `darwin/<dir>/` for a shared
     darwin plugin.
 
     Args:
-        ctx: The repository context, with the plugin extracted at its root.
+        ctx: The repository context.
+        pkg: The plugin's files (`_package_files`).
         platform: `"macos"` or `"ios"`.
         shared_darwin_source: Whether the plugin's pubspec sets
             `sharedDarwinSource` for `platform`.
@@ -194,7 +239,7 @@ def _apple_manifests(ctx, platform, shared_darwin_source):
     manifests = []
     roots = [platform] + (["darwin"] if shared_darwin_source else [])
     for root in roots:
-        root_path = ctx.path(root)
+        root_path = pkg.path(root)
         if not root_path.exists:
             continue
         for entry in root_path.readdir():
@@ -209,16 +254,16 @@ def _apple_manifests(ctx, platform, shared_darwin_source):
             ))
     return manifests
 
-def _apple_manifest_dir(ctx, platform, shared_darwin_source):
+def _apple_manifest_dir(ctx, pkg, platform, shared_darwin_source):
     """The directory of the plugin's `Package.swift` for `platform`, or "".
 
     As Flutter looks for it: `<platform>/<plugin>/`, or `darwin/<plugin>/`
     when the pubspec sets `sharedDarwinSource`.
     """
     directory = "{}/{}".format("darwin" if shared_darwin_source else platform, ctx.attr.package_name)
-    return directory if ctx.path(directory + "/Package.swift").exists else ""
+    return directory if pkg.path(directory + "/Package.swift").exists else ""
 
-def _builds_apple_library(ctx, platform, info):
+def _builds_apple_library(ctx, pkg, platform, info):
     """Whether Flutter builds the plugin's `platform` code into the app.
 
     A plugin class's code is compiled with the app, and so is an FFI plugin's
@@ -228,7 +273,7 @@ def _builds_apple_library(ctx, platform, info):
     if info.get("pluginClass", ""):
         return True
     shared_darwin = info.get("sharedDarwinSource", False) == True
-    return info.get("ffiPlugin", False) == True and bool(_apple_manifest_dir(ctx, platform, shared_darwin))
+    return info.get("ffiPlugin", False) == True and bool(_apple_manifest_dir(ctx, pkg, platform, shared_darwin))
 
 def _swiftpm_path_dependencies_message(package_name, platform, manifests):
     """Why a plugin's SwiftPM package cannot be built, when it depends on a directory outside the plugin, or "".
@@ -267,7 +312,7 @@ def _swiftpm_path_dependencies_message(package_name, platform, manifests):
             ))
     return ""
 
-def _detect_apple_include_dirs(ctx, source_dirs, package_name):
+def _detect_apple_include_dirs(pkg, source_dirs, package_name):
     """Collect SwiftPM-canonical public-header directories for the given Apple sources.
 
     SwiftPM's `publicHeadersPath: "include"` (the default) places public
@@ -283,15 +328,15 @@ def _detect_apple_include_dirs(ctx, source_dirs, package_name):
     include_dirs = []
     for src_dir in source_dirs:
         include_root = src_dir + "/include"
-        include_root_path = ctx.path(include_root)
+        include_root_path = pkg.path(include_root)
         if include_root_path.exists:
             include_dirs.append(include_root)
             nested = include_root + "/" + package_name
-            if ctx.path(nested).exists:
+            if pkg.path(nested).exists:
                 include_dirs.append(nested)
     return include_dirs
 
-def _detect_apple_privacy_manifests(ctx, source_dirs):
+def _detect_apple_privacy_manifests(pkg, source_dirs):
     """Find each plugin source dir's `PrivacyInfo.xcprivacy` file.
 
     Apple requires every framework to ship a privacy manifest since
@@ -318,23 +363,23 @@ def _detect_apple_privacy_manifests(ctx, source_dirs):
             src_dir + "/PrivacyInfo.xcprivacy",
             src_dir + "/Resources/PrivacyInfo.xcprivacy",
         ):
-            if ctx.path(relpath).exists:
+            if pkg.path(relpath).exists:
                 manifests[relpath] = True
     return sorted(manifests.keys())
 
-def _detect_desktop_source_dir(ctx, platform):
+def _detect_desktop_source_dir(pkg, platform):
     """Return the Linux/Windows source dir if it contains C/C++ files.
 
     Pub plugins put Linux sources at `linux/` and Windows sources at
     `windows/`. We surface a single source dir per platform (the
     plugin's own conventions); subdirectories like `linux/include/` are
-    swept by the resulting glob.
+    swept by `_desktop_sources`.
     """
-    if _has_files_under(ctx, platform, _DESKTOP_SRC_EXTENSIONS):
+    if _has_files_under(pkg, platform, _DESKTOP_SRC_EXTENSIONS):
         return platform
     return ""
 
-def _read_desktop_link_libraries(ctx, platform):
+def _read_desktop_link_libraries(ctx, pkg, platform):
     """Parse the system libraries the plugin's `<platform>/CMakeLists.txt` links.
 
     Returns the result of `parse_cmake_link_libraries`: linker flags and the
@@ -344,7 +389,7 @@ def _read_desktop_link_libraries(ctx, platform):
     builds everywhere else.
     """
     path = platform + "/CMakeLists.txt"
-    p = ctx.path(path)
+    p = pkg.path(path)
     if not p.exists:
         return parse_cmake_link_libraries("", platform, path)
     return parse_cmake_link_libraries(ctx.read(p), platform, path)
@@ -358,17 +403,17 @@ def _format_link_attrs(link):
         attrs += "    link_errors = %s,\n" % repr(link.errors)
     return attrs
 
-def _detect_android_source_dir(ctx):
+def _detect_android_source_dir(pkg):
     """Return the Android source dir if it contains Kotlin/Java files.
 
     Pub plugins use the standard Android directory layout
     `android/src/main/{kotlin,java}/`.
     """
-    if _has_files_under(ctx, "android/src/main", _ANDROID_SRC_EXTENSIONS):
+    if _has_files_under(pkg, "android/src/main", _ANDROID_SRC_EXTENSIONS):
         return "android/src/main"
     return ""
 
-def _detect_android_resources(ctx):
+def _detect_android_resources(pkg):
     """True when the plugin ships Android resources at `android/src/main/res/`.
 
     The standard AGP resource location. Detected resources are compiled
@@ -376,7 +421,7 @@ def _detect_android_resources(ctx):
     plugin's `R` class resolves and the resources merge into the
     consuming APK — same as any Gradle-built Android library.
     """
-    return _has_files_under(ctx, "android/src/main/res")
+    return _has_files_under(pkg, "android/src/main/res")
 
 def parse_gradle_android_namespace(content):
     """Extract `android.namespace` from a Gradle build script.
@@ -464,7 +509,7 @@ def _java_package_message(package, source, name):
         problem,
     )
 
-def _android_gradle_script(ctx):
+def _android_gradle_script(pkg):
     """The plugin's Gradle build script: `android/build.gradle`, else its `.kts`.
 
     Gradle runs `build.gradle` when a project has both, so every reader of the
@@ -474,12 +519,12 @@ def _android_gradle_script(ctx):
         The path, or `None` when the plugin has neither.
     """
     for filename in ("android/build.gradle", "android/build.gradle.kts"):
-        p = ctx.path(filename)
+        p = pkg.path(filename)
         if p.exists:
             return p
     return None
 
-def _detect_android_namespace(ctx):
+def _detect_android_namespace(ctx, pkg):
     """Resolve the plugin's Android namespace the way AGP does.
 
     AGP determines a library's namespace from `android.namespace` in
@@ -489,17 +534,17 @@ def _detect_android_namespace(ctx):
     references like `R.drawable.ic_mic` only resolve when we use the
     same one. Returns empty string when the plugin declares neither.
     """
-    script = _android_gradle_script(ctx)
+    script = _android_gradle_script(pkg)
     if script:
         namespace = parse_gradle_android_namespace(ctx.read(script))
         if namespace:
             return namespace
-    manifest_path = ctx.path("android/src/main/AndroidManifest.xml")
+    manifest_path = pkg.path("android/src/main/AndroidManifest.xml")
     if manifest_path.exists:
         return parse_android_manifest_package(ctx.read(manifest_path))
     return ""
 
-def _detect_android_manifest(ctx):
+def _detect_android_manifest(pkg):
     """Return the plugin's `android/src/main/AndroidManifest.xml` path if present.
 
     AGP's `ManifestMerger2` combines each Android library's manifest into
@@ -513,22 +558,22 @@ def _detect_android_manifest(ctx):
     `manifest = "..."`. Returns the path relative to the spoke root, or
     empty when the plugin ships no manifest.
     """
-    if ctx.path("android/src/main/AndroidManifest.xml").exists:
+    if pkg.path("android/src/main/AndroidManifest.xml").exists:
         return "android/src/main/AndroidManifest.xml"
     return ""
 
-def _podspec(ctx, directory):
+def _podspec(ctx, pkg, directory):
     """The podspec in `directory`: `<package>.podspec`, else the only one there, else None."""
-    named = ctx.path("{}/{}.podspec".format(directory, ctx.attr.package_name))
+    named = pkg.path("{}/{}.podspec".format(directory, ctx.attr.package_name))
     if named.exists:
         return named
-    d = ctx.path(directory)
+    d = pkg.path(directory)
     if not d.exists:
         return None
     found = [f for f in d.readdir() if f.basename.endswith(".podspec")]
     return found[0] if len(found) == 1 else None
 
-def _platform_native_build(ctx, platform, info):
+def _platform_native_build(ctx, pkg, platform, info):
     """What builds the plugin's native code for `platform` that rules_flutter does not run, or "".
 
     Reads the platform's build file (see `unbuilt_native_code.bzl`) and the
@@ -536,42 +581,42 @@ def _platform_native_build(ctx, platform, info):
     """
     ffi_plugin = info.get("ffiPlugin", False) == True
     if platform == "android":
-        script = _android_gradle_script(ctx)
+        script = _android_gradle_script(pkg)
         path = "android/" + script.basename if script else ""
         mechanism = gradle_native_build(ctx.read(script), path) if script else ""
         build = "its Gradle build ({})".format(path) if script else "its Gradle build"
     elif platform in ("ios", "macos"):
         shared_darwin = info.get("sharedDarwinSource", False) == True
-        if _apple_manifest_dir(ctx, platform, shared_darwin):
+        if _apple_manifest_dir(ctx, pkg, platform, shared_darwin):
             # Flutter builds a plugin with a Package.swift with Swift Package
             # Manager, whatever its podspec runs and whether or not it is an
             # FFI plugin, and so does rules_flutter (`apple_plugin_repo.bzl`).
             return ""
         directory = "darwin" if shared_darwin else platform
-        podspec = _podspec(ctx, directory)
+        podspec = _podspec(ctx, pkg, directory)
         path = "{}/{}".format(directory, podspec.basename) if podspec else ""
         mechanism = podspec_native_build(ctx.read(podspec), path) if podspec else ""
         build = "its podspec ({})".format(path) if podspec else "its podspec"
     else:
         path = platform + "/CMakeLists.txt"
-        cmake = ctx.path(path)
+        cmake = pkg.path(path)
         mechanism = cmake_native_build(ctx.read(cmake), path) if cmake.exists else ""
         build = "its CMake build ({})".format(path)
     if not mechanism and ffi_plugin:
         mechanism = ffi_plugin_native_build(build)
     return mechanism
 
-def _podspec_dropped_fields(ctx, version, platform, info, pub_dependencies):
+def _podspec_dropped_fields(ctx, pkg, version, platform, info, pub_dependencies):
     """The message for what the platform's podspec adds that rules_flutter drops, or "".
 
     Only where the plugin is built from its podspec: one with a Package.swift
     is built from that.
     """
     shared_darwin = info.get("sharedDarwinSource", False) == True
-    if _apple_manifest_dir(ctx, platform, shared_darwin):
+    if _apple_manifest_dir(ctx, pkg, platform, shared_darwin):
         return ""
     directory = "darwin" if shared_darwin else platform
-    podspec = _podspec(ctx, directory)
+    podspec = _podspec(ctx, pkg, directory)
     if not podspec:
         return ""
     fields = podspec_dropped_fields(ctx.read(podspec), platform, pub_dependencies)
@@ -580,7 +625,7 @@ def _podspec_dropped_fields(ctx, version, platform, info, pub_dependencies):
     path = "{}/{}".format(directory, podspec.basename)
     return podspec_dropped_fields_message(ctx.attr.package_name, version, platform, path, fields)
 
-def _detect_unbuilt_native_code(ctx, version, plugin_block, pub_dependencies):
+def _detect_unbuilt_native_code(ctx, pkg, version, plugin_block, pub_dependencies):
     """The plugin's native code rules_flutter does not build, per platform.
 
     Returns:
@@ -596,9 +641,9 @@ def _detect_unbuilt_native_code(ctx, version, plugin_block, pub_dependencies):
         info = plugin_block.platforms.get(platform)
         if info == None:
             continue
-        mechanism = _platform_native_build(ctx, platform, info)
-        apple_library = platform in ("ios", "macos") and _builds_apple_library(ctx, platform, info)
-        dropped = _podspec_dropped_fields(ctx, version, platform, info, pub_dependencies) if apple_library and not mechanism else ""
+        mechanism = _platform_native_build(ctx, pkg, platform, info)
+        apple_library = platform in ("ios", "macos") and _builds_apple_library(ctx, pkg, platform, info)
+        dropped = _podspec_dropped_fields(ctx, pkg, version, platform, info, pub_dependencies) if apple_library and not mechanism else ""
         if mechanism:
             out[platform] = unbuilt_native_code_message(
                 ctx.attr.package_name,
@@ -613,7 +658,7 @@ def _detect_unbuilt_native_code(ctx, version, plugin_block, pub_dependencies):
             # what else that compile needs: a directory outside the plugin
             # fails the platform's build. (Its settings are the Apple
             # repository's to apply.)
-            manifests = _apple_manifests(ctx, platform, info.get("sharedDarwinSource", False) == True)
+            manifests = _apple_manifests(ctx, pkg, platform, info.get("sharedDarwinSource", False) == True)
             outside = _swiftpm_path_dependencies_message(ctx.attr.package_name, platform, manifests)
             if outside:
                 out[platform] = outside
@@ -723,29 +768,28 @@ def _parse_consumer_proguard_files(content):
                 idx = end + 1
     return sorted(paths.keys())
 
-def _detect_consumer_proguard_specs(ctx, problems):
+def _detect_consumer_proguard_specs(ctx, pkg, problems):
     """Find the plugin's `consumer-rules.pro` files, declared via Gradle.
 
     Reads `android/build.gradle` (or `android/build.gradle.kts`),
-    parses `consumerProguardFiles` declarations, and returns paths
-    relative to the spoke's `android/` sub-package — only for files
-    that actually exist on disk. Empty when the plugin doesn't ship
+    parses `consumerProguardFiles` declarations, and returns the labels,
+    in the spoke's `android/` sub-package, of the files that exist. Empty when the plugin doesn't ship
     consumer rules. AGP propagates these into the consuming app's R8
     invocation; rules_android does the same when they appear in
     `kt_android_library(proguard_specs = [...])` and the binary has
     R8 enabled.
     """
     paths = []
-    script = _android_gradle_script(ctx)
+    script = _android_gradle_script(pkg)
     if script:
         for relpath in _parse_consumer_proguard_files(ctx.read(script)):
-            if ctx.path("android/" + relpath).exists:
-                paths.append(_checked_file_name(
+            if pkg.path("android/" + relpath).exists:
+                paths.append(pkg.android_label("android/" + _checked_file_name(
                     ctx.attr.package_name,
                     "consumerProguardFiles file",
                     relpath,
                     problems,
-                ))
+                )))
     return paths
 
 def _package_relative(path):
@@ -762,21 +806,21 @@ def _package_relative(path):
             out.append(segment)
     return "/".join(out)
 
-def _read_applied_scripts(ctx, content):
+def _read_applied_scripts(ctx, pkg, content):
     """The text of each script the Gradle build `content` applies that the package has, by the path it names."""
     applied = {}
     for path in gradle_applied_scripts(content):
         relative = None if path.startswith("/") else _package_relative("android/" + path)
         if relative == None:
             continue
-        applied_path = ctx.path(relative)
+        applied_path = pkg.path(relative)
         if applied_path.exists and not applied_path.is_dir:
             applied[path] = ctx.read(applied_path)
     return applied
 
-def _read_gradle_properties(ctx):
+def _read_gradle_properties(ctx, pkg):
     """The properties of the package's `android/gradle.properties`, which Gradle gives the plugin's project."""
-    path = ctx.path("android/gradle.properties")
+    path = pkg.path("android/gradle.properties")
     return parse_gradle_properties(ctx.read(path)) if path.exists and not path.is_dir else {}
 
 def _plugin_project_libraries(ctx, projects, pubspec_dependencies):
@@ -843,22 +887,22 @@ def _plugin_project_libraries(ctx, projects, pubspec_dependencies):
         ))
     return struct(labels = labels, error = "")
 
-def _read_plugin_build_config_fields(ctx, pubspec_version):
+def _read_plugin_build_config_fields(ctx, pkg, pubspec_version):
     """The fields the plugin's Gradle build adds to its `BuildConfig` (`parse_gradle_build_config_fields`)."""
-    script = _android_gradle_script(ctx)
+    script = _android_gradle_script(pkg)
     if not script:
         return struct(fields = [], unread = [], unknown = sorted(ctx.attr.build_config_fields.keys()))
     content = ctx.read(script)
     return parse_gradle_build_config_fields(
         content,
-        applied = _read_applied_scripts(ctx, content),
-        properties = _read_gradle_properties(ctx),
+        applied = _read_applied_scripts(ctx, pkg, content),
+        properties = _read_gradle_properties(ctx, pkg),
         script = "android/" + script.basename,
         pubspec_version = pubspec_version,
         annotated = ctx.attr.build_config_fields,
     )
 
-def _read_plugin_jvm_level(ctx):
+def _read_plugin_jvm_level(ctx, pkg):
     """The Java/Kotlin level the plugin's Gradle build compiles its Android sources at.
 
     Reads `android/build.gradle` (else the `.kts`), the scripts of the
@@ -870,20 +914,20 @@ def _read_plugin_jvm_level(ctx):
         Android build of the plugin fails with when the level is not known or
         rules_kotlin cannot compile at it.
     """
-    script = _android_gradle_script(ctx)
+    script = _android_gradle_script(pkg)
     if not script:
         return struct(level = AGP_DEFAULT_JVM_LEVEL, error = "")
     content = ctx.read(script)
-    applied = _read_applied_scripts(ctx, content)
+    applied = _read_applied_scripts(ctx, pkg, content)
     script_path = "android/" + script.basename
-    parsed = parse_gradle_jvm_level(content, applied, _read_gradle_properties(ctx), script = script_path)
+    parsed = parse_gradle_jvm_level(content, applied, _read_gradle_properties(ctx, pkg), script = script_path)
     if parsed.unread:
         return struct(level = None, error = unread_jvm_level_message(ctx.attr.package_name, parsed.unread))
     if kotlinc_jvm_target(parsed.level) == None:
         return struct(level = None, error = unsupported_jvm_level_message(ctx.attr.package_name, script_path, parsed.level))
     return struct(level = parsed.level, error = "")
 
-def _read_plugin_maven_deps(ctx):
+def _read_plugin_maven_deps(ctx, pkg):
     """Parse the spoke's `android/build.gradle*` Maven dependencies.
 
     Reads the package's Gradle build file (`build.gradle`, else the `.kts`),
@@ -893,13 +937,13 @@ def _read_plugin_maven_deps(ctx):
     did not check), with `script`, the file's path in the package, and
     `properties`. All empty when the package has no Gradle script.
     """
-    script = _android_gradle_script(ctx)
-    properties = _read_gradle_properties(ctx)
+    script = _android_gradle_script(pkg)
+    properties = _read_gradle_properties(ctx, pkg)
     content = ctx.read(script) if script else ""
     script_path = "android/" + script.basename if script else ""
     parsed = parse_gradle_maven_dependencies(
         content,
-        applied = _read_applied_scripts(ctx, content),
+        applied = _read_applied_scripts(ctx, pkg, content),
         properties = properties,
         script = script_path,
     )
@@ -951,7 +995,7 @@ def _annotated_dicts(labels):
     """
     return [{"label": label, "name": label.rsplit("//:", 1)[1]} for label in labels]
 
-def _write_maven_deps(ctx, version, deps, unread, script, annotated = [], boms = []):
+def _write_maven_deps(ctx, pkg, version, deps, unread, script, annotated = [], boms = []):
     """Record the Maven dependencies the Android check of the hub reads.
 
     Written for every spoke, so `@flutter_pub_android_maven` can read
@@ -963,7 +1007,8 @@ def _write_maven_deps(ctx, version, deps, unread, script, annotated = [], boms =
     warning about `unread` lines names. `annotated` are the labels the root's
     `flutter_pub.annotation` added to the library. `boms` are the BoMs its
     Gradle build declares. The package's `gradle.properties` is recorded too,
-    since another plugin's build may read it.
+    since another plugin's build may read it; `pkg` is the package's files
+    (`_package_files`), None for a package with none.
     """
     ctx.file(MAVEN_DEPS_FILE, json.encode({
         "package": ctx.attr.package_name,
@@ -971,55 +1016,38 @@ def _write_maven_deps(ctx, version, deps, unread, script, annotated = [], boms =
         "script": script,
         "deps": deps,
         "boms": boms,
-        "properties": _read_gradle_properties(ctx),
+        "properties": _read_gradle_properties(ctx, pkg) if pkg else {},
         "unread": unread,
         "annotated": _annotated_dicts(annotated),
     }) + "\n")
 
-def _glob_block(srcs_dirs, extensions):
-    """Format a `glob([...])` expression covering the given extensions.
-
-    Each directory in `srcs_dirs` is recursively swept for files matching
-    any extension in `extensions`. `test/` and `example/` subtrees are
-    excluded — pub plugins routinely ship integration tests next to
-    their plugin source, but those should never be linked into the
-    runner.
-
-    The glob is `allow_empty`: a plugin ships sources in only some of the
-    extensions, and a package may ship a platform directory with none.
-    """
-    patterns = []
-    excludes = []
-    for d in srcs_dirs:
-        for ext in extensions:
-            patterns.append("{}/**/*.{}".format(d, ext))
-        excludes.append("{}/test/**".format(d))
-        excludes.append("{}/example/**".format(d))
-    quoted = ['        "%s",' % p for p in patterns]
-    excl_quoted = ['        "%s",' % e for e in excludes]
-    return "glob(\n        [\n{}\n        ],\n        exclude = [\n{}\n        ],\n        allow_empty = True,\n    )".format("\n".join(quoted), "\n".join(excl_quoted))
-
-def _split_glob_block(srcs_dirs, src_exts, hdr_exts):
-    """Format separate srcs/hdrs glob expressions for desktop plugins.
-
-    Returns (srcs_glob, hdrs_glob) so the spoke can pass the lists to
-    flutter_linux_plugin_library / flutter_windows_plugin_library
-    separately — those rules require .h/.hh/.hpp on `hdrs` and the
-    compilable extensions on `srcs`.
-    """
-    return _glob_block(srcs_dirs, src_exts), _glob_block(srcs_dirs, hdr_exts)
-
 _DESKTOP_HDR_EXTS = ("h", "hh", "hpp")
 _DESKTOP_C_EXTS = ("cc", "cpp", "c")
 
-def _files_in(ctx, rel_dir):
+def _desktop_sources(pkg, platform):
+    """The labels of a Linux or Windows plugin's C/C++ sources and headers.
+
+    Every file below `<platform>/` but its `test/` and `example/`: pub
+    plugins routinely ship integration tests next to their plugin source,
+    which are never linked into the runner.
+
+    Returns:
+        `struct(srcs, hdrs)`, for `make_flutter_member_build_content`.
+    """
+    exclude = [platform + "/test", platform + "/example"]
+    return struct(
+        srcs = [pkg.label(f) for f in pkg.files_under(platform, _DESKTOP_C_EXTS, exclude)],
+        hdrs = [pkg.label(f) for f in pkg.files_under(platform, _DESKTOP_HDR_EXTS, exclude)],
+    )
+
+def _files_in(pkg, rel_dir):
     """The files directly in `<package>/<rel_dir>`, as package-relative paths.
 
     Not the files below it: Flutter does not recurse into a listed
     directory, which is what keeps `assets/` from shipping `assets/dev/`.
     A directory that is not there lists nothing.
     """
-    directory = ctx.path(rel_dir)
+    directory = pkg.path(rel_dir)
     if not directory.exists:
         return []
     return sorted([
@@ -1064,58 +1092,85 @@ def _checked_file_name(package, what, path, problems):
         ))
     return path
 
-def _lib_file_of(ctx, what, path, other, rest, problems):
-    """The path of `lib/<rest>` in the package `other`, which the lock builds; the file may not exist.
+def _other_packages(ctx):
+    """The files of the other packages of the lock that a package's pubspec names.
 
-    `what` and `path` name the entry in what is added to `problems` for a
-    package the lock does not build, which has no such path: None then.
+    A pubspec may list `packages/<other>/<rest>`, the file `lib/<rest>` of
+    another package (see `_packages_entry`), which is named by its label
+    where that package's files are (`package_root_file`): never linked in,
+    and never under this package's root. The other package's files are
+    watched, so that a cached copy of this repository is checked against
+    them.
+
+    Returns:
+        `struct(get, local)`. `get(what, path, other, problems)` is the
+        `_package_files` of the package `other`, or None, adding to
+        `problems` what names the entry (`what`, `path`), for a package the
+        lock does not build. `local()` is whether one of them is a local
+        package, whose files are the user's.
     """
-    index = read_index(ctx, ctx.attr.prefix)
-    if other not in index.built:
-        problems.append("package {}: the {} {} names the package {}, which the lock does not build.".format(ctx.attr.package_name, what, repr(path), other))
-        return None
-    return ctx.path(source_file(index, other, "pubspec.yaml")).dirname.get_child("lib/" + rest)
+    found = {}
+    local_packages = []
 
-def _font_source(ctx, path, problems):
+    def get(what, path, other, problems):
+        if other in found:
+            return found[other]
+        index = read_index(ctx, ctx.attr.prefix)
+        if other not in index.built:
+            problems.append("package {}: the {} {} names the package {}, which the lock does not build.".format(ctx.attr.package_name, what, repr(path), other))
+            return None
+        marker = package_root_file(index, other)
+        root = ctx.path(marker).dirname
+        is_local = marker == source_file(index, other, marker.name)
+        if is_local:
+            local_packages.append(other)
+        else:
+            ctx.watch_tree(root)
+        prefix = str(marker.same_package_label(marker.name)).removesuffix(marker.name)
+        found[other] = _package_files(root, prefix, None, is_local)
+        return found[other]
+
+    def local():
+        return bool(local_packages)
+
+    return struct(get = get, local = local)
+
+def _font_source(ctx, pkg, others, path, problems):
     """The file of the font a package lists at `path`, and its `asset` if it is another package's.
 
     As in flutter_tools, `packages/<other>/<rest>` that is no file of this
     package is the file `<rest>` of the `lib/` of the package `<other>`, this
     one or another, which need not list it (see `_packages_entry`). A file of
-    another package is linked into this repository rather than named across
-    repositories (see `_link_lib_file`). Its `flutter_font` keeps `path` as its
-    `asset`.
+    another package is named where it is (see `_other_packages`). Its
+    `flutter_font` keeps `path` as its `asset`.
 
     Returns:
         `struct(src, asset)`: the label of the file, and `path` or None.
     """
-    named = _packages_entry(ctx, path)
+    named = _packages_entry(pkg, path)
     if named == None:
-        return struct(src = ":" + path, asset = None)
+        return struct(src = pkg.label(path), asset = None)
     package = ctx.attr.package_name
     if named.package == package:
-        source = ctx.path("lib/" + named.rest)
+        source = pkg.path("lib/" + named.rest)
         if not source.exists or source.is_dir:
             problems.append("package {}: it lists the font file {}, but neither that file nor lib/{} exists.".format(package, repr(path), named.rest))
-        return struct(src = ":lib/" + named.rest, asset = path)
-    link = _link_lib_file(
-        ctx,
-        package,
-        "font file",
-        path,
-        named,
-        problems,
-        variants = False,
-        root = _OTHER_PACKAGES_FONTS,
-        missing = "package {package}: the font file {listed} names lib/{rest} of the package {other}, which has no such file.",
-    )
-    return struct(src = ":" + link.path, asset = path)
+        return struct(src = pkg.label("lib/" + named.rest), asset = path)
+    other = others.get("font file", path, named.package, problems)
+    if other == None:
+        return struct(src = None, asset = path)
+    source = other.path("lib/" + named.rest)
+    if not source.exists or source.is_dir:
+        problems.append("package {}: the font file {} names lib/{} of the package {}, which has no such file.".format(package, repr(path), named.rest, named.package))
+    return struct(src = other.label("lib/" + named.rest), asset = path)
 
-def _font_families(ctx, parsed_fonts, problems):
+def _font_families(ctx, pkg, others, parsed_fonts, problems):
     """The font families a package declares, for `make_flutter_member_build_content`.
 
     Args:
         ctx: The repository context.
+        pkg: The package's files (`_package_files`).
+        others: The files of the other packages it names (`_other_packages`).
         parsed_fonts: `flutter_assets_block().fonts`.
         problems: What keeps the package from being built, added to.
 
@@ -1128,7 +1183,7 @@ def _font_families(ctx, parsed_fonts, problems):
     for entry in parsed_fonts:
         fonts = []
         for font in entry.fonts:
-            source = _font_source(ctx, _checked_file_name(ctx.attr.package_name, "font file", font.asset, problems), problems)
+            source = _font_source(ctx, pkg, others, _checked_file_name(ctx.attr.package_name, "font file", font.asset, problems), problems)
             fonts.append(struct(src = source.src, asset = source.asset, weight = font.weight, style = font.style))
         families.append(struct(family = entry.family, fonts = fonts))
     return families
@@ -1169,7 +1224,7 @@ flutter_font_family(
         labels.append(":" + name)
     return struct(targets = targets, labels = labels)
 
-def _with_variants(ctx, package, path, problems, listed = None):
+def _with_variants(pkg, package, path, problems, listed = None):
     """`path` if it is a file, and the files of that name in its `<number>x/` siblings.
 
     The resolution variants of an image are found beside it, in the
@@ -1184,9 +1239,9 @@ def _with_variants(ctx, package, path, problems, listed = None):
     prefix = path[:slash + 1]
     name = path[slash + 1:]
     found = []
-    if ctx.path(path).exists:
+    if pkg.path(path).exists:
         found.append(path)
-    beside = ctx.path(prefix.rstrip("/") or ".")
+    beside = pkg.path(prefix.rstrip("/") or ".")
     if beside.exists:
         for sibling in beside.readdir():
             if sibling.is_dir and variant_scale(sibling.basename) != None:
@@ -1200,7 +1255,7 @@ def _with_variants(ctx, package, path, problems, listed = None):
             problems.append("package {}: it lists the asset {}, but neither that file nor a resolution variant of it exists.".format(package, repr(path)))
     return sorted(found)
 
-def _build_assets(ctx, package, parsed_assets, flavors, bundle_paths, problems):
+def _build_assets(pkg, others, package, parsed_assets, flavors, bundle_paths, problems):
     """Expand the package's `flutter: assets:` entries into files.
 
     Bazel needs an explicit label per file, so each entry is expanded at
@@ -1217,11 +1272,13 @@ def _build_assets(ctx, package, parsed_assets, flavors, bundle_paths, problems):
     A file entry `packages/<package>/<path>` may be the file `<path>` of the
     `lib/` of this package or another (see `_packages_entry`), bundled as
     `packages/<package>/<path>`; its variants are the ones beside that file,
-    bundled beside it. A directory entry is
-    never read that way, as flutter_tools reads it.
+    bundled beside it. A file of another package is named where it is (see
+    `_other_packages`). A directory entry is never read that way, as
+    flutter_tools reads it.
 
     Args:
-        ctx: The repository context.
+        pkg: The package's files (`_package_files`).
+        others: The files of the other packages it names (`_other_packages`).
         package: The package name.
         parsed_assets: The package's parsed `flutter: assets:` entries.
         flavors: The package's `flavor_restrictions`, shared with its shaders.
@@ -1229,37 +1286,50 @@ def _build_assets(ctx, package, parsed_assets, flavors, bundle_paths, problems):
         problems: What keeps the package from being built, added to.
 
     Returns:
-        struct(labels, platforms): `labels` is the `assets` of the package's
-        target, sorted; `platforms` maps the path of each file that ships on
-        some platforms only to those platforms.
+        struct(labels, platforms, keys, borrowed): `labels` is the `assets`
+        of the package's target, sorted; `platforms` maps the key of each file
+        that ships on some platforms only to those platforms; `keys` holds the
+        key of every file: its path in the package, or for a file of another
+        package the `packages/<other>/<path>` it is listed by; `borrowed` maps
+        the label of each file of another package to that key.
     """
     files = {}
+    keys = {}
+    borrowed_files = {}
     restrictions = _platform_restrictions()
     for entry in parsed_assets:
         path = entry.path
         if path.endswith("/"):
-            mains = [(_checked_file_name(package, "asset file", f, problems), None, "", "", False) for f in _files_in(ctx, path.rstrip("/"))]
+            mains = [(pkg, _checked_file_name(package, "asset file", f, problems), None, "", "", False) for f in _files_in(pkg, path.rstrip("/"))]
         else:
             listed = _checked_file_name(package, "asset file", path, problems)
-            named = _packages_entry(ctx, listed)
+            named = _packages_entry(pkg, listed)
             if named == None:
-                mains = [(listed, None, "", "", False)]
+                mains = [(pkg, listed, None, "", "", False)]
             elif named.package == package:
-                mains = [("lib/" + named.rest, listed, "lib/", "", False)]
+                mains = [(pkg, "lib/" + named.rest, listed, "lib/", "", False)]
             else:
-                link = _link_lib_file(ctx, package, "asset", listed, named, problems, variants = True)
-                mains = [(link.path, listed, link.dir, "packages/{}/".format(named.package), True)]
-        for main, remapped_from, strip, add, borrowed in mains:
-            for variant in _with_variants(ctx, package, main, problems, listed = remapped_from):
-                bundle_paths.add(variant, add + variant.removeprefix(strip), borrowed = borrowed)
-                files[":" + variant] = True
-                restrictions.add(variant, entry.platforms)
-                conflict = flavors.add(variant, path, entry.flavors, main = variant == main)
+                other = others.get("asset", listed, named.package, problems)
+                mains = [(other, "lib/" + named.rest, listed, "lib/", "packages/{}/".format(named.package), True)] if other else []
+        for owner, main, remapped_from, strip, add, borrowed in mains:
+            for variant in _with_variants(owner, package, main, problems, listed = remapped_from):
+                label = owner.label(variant)
+                if borrowed:
+                    # Keyed by the path it is listed by, as it is bundled.
+                    key = add + variant.removeprefix(strip)
+                    borrowed_files[label] = key
+                else:
+                    key = variant
+                    bundle_paths.add(variant, add + variant.removeprefix(strip))
+                files[label] = True
+                keys[key] = True
+                restrictions.add(key, entry.platforms)
+                conflict = flavors.add(key, path, entry.flavors, main = variant == main)
                 if conflict:
                     problems.append(conflict)
-    return struct(labels = sorted(files.keys()), platforms = restrictions.platforms())
+    return struct(labels = sorted(files.keys()), platforms = restrictions.platforms(), keys = keys, borrowed = borrowed_files)
 
-def _build_additional_licenses(ctx, package, paths, problems):
+def _build_additional_licenses(pkg, package, paths, problems):
     """The labels of the files a package lists under `flutter: licenses:`.
 
     flutter_tools fails the build when one is missing; here so does the
@@ -1273,13 +1343,13 @@ def _build_additional_licenses(ctx, package, paths, problems):
     labels = []
     for path in paths:
         _checked_file_name(package, "licence file", path, problems)
-        file = ctx.path(path)
+        file = pkg.path(path)
         if not file.exists or file.is_dir:
             problems.append("package {}: its `flutter: licenses:` lists {}, which is not a file of the package.".format(package, repr(path)))
-        labels.append(":" + path)
+        labels.append(pkg.label(path))
     return labels
 
-def _packages_entry(ctx, path):
+def _packages_entry(pkg, path):
     """`struct(package, rest)` when a file entry `path` is `packages/<package>/<rest>`, else None.
 
     As flutter_tools reads an asset or shader entry, `packages/<package>/<rest>`
@@ -1293,78 +1363,15 @@ def _packages_entry(ctx, path):
     `<rest>` may be below a directory linked from the package's files, which a
     write would land in. It is bundled by `<rest>` (`bundle_paths`), which a
     program keys `packages/<package>/<rest>`. A file of another package is
-    linked (see `_link_lib_file`).
+    named where it is (see `_other_packages`).
     """
     parts = path.split("/", 2)
     if parts[0] != "packages" or len(parts) < 3:
         return None
-    as_listed = ctx.path(path)
+    as_listed = pkg.path(path)
     if as_listed.exists and not as_listed.is_dir:
         return None
     return struct(package = parts[1], rest = parts[2])
-
-def _link_lib_file(ctx, package, what, listed, named, problems, variants, root = OTHER_PACKAGES_ASSETS, missing = None, includes = False):
-    """Link the file `lib/<named.rest>` of the package `named.package` into this repository.
-
-    A package's files are private to its repository and any of them can be
-    named this way, so the file is linked here rather than named across
-    repositories, as a font of another package is (see `_font_source`). It
-    lands under `root`, by default `OTHER_PACKAGES_ASSETS`, where a
-    contribution is bundled at the key as listed, not under this package's.
-
-    With `variants` the resolution variants beside the file are linked too,
-    and the file itself need not exist when one does (see `_with_variants`).
-
-    With `includes` the GLSL files beside the file are linked too, as
-    flutter_tools compiles a shader from the folder of the file itself, so the
-    shader finds what it `#include`s there. The compiler is pointed at the
-    folder of the link.
-
-    `missing` is what is added to `problems` for a file that is not there, a
-    format string over `package`, `listed`, `rest` and `other`; by default one
-    that names `what`.
-
-    Returns:
-        `struct(path, dir)`: where the file is linked, and the directory above
-        `<package>/` in the link, to strip to get the path from its package.
-    """
-    other, rest = named.package, named.rest
-    dir = "{}/{}/".format(root, other)
-    file = _lib_file_of(ctx, what, listed, other, rest, problems)
-    if file == None:
-        return struct(path = dir + rest, dir = dir)
-    exists = file.exists and not file.is_dir
-    if exists:
-        _link_once(ctx, file, dir + rest)
-    elif not variants:
-        problems.append((missing or "package {package}: it lists the {what} {listed}, but the package {other} has no file lib/{rest}.").format(
-            package = package,
-            what = what,
-            listed = repr(listed),
-            other = other,
-            rest = rest,
-        ))
-    if includes and file.dirname.exists:
-        prefix = rest[:rest.rfind("/") + 1]
-        for sibling in file.dirname.readdir():
-            if not sibling.is_dir and sibling.basename.endswith(_SHADER_SOURCE_EXTENSIONS):
-                _link_once(ctx, sibling, dir + prefix + sibling.basename)
-    if variants:
-        slash = rest.rfind("/")
-        prefix = rest[:slash + 1]
-        beside = file.dirname
-        if beside.exists:
-            for sibling in beside.readdir():
-                if sibling.is_dir and variant_scale(sibling.basename) != None:
-                    variant = sibling.get_child(rest[slash + 1:])
-                    if variant.exists and not variant.is_dir:
-                        _link_once(ctx, variant, "{}{}{}/{}".format(dir, prefix, sibling.basename, rest[slash + 1:]))
-    return struct(path = dir + rest, dir = dir)
-
-def _link_once(ctx, file, link):
-    """Link `file` at `link`, unless it is already: several entries and a shader's includes can name one file."""
-    if not ctx.path(link).exists:
-        ctx.symlink(file, link)
 
 def _bundle_paths():
     """The paths each file of a package is bundled by, from the entries that list it.
@@ -1372,39 +1379,36 @@ def _bundle_paths():
     A file is bundled by its own path, and by `<rest>` for an entry
     `packages/<package>/<rest>` that names it as `lib/<rest>`; listed both
     ways, it is bundled by both, as flutter_tools bundles it. `paths()` holds
-    the files bundled by any path but their own alone. `borrowed()` holds the files linked from
-    another package, which a program keys as listed.
+    the files bundled by any path but their own alone. A file of another
+    package is not among them: it is keyed as listed (`other_package_files`).
     """
     keys = {}
 
-    borrowed_files = {}
-
-    def add(path, bundled_as, borrowed = False):
+    def add(path, bundled_as):
         listed = keys.setdefault(path, [])
         if bundled_as not in listed:
             listed.append(bundled_as)
-        if borrowed:
-            borrowed_files[path] = True
-
-    def borrowed():
-        return sorted(borrowed_files.keys())
 
     def paths():
         return {path: sorted(listed) for path, listed in keys.items() if listed != [path]}
 
-    return struct(add = add, paths = paths, borrowed = borrowed)
+    return struct(add = add, paths = paths)
 
-def _build_shaders(ctx, package, parsed_shaders, flavors, bundle_paths, problems):
+def _build_shaders(pkg, others, package, parsed_shaders, flavors, bundle_paths, problems):
     """Expand the package's `flutter: shaders:` entries into files.
 
     The same rules as for assets (see `_build_assets`): an entry with
     `flavors:` ships in builds of those flavors, one with `platforms:` only in
     builds for those platforms. There are no directories and no resolution
     variants. A shader listed as `packages/<package>/<path>` may be a file of
-    the package's `lib/` or another package's (see `_packages_entry`).
+    the package's `lib/` or another package's (see `_packages_entry`), named
+    where it is (see `_other_packages`). flutter_tools compiles a shader from
+    its own folder, where it finds what it `#include`s, so the GLSL beside a
+    shader of another package is among `includes`.
 
     Args:
-        ctx: The repository context.
+        pkg: The package's files (`_package_files`).
+        others: The files of the other packages it names (`_other_packages`).
         package: The package name.
         parsed_shaders: The package's parsed `flutter: shaders:` entries.
         flavors: The package's `flavor_restrictions`, shared with its assets.
@@ -1412,33 +1416,56 @@ def _build_shaders(ctx, package, parsed_shaders, flavors, bundle_paths, problems
         problems: What keeps the package from being built, added to.
 
     Returns:
-        struct(labels, platforms): `labels` is the `shaders` of the package's
-        target, sorted; `platforms` maps the path of each shader that ships on
-        some platforms only to those platforms.
+        struct(labels, platforms, keys, borrowed, includes): as
+        `_build_assets` returns them, for the `shaders` of the package's
+        target, and the labels of the GLSL beside the shaders of other
+        packages.
     """
     files = {}
+    keys = {}
+    borrowed_files = {}
+    includes = {}
     restrictions = _platform_restrictions()
     for entry in parsed_shaders:
         listed = _checked_file_name(package, "shader file", entry.path, problems)
-        named = _packages_entry(ctx, listed)
+        named = _packages_entry(pkg, listed)
         path = listed
         bundled_as = listed
+        label = pkg.label(path)
         if named != None and named.package == package:
             path = "lib/" + named.rest
             bundled_as = named.rest
-            source = ctx.path(path)
+            label = pkg.label(path)
+            source = pkg.path(path)
             if not source.exists or source.is_dir:
                 problems.append("package {}: it lists the shader {}, but neither that file nor {} exists.".format(package, repr(listed), path))
         elif named != None:
-            path = _link_lib_file(ctx, package, "shader", listed, named, problems, variants = False, includes = True).path
-            bundled_as = listed
-        bundle_paths.add(path, bundled_as, borrowed = named != None and named.package != package)
-        files[":" + path] = True
-        restrictions.add(path, entry.platforms)
-        conflict = flavors.add(path, entry.path, entry.flavors)
+            other = others.get("shader", listed, named.package, problems)
+            if other == None:
+                continue
+            path = "lib/" + named.rest
+            source = other.path(path)
+            if not source.exists or source.is_dir:
+                problems.append("package {}: it lists the shader {}, but the package {} has no file {}.".format(package, repr(listed), named.package, path))
+            label = other.label(path)
+            folder = path[:path.rfind("/")]
+            for sibling in other.path(folder).readdir() if other.path(folder).is_dir else []:
+                if not sibling.is_dir and sibling.basename.endswith(_SHADER_SOURCE_EXTENSIONS):
+                    includes[other.label(folder + "/" + sibling.basename)] = True
+        if named != None and named.package != package:
+            # Keyed by the path it is listed by, as it is bundled.
+            key = listed
+            borrowed_files[label] = key
+        else:
+            key = path
+            bundle_paths.add(path, bundled_as)
+        files[label] = True
+        keys[key] = True
+        restrictions.add(key, entry.platforms)
+        conflict = flavors.add(key, entry.path, entry.flavors)
         if conflict:
             problems.append(conflict)
-    return struct(labels = sorted(files.keys()), platforms = restrictions.platforms())
+    return struct(labels = sorted(files.keys()), platforms = restrictions.platforms(), keys = keys, borrowed = borrowed_files, includes = sorted(includes.keys()))
 
 def _platform_restrictions():
     """The platforms each file of a package ships on, from the entries that list it.
@@ -1519,6 +1546,8 @@ def flavor_restrictions(package):
 
 def _format_label_list_literal(labels, indent = "        "):
     """Render `[":foo", ":bar"]` as a multi-line BUILD source list."""
+    if not labels:
+        return "[]"
     lines = ["{indent}{label},".format(indent = indent, label = repr(label)) for label in labels]
     return "[\n" + "\n".join(lines) + "\n" + indent[:-4] + "]"
 
@@ -1527,13 +1556,7 @@ def _format_list_dict_literal(d, indent = "        "):
     lines = ["{indent}{k}: {v},".format(indent = indent, k = repr(k), v = repr(d[k])) for k in sorted(d.keys())]
     return "{\n" + "\n".join(lines) + "\n" + indent[:-4] + "}"
 
-# `allow_empty`: most packages ship no shader includes.
-_SHADER_INCLUDES_GLOB = """    shader_includes = glob(
-        ["**/*.glsl", "**/*.frag", "**/*.vert"],
-        allow_empty = True,
-    ),"""
-
-def _format_pub_asset_attrs(font_families, assets, shaders, asset_platforms = {}, shader_platforms = {}, asset_flavors = {}, shader_flavors = {}, additional_licenses = [], bundle_paths = {}, other_package_files = []):
+def _format_pub_asset_attrs(font_families, assets, shaders, asset_platforms = {}, shader_platforms = {}, asset_flavors = {}, shader_flavors = {}, additional_licenses = [], bundle_paths = {}, other_package_files = {}, shader_includes = []):
     """Render the pub-asset attrs as BUILD source, omitting empty ones."""
     parts = []
     if font_families:
@@ -1555,11 +1578,11 @@ def _format_pub_asset_attrs(font_families, assets, shaders, asset_platforms = {}
     if bundle_paths:
         parts.append("    bundle_paths = {},".format(_format_list_dict_literal(bundle_paths)))
     if other_package_files:
-        parts.append("    other_package_files = {},".format(repr(other_package_files)))
-    if shaders:
+        parts.append("    other_package_files = {},".format(_format_list_dict_literal(other_package_files)))
+    if shaders and shader_includes:
         # What the shaders may `#include`: a package's GLSL anywhere in it,
         # since an include can reach `../`.
-        parts.append(_SHADER_INCLUDES_GLOB)
+        parts.append("    shader_includes = {},".format(_format_label_list_literal(shader_includes)))
     return ("\n".join(parts) + "\n") if parts else ""
 
 # The keys of a `flutter.plugin.platforms` entry, and the attribute of
@@ -1631,11 +1654,12 @@ def make_flutter_member_build_content(
         apple_libs = {},
         apple_macos_privacy_manifests = [],
         apple_ios_privacy_manifests = [],
-        linux_src_dir = "",
-        windows_src_dir = "",
+        linux_sources = None,
+        windows_sources = None,
         fonts = [],
         assets = [],
         shaders = [],
+        shader_includes = [],
         version = "",
         linux_link = None,
         windows_link = None,
@@ -1645,7 +1669,7 @@ def make_flutter_member_build_content(
         asset_flavors = {},
         shader_flavors = {},
         bundle_paths = {},
-        other_package_files = [],
+        other_package_files = {},
         has_android_lib = False,
         unbuilt_native_code = {},
         android_group = "",
@@ -1653,7 +1677,8 @@ def make_flutter_member_build_content(
         license_file = "",
         link_hook = "",
         source = None,
-        implements = ""):
+        implements = "",
+        files = ""):
     """Generate BUILD content for the source repository of a Flutter pub package.
 
     Emits the package's `flutter_pub_member`, a plugin when
@@ -1685,6 +1710,10 @@ def make_flutter_member_build_content(
         link_hook: Its `hook/link.dart`, or "".
         source: Where it came from (`package_fetched`), as rules_dart's
             `make_pub_member_build_content` takes it, or None.
+        files: The label prefix of the files root holding the package's
+            files (`<repo>//<dir>:`), as rules_dart's
+            `make_pub_member_build_content` takes it, or "" for files of this
+            repository.
         has_android_lib: Whether the package has an `android/` sub-package
             that defines `:lib`, which the member lists under `exports`,
             selected on Android.
@@ -1698,10 +1727,11 @@ def make_flutter_member_build_content(
         implements: The plugin's `flutter.plugin.implements`, or "".
         apple_libs: Dict of `ios` and `macos` to the label of the plugin's
             library for that platform, in its Apple repository.
-        apple_macos_privacy_manifests: `PrivacyInfo.xcprivacy` paths (macOS).
-        apple_ios_privacy_manifests: `PrivacyInfo.xcprivacy` paths (iOS).
-        linux_src_dir: Linux C/C++ source dir, or "".
-        windows_src_dir: Windows C/C++ source dir, or "".
+        apple_macos_privacy_manifests: Labels of the `PrivacyInfo.xcprivacy` files (macOS).
+        apple_ios_privacy_manifests: Labels of the `PrivacyInfo.xcprivacy` files (iOS).
+        linux_sources: `struct(srcs, hdrs)`, the labels of the plugin's Linux
+            C/C++ sources and headers, or None for no Linux library.
+        windows_sources: The same for Windows.
         fonts: The package's font families (`_font_families`).
         assets: Labels of the package's asset files.
         asset_platforms: Dict of package-relative asset path -> the platforms
@@ -1709,6 +1739,7 @@ def make_flutter_member_build_content(
         asset_flavors: Dict of package-relative asset path -> the flavors
             it ships in, for the assets a `flavors:` entry restricts.
         shaders: Labels of the package's shader files.
+        shader_includes: Labels of the GLSL files the shaders may `#include`.
         shader_platforms: Dict of package-relative shader path -> the
             platforms it ships on, for the shaders a `platforms:` entry restricts.
         shader_flavors: Dict of package-relative shader path -> the flavors
@@ -1716,8 +1747,9 @@ def make_flutter_member_build_content(
         bundle_paths: Dict of package-relative path -> every path it is
             bundled by, for the files of `lib/` listed as
             `packages/<name>/<path>`.
-        other_package_files: The package-relative paths of the files of
-            `assets` and `shaders` linked from another package.
+        other_package_files: Dict of the label of each file of `assets` and
+            `shaders` that is another package's to the
+            `packages/<other>/<path>` it is listed by, its key.
         version: The resolved package version this spoke was fetched at, or
             empty. Stated only when known, as rules_dart's pub spokes state
             it: its sole use is agreement
@@ -1749,9 +1781,9 @@ def make_flutter_member_build_content(
 
     if unbuilt_native_code:
         extra_loads.append('load("@rules_flutter//flutter/private:generated_repos.bzl", "flutter_unbuilt_plugin_library")')
-    if linux_src_dir:
+    if linux_sources:
         extra_loads.append('load("@rules_flutter//flutter:linux.bzl", "flutter_linux_plugin_library")')
-    if windows_src_dir:
+    if windows_sources:
         extra_loads.append('load("@rules_flutter//flutter:windows.bzl", "flutter_windows_plugin_library")')
 
     # NOTE: Android Kotlin/Java sources are NOT compiled in the top-level
@@ -1763,8 +1795,7 @@ def make_flutter_member_build_content(
     # @rules_android / @rules_kotlin cost, and an Android app links the
     # libraries of the plugins it depends on.
 
-    if linux_src_dir:
-        linux_srcs, linux_hdrs = _split_glob_block([linux_src_dir], _DESKTOP_C_EXTS, _DESKTOP_HDR_EXTS)
+    if linux_sources:
         extra_targets.append("""
 flutter_linux_plugin_library(
     name = "{name}_linux",
@@ -1774,13 +1805,12 @@ flutter_linux_plugin_library(
 {link_attrs}    visibility = ["//visibility:public"],
 )""".format(
             name = name,
-            srcs = linux_srcs,
-            hdrs = linux_hdrs,
+            srcs = _format_label_list_literal(linux_sources.srcs),
+            hdrs = _format_label_list_literal(linux_sources.hdrs),
             link_attrs = _format_link_attrs(linux_link) if linux_link else "",
         ))
 
-    if windows_src_dir:
-        win_srcs, win_hdrs = _split_glob_block([windows_src_dir], _DESKTOP_C_EXTS, _DESKTOP_HDR_EXTS)
+    if windows_sources:
         extra_targets.append("""
 flutter_windows_plugin_library(
     name = "{name}_windows",
@@ -1790,8 +1820,8 @@ flutter_windows_plugin_library(
 {link_attrs}    visibility = ["//visibility:public"],
 )""".format(
             name = name,
-            srcs = win_srcs,
-            hdrs = win_hdrs,
+            srcs = _format_label_list_literal(windows_sources.srcs),
+            hdrs = _format_label_list_literal(windows_sources.hdrs),
             link_attrs = _format_link_attrs(windows_link) if windows_link else "",
         ))
 
@@ -1817,9 +1847,9 @@ flutter_unbuilt_plugin_library(
     for platform in ("ios", "macos"):
         if platform in unbuilt_native_code:
             libs[platform] = ":" + unbuilt_names[platform]
-    if linux_src_dir or "linux" in unbuilt_native_code:
+    if linux_sources or "linux" in unbuilt_native_code:
         libs["linux"] = ":{}_linux".format(name)
-    if windows_src_dir or "windows" in unbuilt_native_code:
+    if windows_sources or "windows" in unbuilt_native_code:
         libs["windows"] = ":{}_windows".format(name)
 
     # An annotated Android library is the `android/` package's `:lib`,
@@ -1889,7 +1919,7 @@ flutter_unbuilt_plugin_library(
             ios_lines = ios_lines,
         )
 
-    pub_attrs = _format_pub_asset_attrs(font_targets.labels, assets, shaders, asset_platforms, shader_platforms, additional_licenses = additional_licenses, asset_flavors = asset_flavors, shader_flavors = shader_flavors, bundle_paths = bundle_paths, other_package_files = other_package_files)
+    pub_attrs = _format_pub_asset_attrs(font_targets.labels, assets, shaders, asset_platforms, shader_platforms, additional_licenses = additional_licenses, asset_flavors = asset_flavors, shader_flavors = shader_flavors, bundle_paths = bundle_paths, other_package_files = other_package_files, shader_includes = shader_includes)
 
     # The member is rules_dart's, with Flutter's rule: its files, language
     # version, hooks, license and source are stated as rules_dart's `pub`
@@ -1907,6 +1937,7 @@ flutter_unbuilt_plugin_library(
         attrs = platforms_arg + android_lib_arg + apple_privacy_files_arg + pub_attrs,
         loads = "".join([line + "\n" for line in extra_loads]),
         targets = "".join([target + "\n" for target in extra_targets]),
+        files = files,
     )
 
 NO_NAMESPACE_MESSAGE = (
@@ -1919,14 +1950,14 @@ NO_NAMESPACE_MESSAGE = (
 )
 
 def make_android_subpackage_build_content(
-        android_src_dir,
+        srcs,
         java_package,
         maven_deps = [],
         annotated_deps = [],
         plugin_deps = [],
         android_manifest = "",
         consumer_proguard_specs = [],
-        has_resources = False,
+        resource_files = [],
         jvm_level = AGP_DEFAULT_JVM_LEVEL,
         build_config_fields = []):
     """Generate `android/BUILD.bazel` content for a Flutter plugin spoke.
@@ -1962,9 +1993,8 @@ def make_android_subpackage_build_content(
     and `release`), and the fields the plugin's Gradle build adds.
 
     Args:
-        android_src_dir: Source dir under the package root (e.g.
-            `android/src/main`) when the spoke has Android sources, or
-            empty when it doesn't.
+        srcs: The labels of the plugin's Kotlin and Java sources, below
+            `android/src/main`.
         java_package: The plugin's Android namespace — resolved the way
             AGP resolves it (`android.namespace` in `build.gradle(.kts)`,
             else the manifest's `package` attribute), falling back to
@@ -1986,22 +2016,21 @@ def make_android_subpackage_build_content(
             read.
         plugin_deps: Labels of the Android libraries of the other plugins
             the plugin's pubspec.yaml or Gradle build depends on.
-        android_manifest: Path to the plugin's
+        android_manifest: The label of the plugin's
             `android/src/main/AndroidManifest.xml` if it ships one, or
             empty. When set, the generated `kt_android_library` declares
             `manifest = ...` so `android_binary`'s manifest merger
             (`ManifestMerger2`) picks the plugin's `<activity>` /
             `<service>` / `<uses-permission>` / etc. entries up
             transitively — same shape AGP uses inside `flutter build apk`.
-        consumer_proguard_specs: Paths (relative to the spoke's
-            `android/` sub-package) to ProGuard / R8 keep-rule files
+        consumer_proguard_specs: The labels of the ProGuard / R8 keep-rule files
             the plugin declared via `consumerProguardFiles` in its
             `build.gradle`. Threaded through as `proguard_specs = [...]`
             on the generated `kt_android_library`; rules_android
             propagates them transitively to the consuming
             `android_binary`'s R8 invocation, mirroring AGP's
             `consumerProguardFiles` flow.
-        has_resources: True when the plugin ships resources at
+        resource_files: The labels of the resources the plugin ships at
             `android/src/main/res/`. Compiled via `resource_files` so the
             plugin's `R` class is generated against `java_package` and
             the resources merge into the consuming APK.
@@ -2014,26 +2043,13 @@ def make_android_subpackage_build_content(
     Returns:
         Generated BUILD content as a string.
     """
+    has_resources = bool(resource_files)
     if has_resources and not java_package:
         # The repository writes `make_android_failing_build_content` instead.
         fail(NO_NAMESPACE_MESSAGE)
 
-    if android_src_dir:
-        # Source dir is relative to the package root; the sub-package
-        # itself lives at `android/`, so strip that prefix.
-        if android_src_dir.startswith("android/"):
-            sub_src = android_src_dir[len("android/"):]
-        else:
-            sub_src = android_src_dir
-
-        # `allow_empty`: a plugin's Android directory can hold resources and
-        # no code.
-        srcs_attr = "glob([{kt}, {java}], allow_empty = True)".format(
-            kt = repr(sub_src + "/**/*.kt"),
-            java = repr(sub_src + "/**/*.java"),
-        )
-    else:
-        srcs_attr = "[]"
+    # A plugin's Android directory can hold resources and no code.
+    srcs_attr = _format_label_list_literal(srcs)
 
     custom_package_arg = ""
     if java_package:
@@ -2045,9 +2061,7 @@ def make_android_subpackage_build_content(
     # `flutter build apk`. `exports_manifest = 1` is required because
     # rules_android's `android_library` defaults to `no` (AGP defaults
     # to yes); without it, the library's manifest is parsed for itself
-    # but never contributed to the binary's merger inputs. Path is
-    # relative to the `android/` sub-package, so we strip the
-    # `android/` prefix the same way `sub_src` does.
+    # but never contributed to the binary's merger inputs.
     #
     # rules_android additionally requires *some* manifest whenever
     # `resource_files` is set. AGP treats a missing library manifest as
@@ -2058,10 +2072,7 @@ def make_android_subpackage_build_content(
     synthesized_manifest = ""
     write_file_load = ""
     if android_manifest:
-        sub_manifest = android_manifest
-        if sub_manifest.startswith("android/"):
-            sub_manifest = sub_manifest[len("android/"):]
-        manifest_arg = "    manifest = %s,\n    exports_manifest = 1,\n" % repr(sub_manifest)
+        manifest_arg = "    manifest = %s,\n    exports_manifest = 1,\n" % repr(android_manifest)
     elif has_resources:
         manifest_arg = '    manifest = ":_manifest",\n'
         write_file_load = 'load("@bazel_skylib//rules:write_file.bzl", "write_file")\n'
@@ -2084,16 +2095,14 @@ write_file(
 
     # Resources are compiled into the library so the plugin's `R` class
     # resolves at compile time and the resources merge into the consuming
-    # APK. `allow_empty = False` — resource detection already saw files
-    # here, so an empty glob means the layout assumption broke.
+    # APK.
     resource_files_arg = ""
     if has_resources:
-        resource_files_arg = '    resource_files = glob(["src/main/res/**"], allow_empty = False),\n'
+        resource_files_arg = "    resource_files = %s,\n" % _format_label_list_literal(resource_files)
 
     # `proguard_specs = [...]` lets `android_binary`'s R8 step pick up
     # the plugin's keep rules transitively — same shape AGP uses for
-    # `consumerProguardFiles`. The paths are relative to the `android/`
-    # sub-package, which is where the spoke lives in our layout.
+    # `consumerProguardFiles`.
     proguard_specs_arg = ""
     if consumer_proguard_specs:
         spec_lines = ", ".join([repr(path) for path in consumer_proguard_specs])
@@ -2509,15 +2518,42 @@ def _resolve_overlay(ctx, overlay_root_label, package_name, version, language_ve
         license_file = license_file,
     )
 
-def _linked_repo_metadata(ctx):
-    # Never reproducible: the package's files are links, into this output
-    # base's files repository or to a directory outside Bazel's control (a
-    # `path` package, a framework source). A cached copy would link into
-    # another output base, or miss a change to the directory.
-    return ctx.repo_metadata(reproducible = False)
+def _repo_metadata(ctx, pkg, others = None, linked = False, refused = False):
+    """The repository's `repo_metadata`: reproducible when it reads only pinned files.
+
+    A package whose files are a files repository's, named by label, is: it
+    reads only that repository, which is pinned and watched, and its
+    attributes. It is not when its files are links, into this output base's
+    files repository (an overlay, which names them by path: `linked`) or to
+    a directory outside Bazel's control (a `path` package, a framework
+    source), nor when it names a file of such a package (`others`); a cached
+    copy would link into another output base, or miss a change to the
+    directory. Nor is it when rules_dart's reader refuses the pubspec
+    (`refused`), which may be this host's refusal (no Dart SDK).
+    """
+    local = pkg.local or (others != None and others.local())
+    return ctx.repo_metadata(reproducible = not (local or linked or refused))
+
+def _fetched_files(ctx, files):
+    """The `_package_files` of a package whose files are the files repository `files` roots.
+
+    Its whole tree is watched: everything the repository reads of it, a
+    listing or a file's existence among them, is recorded, so a cached copy
+    is checked against it.
+    """
+    root = ctx.path(files).dirname
+    ctx.watch_tree(root)
+    return _package_files(root, str(files).removesuffix(files.name), None, False)
+
+def _local_files(ctx):
+    """The `_package_files` of a local package, linked into this repository, `android/` a level down."""
+    return _package_files(ctx.path("."), ":", "", True)
 
 def _link_package_files(ctx):
-    """Links the package's files, held by the repository `files` names, into this one.
+    """Links the package's files, held by the repository `files` names, into this one, for an overlay.
+
+    An overlay is a BUILD file that names the package's files by path, as
+    its own: they are linked in for it.
 
     `android/` is a directory of this repository with its entries linked,
     because the repository writes its `android/BUILD.bazel` there. A `BUILD`
@@ -2658,24 +2694,26 @@ def package_fetched(ctx, fetched):
 def write_android_build(ctx, prelude, content):
     """Write the `android/BUILD.bazel` of a plugin: `content` after the load of the files repository.
 
-    Its globs read through the same links as the root BUILD file's, so a
-    vendored repository, never fetched again, needs the same load first.
+    An overlay's globs read through the same links as its root BUILD file's,
+    so a vendored repository, never fetched again, needs the same load first
+    (`prelude`); a generated one names the files by label and has none.
     """
     ctx.file("android/BUILD.bazel", prelude + content)
 
-def _write_unbuildable(ctx, identity, version, pubspec_dependencies, message):
+def _write_unbuildable(ctx, pkg, identity, version, pubspec_dependencies, message, others = None, refused = False):
     """Writes the source repository of a package whose own content rules_flutter cannot build.
 
     Its target fails at analysis with `message` when a build uses it. The
     package keeps its place in the libraries' plan: its pubspec's
     dependencies are recorded, and it is a member like any other, so a
-    dependency cycle it is in is planned as it would be.
+    dependency cycle it is in is planned as it would be. `others` and
+    `refused` are as `_repo_metadata` takes them.
     """
     ctx.file("BUILD.bazel", identity.loads + FAILING_TARGETS_LOAD + failing_targets([ctx.attr.package_name], message) + identity.target)
     ctx.file(MEMBER_FILE, json.encode({"kind": MEMBER_DART, "material_icons": False, "android_lib": False}))
     write_pubspec_dependencies(ctx, pubspec_dependencies)
-    _write_maven_deps(ctx, version, [], [], "")
-    return _linked_repo_metadata(ctx)
+    _write_maven_deps(ctx, pkg, version, [], [], "")
+    return _repo_metadata(ctx, pkg, others, refused = refused)
 
 def _write_stub(ctx, message):
     """Writes the source repository of a Flutter SDK package its SDK cannot supply.
@@ -2688,11 +2726,12 @@ def _write_stub(ctx, message):
     write_failing_build(ctx, [ctx.attr.package_name], message)
     ctx.file(MEMBER_FILE, json.encode({"kind": MEMBER_STUB, "material_icons": False, "android_lib": False}))
     write_pubspec_dependencies(ctx, [])
-    _write_maven_deps(ctx, ctx.attr.version, [], [], "")
+    _write_maven_deps(ctx, None, ctx.attr.version, [], [], "")
 
 def _flutter_pub_package_impl(ctx):
     build_prelude = ""
     fetched = None
+    others = _other_packages(ctx)
     refusal = None
 
     # What of the package's own content keeps it from being built: its
@@ -2707,14 +2746,25 @@ def _flutter_pub_package_impl(ctx):
         unusable = unusable_message(ctx) or link_framework_package(ctx, ctx.attr.package_name, written = _WRITTEN)
         if unusable:
             _write_stub(ctx, unusable)
-            return _linked_repo_metadata(ctx)
+
+            # What it read is the user's framework source.
+            return ctx.repo_metadata(reproducible = False)
+        pkg = _local_files(ctx)
     elif ctx.attr.lock:
         # The directory the lock names, wherever it is, found as pub finds it.
         refusal = fetch_local_package(ctx, pub_lock_path_directory(ctx, ctx.attr.lock, ctx.attr.path), problems)
+        pkg = _local_files(ctx)
     else:
         # A hosted, git or Flutter SDK package: its files are another
-        # repository's, linked in.
-        build_prelude = _link_package_files(ctx)
+        # repository's, named by label.
+        if not ctx.attr.files:
+            fail((
+                "package {name} (@{repo}) has no files: it is given no repository of them (`files`), " +
+                "and is neither a `path` package (`directory`) nor of a framework source (`framework_json`). " +
+                "A Flutter SDK package's files are its SDK's: `packages/{name}` of its Flutter release, " +
+                "or of its framework."
+            ).format(name = ctx.attr.package_name, repo = ctx.name))
+        pkg = _fetched_files(ctx, ctx.attr.files)
         fetched = pub_files_fetched(ctx, ctx.attr.files)
     package = package_fetched(ctx, fetched)
     version = package.version
@@ -2722,7 +2772,7 @@ def _flutter_pub_package_impl(ctx):
     if identity.repo_file:
         ctx.file("REPO.bazel", identity.repo_file)
     if refusal:
-        return _write_unbuildable(ctx, identity, version, [], refusal)
+        return _write_unbuildable(ctx, pkg, identity, version, [], refusal)
 
     # Pub's own reading of the pubspec. A package pub would refuse (malformed
     # YAML, a `name` that is not this package's, a dependency or constraint of
@@ -2733,9 +2783,15 @@ def _flutter_pub_package_impl(ctx):
     # What a Flutter SDK package needs of the hosted packages must be what the
     # build uses, so the reader compares its constraints with their versions.
     sdk_index = read_index(ctx, ctx.attr.prefix) if ctx.attr.sdks else None
-    read = read_pubspec(ctx, ctx.attr.package_name, version, locked_versions = locked_versions(sdk_index) if sdk_index else None)
+    read = read_pubspec(
+        ctx,
+        ctx.attr.package_name,
+        version,
+        locked_versions = locked_versions(sdk_index) if sdk_index else None,
+        directory = None if pkg.local else pkg.root,
+    )
     if read.error:
-        return _write_unbuildable(ctx, identity, version, [], read.error)
+        return _write_unbuildable(ctx, pkg, identity, version, [], read.error, refused = True)
     pubspec = read.pubspec
     if sdk_index:
         # A package that does not fit fails only a build of its SDK, when
@@ -2746,28 +2802,28 @@ def _flutter_pub_package_impl(ctx):
     pubspec_dependencies = pubspec.dependencies
     language_version = pubspec.language_version
     if problems:
-        return _write_unbuildable(ctx, identity, version, pubspec_dependencies, problems[0])
+        return _write_unbuildable(ctx, pkg, identity, version, pubspec_dependencies, problems[0])
     plugin_block = flutter_plugin_block(pubspec.fields, pubspec.flutter_minimum)
     manifest_errors = flutter_manifest_errors(pubspec.fields)
     if manifest_errors:
-        return _write_unbuildable(ctx, identity, version, pubspec_dependencies, (
+        return _write_unbuildable(ctx, pkg, identity, version, pubspec_dependencies, (
             "package {}: its pubspec.yaml has `flutter:` fonts, assets or shaders that `flutter build` refuses:\n  {}"
         ).format(ctx.attr.package_name, "\n  ".join(manifest_errors)))
     asset_block = flutter_assets_block(pubspec.fields)
     for asset in asset_block.assets:
         if asset.transformers:
-            return _write_unbuildable(ctx, identity, version, pubspec_dependencies, (
+            return _write_unbuildable(ctx, pkg, identity, version, pubspec_dependencies, (
                 "package {}: its asset {} lists `transformers`, which rules_flutter does not run. " +
                 "Bundling the file as it is would ship it untransformed under the transformed file's name."
             ).format(ctx.attr.package_name, repr(asset.path)))
     for shader in asset_block.shaders:
         if shader.transformers:
-            return _write_unbuildable(ctx, identity, version, pubspec_dependencies, (
+            return _write_unbuildable(ctx, pkg, identity, version, pubspec_dependencies, (
                 "package {}: its shader {} lists `transformers`, which rules_flutter does not run. " +
                 "Compiling the source as it is would ship a shader `flutter build` does not."
             ).format(ctx.attr.package_name, repr(shader.path)))
-    license_file = find_pub_license_file(ctx)
-    additional_licenses = _build_additional_licenses(ctx, ctx.attr.package_name, flutter_licenses_block(pubspec.fields), problems)
+    license_file = find_pub_license_file(ctx, pkg.root)
+    additional_licenses = _build_additional_licenses(pkg, ctx.attr.package_name, flutter_licenses_block(pubspec.fields), problems)
 
     # The names the pubspec depends on, for the libraries of the packages that
     # reach this one. Which of them the lock lists, and what that makes of
@@ -2796,16 +2852,24 @@ def _flutter_pub_package_impl(ctx):
 
     # Pre-compute the pub-asset attr inputs once. Used by either branch
     # below (plugin vs library).
-    font_families = _font_families(ctx, asset_block.fonts, problems)
+    font_families = _font_families(ctx, pkg, others, asset_block.fonts, problems)
     flavors = flavor_restrictions(ctx.attr.package_name)
     bundle_paths = _bundle_paths()
-    bundled_assets = _build_assets(ctx, ctx.attr.package_name, asset_block.assets, flavors, bundle_paths, problems)
-    bundled_shaders = _build_shaders(ctx, ctx.attr.package_name, asset_block.shaders, flavors, bundle_paths, problems)
+    bundled_assets = _build_assets(pkg, others, ctx.attr.package_name, asset_block.assets, flavors, bundle_paths, problems)
+    bundled_shaders = _build_shaders(pkg, others, ctx.attr.package_name, asset_block.shaders, flavors, bundle_paths, problems)
     if problems:
-        return _write_unbuildable(ctx, identity, version, pubspec_dependencies, problems[0])
+        return _write_unbuildable(ctx, pkg, identity, version, pubspec_dependencies, problems[0], others)
+
+    # What the shaders may `#include`: the package's GLSL anywhere in it, since
+    # an include can reach `../`, and the GLSL beside a shader of another
+    # package.
+    shader_includes = [
+        pkg.label(f)
+        for f in pkg.files_under("", [e.removeprefix(".") for e in _SHADER_SOURCE_EXTENSIONS])
+    ] + bundled_shaders.includes if asset_block.shaders else []
     flavored = flavors.flavors()
-    asset_flavors = {p: f for p, f in flavored.items() if ":" + p in bundled_assets.labels}
-    shader_flavors = {p: f for p, f in flavored.items() if ":" + p in bundled_shaders.labels}
+    asset_flavors = {p: f for p, f in flavored.items() if p in bundled_assets.keys}
+    shader_flavors = {p: f for p, f in flavored.items() if p in bundled_shaders.keys}
     has_asset_contributions = (
         bool(asset_block.fonts) or bool(asset_block.assets) or bool(asset_block.shaders)
     )
@@ -2816,8 +2880,8 @@ def _flutter_pub_package_impl(ctx):
     # pub spokes record it: the whole lock is materialised, packages nothing
     # depends on included, so the application that depends on it fails instead.
     hooks = classify_pub_hooks(
-        has_build_hook = ctx.path("hook/build.dart").exists,
-        has_link_hook = ctx.path("hook/link.dart").exists,
+        has_build_hook = pkg.path("hook/build.dart").exists,
+        has_link_hook = pkg.path("hook/link.dart").exists,
         build_hook_handled = bool(ctx.attr.code_assets) or ctx.attr.ignore_hook,
     )
     unreplaced_hook = hooks.unreplaced_hook
@@ -2877,6 +2941,11 @@ def _flutter_pub_package_impl(ctx):
             "and remove the annotation."
         ).format(pkg = ctx.attr.package_name))
     if overlay_content:
+        # The overlay names the package's files by path, as its own: a
+        # fetched package's are linked in for it.
+        if not pkg.local:
+            build_prelude = _link_package_files(ctx)
+
         # The overlay is the whole of the BUILD file, which the package's
         # identity joins, as it joins a generated one.
         ctx.file("BUILD.bazel", build_prelude + identity.loads + overlay_content + identity.target)
@@ -2895,14 +2964,14 @@ def _flutter_pub_package_impl(ctx):
         overlay_boms = []
         overlay_script = ""
         if overlay_android_content:
-            overlay_parsed = _read_plugin_maven_deps(ctx)
+            overlay_parsed = _read_plugin_maven_deps(ctx, pkg)
             overlay_maven_deps = _maven_dep_dicts(overlay_parsed)
             overlay_boms = _bom_dicts(overlay_parsed)
             overlay_script = overlay_parsed.script
-        _write_maven_deps(ctx, version, overlay_maven_deps, [], overlay_script, boms = overlay_boms)
+        _write_maven_deps(ctx, pkg, version, overlay_maven_deps, [], overlay_script, boms = overlay_boms)
         if overlay_android_content:
             write_android_build(ctx, build_prelude, overlay_android_content)
-        return _linked_repo_metadata(ctx)
+        return _repo_metadata(ctx, pkg, others, linked = True)
 
     if plugin_block.present:
         macos_info = plugin_block.platforms.get("macos", {})
@@ -2921,7 +2990,7 @@ def _flutter_pub_package_impl(ctx):
         # the replacement is its library.
         unbuilt_native_code = {
             platform: message
-            for platform, message in _detect_unbuilt_native_code(ctx, version, plugin_block, pubspec_dependencies).items()
+            for platform, message in _detect_unbuilt_native_code(ctx, pkg, version, plugin_block, pubspec_dependencies).items()
             if platform not in libraries
         }
 
@@ -2931,18 +3000,18 @@ def _flutter_pub_package_impl(ctx):
         apple_layouts = {}
         apple_privacy_manifests = {}
         for platform, info, shared_darwin in (("ios", ios_info, ios_shared_darwin), ("macos", macos_info, macos_shared_darwin)):
-            if not info or not _builds_apple_library(ctx, platform, info) or platform in unbuilt_native_code:
+            if not info or not _builds_apple_library(ctx, pkg, platform, info) or platform in unbuilt_native_code:
                 continue
-            srcs_dirs = _detect_apple_source_dirs(ctx, ctx.attr.package_name, platform, shared_darwin)
-            manifest_dir = _apple_manifest_dir(ctx, platform, shared_darwin)
+            srcs_dirs = _detect_apple_source_dirs(pkg, ctx.attr.package_name, platform, shared_darwin)
+            manifest_dir = _apple_manifest_dir(ctx, pkg, platform, shared_darwin)
             if not manifest_dir and not srcs_dirs:
                 continue
             if platform in libraries:
                 # The plugin's privacy manifest is still the plugin's.
-                apple_privacy_manifests[platform] = _detect_apple_privacy_manifests(ctx, srcs_dirs)
+                apple_privacy_manifests[platform] = _detect_apple_privacy_manifests(pkg, srcs_dirs)
                 continue
             apple_layouts[platform] = {
-                "include_dirs": [] if manifest_dir else _detect_apple_include_dirs(ctx, srcs_dirs, ctx.attr.package_name),
+                "include_dirs": [] if manifest_dir else _detect_apple_include_dirs(pkg, srcs_dirs, ctx.attr.package_name),
                 "manifest_dir": manifest_dir,
                 "srcs_dirs": [] if manifest_dir else srcs_dirs,
             }
@@ -2951,10 +3020,10 @@ def _flutter_pub_package_impl(ctx):
             # build, and sets some, is evaluated for each app
             # (`swiftpm_app_settings.bzl`).
             if manifest_dir:
-                manifest = ctx.read(manifest_dir + "/Package.swift")
+                manifest = ctx.read(pkg.path(manifest_dir + "/Package.swift"))
                 if find_manifest_computations(manifest) and find_swiftpm_build_settings(manifest):
                     apple_layouts[platform]["app_settings"] = True
-            apple_privacy_manifests[platform] = _detect_apple_privacy_manifests(ctx, srcs_dirs)
+            apple_privacy_manifests[platform] = _detect_apple_privacy_manifests(pkg, srcs_dirs)
         if apple_layouts:
             ctx.file(APPLE_PLUGIN_FILE, json.encode({"platforms": apple_layouts}))
 
@@ -2964,11 +3033,13 @@ def _flutter_pub_package_impl(ctx):
         linux_src_dir = ""
         windows_src_dir = ""
         if linux_info and linux_info.get("pluginClass", "") and "linux" not in unbuilt_native_code and "linux" not in libraries:
-            linux_src_dir = _detect_desktop_source_dir(ctx, "linux")
+            linux_src_dir = _detect_desktop_source_dir(pkg, "linux")
         if windows_info and windows_info.get("pluginClass", "") and "windows" not in unbuilt_native_code and "windows" not in libraries:
-            windows_src_dir = _detect_desktop_source_dir(ctx, "windows")
-        linux_link = _read_desktop_link_libraries(ctx, "linux") if linux_src_dir else None
-        windows_link = _read_desktop_link_libraries(ctx, "windows") if windows_src_dir else None
+            windows_src_dir = _detect_desktop_source_dir(pkg, "windows")
+        linux_sources = _desktop_sources(pkg, linux_src_dir) if linux_src_dir else None
+        windows_sources = _desktop_sources(pkg, windows_src_dir) if windows_src_dir else None
+        linux_link = _read_desktop_link_libraries(ctx, pkg, "linux") if linux_src_dir else None
+        windows_link = _read_desktop_link_libraries(ctx, pkg, "windows") if windows_src_dir else None
 
         # Android sources: scan when pluginClass is set on android.
         android_info = plugin_block.platforms.get("android", {})
@@ -2984,10 +3055,10 @@ def _flutter_pub_package_impl(ctx):
             # The replacement is the plugin's Android library, with its own
             # dependencies; the Gradle build gives only the Maven group an
             # AAR of the plugin is published under.
-            android_gradle_maven = _read_plugin_maven_deps(ctx)
+            android_gradle_maven = _read_plugin_maven_deps(ctx, pkg)
         elif android_info and android_info.get("pluginClass", "") and not android_native_build:
-            android_src_dir = _detect_android_source_dir(ctx)
-            android_has_resources = _detect_android_resources(ctx)
+            android_src_dir = _detect_android_source_dir(pkg)
+            android_has_resources = _detect_android_resources(pkg)
 
             # Namespace resolution mirrors AGP (gradle `android.namespace`,
             # else the manifest `package` attribute). The pubspec's
@@ -2995,7 +3066,7 @@ def _flutter_pub_package_impl(ctx):
             # it only stands in for the namespace when the plugin declares
             # none of its own.
             android_java_package = (
-                _detect_android_namespace(ctx) or
+                _detect_android_namespace(ctx, pkg) or
                 android_info.get("package", "") or
                 ""
             )
@@ -3010,10 +3081,10 @@ def _flutter_pub_package_impl(ctx):
                 if android_has_resources and not android_java_package:
                     android_unbuildable = NO_NAMESPACE_MESSAGE
             if (android_src_dir or android_has_resources) and not android_unbuildable:
-                android_gradle_maven = _read_plugin_maven_deps(ctx)
-                android_manifest = _detect_android_manifest(ctx)
+                android_gradle_maven = _read_plugin_maven_deps(ctx, pkg)
+                android_manifest = _detect_android_manifest(pkg)
                 proguard_problems = []
-                android_consumer_proguard_specs = _detect_consumer_proguard_specs(ctx, proguard_problems)
+                android_consumer_proguard_specs = _detect_consumer_proguard_specs(ctx, pkg, proguard_problems)
                 if proguard_problems:
                     android_unbuildable = proguard_problems[0]
                     android_gradle_maven = None
@@ -3024,6 +3095,7 @@ def _flutter_pub_package_impl(ctx):
             version = version,
             license_file = license_file,
             source = package.source,
+            files = pkg.member_files,
             code_assets = ctx.attr.code_assets,
             unreplaced_hook = unreplaced_hook,
             link_hook = hooks.link_hook,
@@ -3033,16 +3105,17 @@ def _flutter_pub_package_impl(ctx):
                 platform: apple_library_label(ctx.attr.package_name, platform, ctx.attr.prefix)
                 for platform in apple_layouts
             },
-            apple_macos_privacy_manifests = apple_privacy_manifests.get("macos", []),
-            apple_ios_privacy_manifests = apple_privacy_manifests.get("ios", []),
-            linux_src_dir = linux_src_dir,
-            windows_src_dir = windows_src_dir,
+            apple_macos_privacy_manifests = [pkg.label(p) for p in apple_privacy_manifests.get("macos", [])],
+            apple_ios_privacy_manifests = [pkg.label(p) for p in apple_privacy_manifests.get("ios", [])],
+            linux_sources = linux_sources,
+            windows_sources = windows_sources,
             fonts = font_families,
             assets = bundled_assets.labels,
             asset_platforms = bundled_assets.platforms,
             shaders = bundled_shaders.labels,
+            shader_includes = shader_includes,
             bundle_paths = bundle_paths.paths(),
-            other_package_files = bundle_paths.borrowed(),
+            other_package_files = bundled_assets.borrowed | bundled_shaders.borrowed,
             shader_platforms = bundled_shaders.platforms,
             additional_licenses = additional_licenses,
             asset_flavors = asset_flavors,
@@ -3070,6 +3143,7 @@ def _flutter_pub_package_impl(ctx):
             version = version,
             license_file = license_file,
             source = package.source,
+            files = pkg.member_files,
             code_assets = ctx.attr.code_assets,
             unreplaced_hook = unreplaced_hook,
             link_hook = hooks.link_hook,
@@ -3077,8 +3151,9 @@ def _flutter_pub_package_impl(ctx):
             assets = bundled_assets.labels,
             asset_platforms = bundled_assets.platforms,
             shaders = bundled_shaders.labels,
+            shader_includes = shader_includes,
             bundle_paths = bundle_paths.paths(),
-            other_package_files = bundle_paths.borrowed(),
+            other_package_files = bundled_assets.borrowed | bundled_shaders.borrowed,
             shader_platforms = bundled_shaders.platforms,
             additional_licenses = additional_licenses,
             asset_flavors = asset_flavors,
@@ -3102,6 +3177,7 @@ def _flutter_pub_package_impl(ctx):
             version = version,
             license_file = license_file,
             source = package.source,
+            files = pkg.member_files,
         )
         android_src_dir = ""
         android_java_package = ""
@@ -3169,9 +3245,9 @@ def _flutter_pub_package_impl(ctx):
     elif android_src_dir or android_has_resources:
         # A level the reader cannot read fails the plugin's Android build, as
         # an unbuilt native library does, rather than compiling at a guess.
-        android_jvm = _read_plugin_jvm_level(ctx)
+        android_jvm = _read_plugin_jvm_level(ctx, pkg)
         version = pubspec.fields.get("version")
-        build_config = _read_plugin_build_config_fields(ctx, str(version) if version != None else None)
+        build_config = _read_plugin_build_config_fields(ctx, pkg, str(version) if version != None else None)
         plugin_libs = _plugin_project_libraries(
             ctx,
             android_gradle_maven.projects if android_gradle_maven else [],
@@ -3192,19 +3268,30 @@ def _flutter_pub_package_impl(ctx):
             ))
         else:
             write_android_build(ctx, build_prelude, make_android_subpackage_build_content(
-                android_src_dir = android_src_dir,
+                srcs = [pkg.android_label(f) for f in pkg.files_under(android_src_dir, _ANDROID_SRC_EXTENSIONS)] if android_src_dir else [],
                 java_package = android_java_package,
                 maven_deps = maven_deps,
                 annotated_deps = list(ctx.attr.android_deps),
                 plugin_deps = plugin_libs.labels,
-                android_manifest = android_manifest,
+                android_manifest = pkg.android_label(android_manifest) if android_manifest else "",
                 consumer_proguard_specs = android_consumer_proguard_specs,
-                has_resources = android_has_resources,
+                resource_files = [pkg.android_label(f) for f in pkg.files_under("android/src/main/res")] if android_has_resources else [],
                 jvm_level = android_jvm.level,
                 build_config_fields = build_config.fields,
             ))
-    _write_maven_deps(ctx, version, maven_deps, maven_unread, maven_script, list(ctx.attr.android_deps), maven_boms)
-    return _linked_repo_metadata(ctx)
+    _write_maven_deps(ctx, pkg, version, maven_deps, maven_unread, maven_script, list(ctx.attr.android_deps), maven_boms)
+    return _repo_metadata(ctx, pkg, others)
+
+def flutter_pub_package_impl(ctx):
+    """Implementation of `flutter_pub_package`, exposed so a test can run it.
+
+    Args:
+        ctx: The repository context.
+
+    Returns:
+        The repository's `repo_metadata`.
+    """
+    return _flutter_pub_package_impl(ctx)
 
 _ATTRS = {
     "package_name": attr.string(
@@ -3300,7 +3387,7 @@ _ATTRS = {
 flutter_pub_package = repository_rule(
     implementation = _flutter_pub_package_impl,
     attrs = _ATTRS,
-    doc = "Links in a single Flutter pub package's files, its source repository, and emits its member: a `flutter_pub_member` (a plugin when `flutter.plugin` is present, otherwise a package bundling fonts, assets or shaders) or rules_dart's `pub_package_member` (for a package with nothing of Flutter's). When Apple sources are detected, also emits per-platform `flutter_apple_plugin_library` sub-targets. Honors per-package overlay BUILD.bazel.tpl overrides under `overlay_roots`, which replace the member with a whole target. The package's library repository (`flutter_pub_library_repo`) builds the member with the others of its dependency cycle. The `flutter pub get` analog of `pub_lock_package`.",
+    doc = "A single Flutter pub package's source repository, naming its files where its files repository holds them, which emits its member: a `flutter_pub_member` (a plugin when `flutter.plugin` is present, otherwise a package bundling fonts, assets or shaders) or rules_dart's `pub_package_member` (for a package with nothing of Flutter's). When Apple sources are detected, also emits per-platform `flutter_apple_plugin_library` sub-targets. Honors per-package overlay BUILD.bazel.tpl overrides under `overlay_roots`, which replace the member with a whole target. The package's library repository (`flutter_pub_library_repo`) builds the member with the others of its dependency cycle. The `flutter pub get` analog of `pub_lock_package`.",
 )
 
 # A `path` package, built from its directory: the checkout's, or this

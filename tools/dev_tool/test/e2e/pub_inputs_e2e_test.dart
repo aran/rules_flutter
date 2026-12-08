@@ -76,7 +76,10 @@ void main() {
             expect(declared.succeeded, isTrue, reason: '$declared');
             expect(
               declared.stdout,
-              contains('@flutter_pub__$package//:${kind}s/${entry.value}\n'),
+              // Where its files repository holds it.
+              contains(
+                '+flutter_pub_files__$package//:${kind}s/${entry.value}\n',
+              ),
               reason:
                   'the package target does not declare the file:\n$declared',
             );

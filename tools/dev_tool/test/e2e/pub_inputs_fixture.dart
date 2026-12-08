@@ -211,20 +211,27 @@ class PubInputsWorkspace {
     ]);
   }
 
-  /// Where Bazel keeps the fetched files of [package]'s spoke.
-  Future<Directory> spokeDirectory(String package) async {
+  /// Where Bazel keeps [package]'s spoke: the build it states.
+  Future<Directory> spokeDirectory(String package) =>
+      _repositoryDirectory('flutter_pub__$package');
+
+  /// Where Bazel keeps [package]'s fetched files, which its spoke names.
+  Future<Directory> filesDirectory(String package) =>
+      _repositoryDirectory('flutter_pub_files__$package');
+
+  Future<Directory> _repositoryDirectory(String repo) async {
     final base = await bazel(['info', 'output_base']);
     expect(base.succeeded, isTrue, reason: '$base');
     final external = Directory(p.join(base.stdout.trim(), 'external'));
     final matches = external
         .listSync()
         .whereType<Directory>()
-        .where((d) => p.basename(d.path).endsWith('+flutter_pub__$package'))
+        .where((d) => p.basename(d.path).endsWith('+$repo'))
         .toList();
     expect(
       matches,
       hasLength(1),
-      reason: 'the spoke directory of $package under ${external.path}',
+      reason: 'the directory of $repo under ${external.path}',
     );
     return matches.single;
   }

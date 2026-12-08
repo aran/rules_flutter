@@ -125,18 +125,21 @@ def _record_android_subpackage_test_impl(ctx):
     env = unittest.begin(ctx)
 
     content = make_android_subpackage_build_content(
-        android_src_dir = "android/src/main",
+        srcs = ["@@files//:android/src/main/kotlin/Record.kt"],
         java_package = "com.llfbandit.record",
-        android_manifest = "android/src/main/AndroidManifest.xml",
-        has_resources = True,
+        android_manifest = "@@files//:android/src/main/AndroidManifest.xml",
+        resource_files = ["@@files//:android/src/main/res/drawable/ic_mic.xml"],
     )
+
+    # The sources are the files repository's, by label.
+    asserts.true(env, 'srcs = [\n        "@@files//:android/src/main/kotlin/Record.kt",\n    ] + [":_build_config"],' in content, content)
 
     # Resources must be compiled into the library so R.drawable.* resolves
     # and the drawables merge into the consuming APK.
     asserts.true(
         env,
-        'resource_files = glob(["src/main/res/**"], allow_empty = False)' in content,
-        "expected resource_files glob in:\n" + content,
+        'resource_files = [\n        "@@files//:android/src/main/res/drawable/ic_mic.xml",\n    ],' in content,
+        "expected resource_files in:\n" + content,
     )
 
     # The R class (and BuildConfig) must be generated against the plugin's
@@ -155,7 +158,7 @@ def _record_android_subpackage_test_impl(ctx):
     # The plugin's own manifest is used (RECORD_AUDIO merges into the APK).
     asserts.true(
         env,
-        'manifest = "src/main/AndroidManifest.xml"' in content,
+        'manifest = "@@files//:android/src/main/AndroidManifest.xml"' in content,
         "expected plugin manifest in:\n" + content,
     )
     asserts.true(env, "exports_manifest = 1" in content, content)
@@ -184,7 +187,7 @@ def _annotated_deps_test_impl(ctx):
     env = unittest.begin(ctx)
 
     content = make_android_subpackage_build_content(
-        android_src_dir = "android/src/main",
+        srcs = ["src/main/kotlin/Plugin.kt"],
         java_package = "dev.example.annotated",
         annotated_deps = ["@@maven//:androidx_browser_browser"],
     )
@@ -192,7 +195,7 @@ def _annotated_deps_test_impl(ctx):
 
     # Another plugin's library, whose Gradle project the plugin's build depends on.
     content = make_android_subpackage_build_content(
-        android_src_dir = "android/src/main",
+        srcs = ["src/main/kotlin/Plugin.kt"],
         java_package = "io.flutter.plugins.firebase.firestore",
         plugin_deps = ["@flutter_pub__firebase_core//android:lib"],
     )
@@ -206,7 +209,7 @@ def _jvm_level_test_impl(ctx):
     env = unittest.begin(ctx)
 
     content = make_android_subpackage_build_content(
-        android_src_dir = "android/src/main",
+        srcs = ["src/main/kotlin/Plugin.kt"],
         java_package = "dev.example.java17",
         jvm_level = 17,
     )
@@ -215,7 +218,7 @@ def _jvm_level_test_impl(ctx):
 
     # Java 8 is Kotlin's `1.8`.
     content = make_android_subpackage_build_content(
-        android_src_dir = "android/src/main",
+        srcs = ["src/main/kotlin/Plugin.kt"],
         java_package = "dev.example.java8",
         jvm_level = 8,
     )
@@ -229,17 +232,14 @@ def _resources_without_manifest_test_impl(ctx):
     env = unittest.begin(ctx)
 
     content = make_android_subpackage_build_content(
-        android_src_dir = "android/src/main",
+        srcs = [],
         java_package = "dev.example.res_only_manifestless",
         android_manifest = "",
-        has_resources = True,
+        resource_files = ["src/main/res/values/strings.xml"],
     )
 
-    asserts.true(
-        env,
-        'resource_files = glob(["src/main/res/**"], allow_empty = False)' in content,
-        content,
-    )
+    asserts.true(env, 'resource_files = [\n        "src/main/res/values/strings.xml",\n    ],' in content, content)
+    asserts.true(env, "    srcs = [] + [\":_build_config\"],\n" in content, content)
 
     # rules_android requires a manifest whenever resource_files is set;
     # AGP treats a missing library manifest as an empty one, so we
@@ -266,15 +266,14 @@ def _no_resources_subpackage_test_impl(ctx):
     env = unittest.begin(ctx)
 
     content = make_android_subpackage_build_content(
-        android_src_dir = "android/src/main",
+        srcs = ["src/main/kotlin/Plugin.kt"],
         java_package = "io.flutter.plugins.urllauncher",
         maven_deps = [
             {"kind": "deps", "coordinate": "androidx.browser:browser", "version": "1.8.0", "line": ""},
             {"kind": "compile_only", "coordinate": "androidx.annotation:annotation", "version": None, "line": ""},
             {"kind": "runtime", "coordinate": "androidx.core:core", "version": None, "line": ""},
         ],
-        android_manifest = "android/src/main/AndroidManifest.xml",
-        has_resources = False,
+        android_manifest = "src/main/AndroidManifest.xml",
     )
 
     asserts.false(env, "resource_files" in content, content)
@@ -380,7 +379,7 @@ def _member_declares_fonts_and_platforms_test_impl(ctx):
         android_group = "com.example.group",
         fonts = [
             struct(family = "Plain", fonts = [struct(src = ":fonts/a.ttf", asset = None, weight = None, style = None)]),
-            struct(family = "Borrowed", fonts = [struct(src = ":_fonts_of_other_packages/o/b.ttf", asset = "packages/o/b.ttf", weight = 700, style = "italic")]),
+            struct(family = "Borrowed", fonts = [struct(src = "@@files_o//:lib/b.ttf", asset = "packages/o/b.ttf", weight = 700, style = "italic")]),
         ],
     )
     for part in [
@@ -390,7 +389,7 @@ def _member_declares_fonts_and_platforms_test_impl(ctx):
         'flutter_plugin_platform(\n    name = "plugin_web",\n    file_name = "p_web.dart",\n    platform = "web",\n    plugin_class = "PWeb",\n)',
         '    fonts = [\n        ":font_family_0",\n        ":font_family_1",\n    ],',
         'flutter_font_family(\n    name = "font_family_0",\n    family = "Plain",\n    fonts = [\n        ":fonts/a.ttf",\n    ],\n)',
-        'flutter_font(\n    name = "font_family_1_0",\n    asset = "packages/o/b.ttf",\n    src = ":_fonts_of_other_packages/o/b.ttf",\n    style = "italic",\n    weight = 700,\n)',
+        'flutter_font(\n    name = "font_family_1_0",\n    asset = "packages/o/b.ttf",\n    src = "@@files_o//:lib/b.ttf",\n    style = "italic",\n    weight = 700,\n)',
         'flutter_font_family(\n    name = "font_family_1",\n    family = "Borrowed",\n    fonts = [\n        ":font_family_1_0",\n    ],\n)',
     ]:
         asserts.true(env, part in content, "%r not in:\n%s" % (part, content))
@@ -435,8 +434,8 @@ def _spokes_state_their_resolved_version_test_impl(ctx):
         plugin_platforms = {"web": {"pluginClass": "WebPlugin"}},
         apple_macos_privacy_manifests = [],
         apple_ios_privacy_manifests = [],
-        linux_src_dir = "",
-        windows_src_dir = "",
+        linux_sources = None,
+        windows_sources = None,
         version = "2.2.0",
     )
     asserts.true(env, '\n    version = "2.2.0",' in plugin, plugin)
@@ -521,8 +520,8 @@ def _plugin_spoke_carries_resources_test_impl(ctx):
         plugin_platforms = {"web": {"pluginClass": "WebPlugin"}},
         apple_macos_privacy_manifests = [],
         apple_ios_privacy_manifests = [],
-        linux_src_dir = "",
-        windows_src_dir = "",
+        linux_sources = None,
+        windows_sources = None,
     )
 
     asserts.true(env, _RESOURCES_GLOB in content, content)
@@ -586,8 +585,8 @@ def _file_names_are_written_as_string_literals_test_impl(ctx):
             apple_libs = {"macos": "@flutter_pub_apple__p//:p_apple_macos"},
             apple_macos_privacy_manifests = [name],
             apple_ios_privacy_manifests = [],
-            linux_src_dir = "",
-            windows_src_dir = "",
+            linux_sources = None,
+            windows_sources = None,
             assets = [":" + name],
         ),
     ]:
@@ -616,16 +615,17 @@ def _spoke_with_shaders_declares_their_includes_test_impl(ctx):
             unreplaced_hook = "",
             assets = [],
             shaders = shaders,
+            shader_includes = [":shaders/common.glsl", ":shaders/glow.frag"] if shaders else [],
             bundle_paths = bundle_paths,
         )
 
+    includes = 'shader_includes = [\n        ":shaders/common.glsl",\n        ":shaders/glow.frag",\n    ],'
     with_shaders = content([":shaders/glow.frag"])
-    asserts.true(env, "shader_includes = glob(" in with_shaders, with_shaders)
-    asserts.true(env, '"**/*.glsl"' in with_shaders, with_shaders)
+    asserts.true(env, includes in with_shaders, with_shaders)
     asserts.false(env, "shader_includes" in content([]))
     from_lib = content([":lib/shaders/glow.frag"], {"lib/shaders/glow.frag": ["shaders/glow.frag"]})
     asserts.true(env, "bundle_paths = {\n        \"lib/shaders/glow.frag\": [\"shaders/glow.frag\"]," in from_lib, from_lib)
-    asserts.true(env, "shader_includes = glob(" in from_lib, from_lib)
+    asserts.true(env, includes in from_lib, from_lib)
     asserts.false(env, "bundle_paths" in with_shaders, with_shaders)
 
     return unittest.end(env)
@@ -649,17 +649,17 @@ def _android_build_file_begins_with_the_files_repository_load_test_impl(ctx):
 android_build_file_begins_with_the_files_repository_load_test = unittest.make(_android_build_file_begins_with_the_files_repository_load_test_impl)
 
 def _spoke_states_the_files_it_links_from_other_packages_test_impl(ctx):
-    """A member states which of its files are another package's, rather than leaving the rule to guess by folder name."""
+    """A member states which of its files are another package's, and the key each is listed by."""
     env = unittest.begin(ctx)
     content = make_flutter_member_build_content(
         name = "borrower",
         language_version = "3.4",
         code_assets = [],
         unreplaced_hook = "",
-        assets = [":_assets_of_other_packages/o/a.png"],
-        other_package_files = ["_assets_of_other_packages/o/a.png"],
+        assets = ["@@files_o//:lib/a.png"],
+        other_package_files = {"@@files_o//:lib/a.png": "packages/o/a.png"},
     )
-    asserts.true(env, '    other_package_files = ["_assets_of_other_packages/o/a.png"],' in content, content)
+    asserts.true(env, '    other_package_files = {\n        "@@files_o//:lib/a.png": "packages/o/a.png",\n    },' in content, content)
     asserts.false(env, "other_package_files" in make_flutter_member_build_content(
         name = "own",
         language_version = "3.4",
@@ -930,8 +930,8 @@ def _desktop_plugin_libraries_carry_their_link_libraries_test_impl(ctx):
         plugin_platforms = {"linux": {"pluginClass": "UrlLauncherLinux"}, "windows": {"pluginClass": "UrlLauncherWindows"}},
         apple_macos_privacy_manifests = [],
         apple_ios_privacy_manifests = [],
-        linux_src_dir = "linux",
-        windows_src_dir = "windows",
+        linux_sources = struct(srcs = [":linux/a.cc"], hdrs = [":linux/include/a.h"]),
+        windows_sources = struct(srcs = [":windows/a.cpp"], hdrs = []),
         linux_link = linux,
         windows_link = windows,
     )
@@ -947,6 +947,10 @@ def _desktop_plugin_libraries_carry_their_link_libraries_test_impl(ctx):
     # states neither attribute.
     linux_target = content[content.index("flutter_linux_plugin_library("):content.index("flutter_windows_plugin_library(")]
     asserts.false(env, "linkopts" in linux_target, linux_target)
+
+    # Each library names its files, as they are listed.
+    asserts.true(env, '    srcs = [\n        ":linux/a.cc",\n    ],\n    hdrs = [\n        ":linux/include/a.h",\n    ],\n' in linux_target, linux_target)
+    asserts.true(env, "    hdrs = [],\n" in windows_target, windows_target)
     asserts.false(env, "link_errors" in linux_target, linux_target)
 
     return unittest.end(env)

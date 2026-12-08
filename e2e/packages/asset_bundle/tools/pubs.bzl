@@ -58,6 +58,7 @@ def _pubs_impl(mctx):
         built = sorted(PACKAGES.keys()),
         other = [],
         sources = {name: "@{}//:BUILD.bazel".format(source_repo(name)) for name in PACKAGES},
+        roots = {name: pub_files_label(files_repo(name)) for name in PACKAGES},
     )
     for name, version in PACKAGES.items():
         base_url = "file://" + str(registry)

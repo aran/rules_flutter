@@ -149,8 +149,9 @@ def read_index(ctx, prefix = SPOKE_PREFIX):
       `cycles` are the root module's `flutter_pub.cycle()` declarations and
       `advisory_cycles` every other declaration that may apply (rules_dart's `plan_cycles()`),
       each a list of packages. `sources` has a `Label` at the root of each
-      package's source repository (`source_file`) and `pubspecs` one in the
-      repository of each `served` package's pubspec.
+      package's source repository (`source_file`), `roots` one at the root
+      of each built package's files (`package_root_file`), and `pubspecs` one
+      in the repository of each `served` package's pubspec.
     """
     if not ctx.attr.index:
         fail("{} reads the index of prefix `{}`, but was given none (`index`)".format(ctx.original_name, prefix))
@@ -171,6 +172,7 @@ def read_index(ctx, prefix = SPOKE_PREFIX):
         advisory_cycles = index.get("advisory_cycles", []),
         served = index.get("served", {}),
         sources = {n: Label(label) for n, label in index.get("sources", {}).items()},
+        roots = {n: Label(label) for n, label in index.get("roots", {}).items()},
         pubspecs = {n: Label(label) for n, label in index.get("pubspecs", {}).items()},
     )
 
@@ -190,6 +192,25 @@ def source_file(index, package, path):
     if package not in index.sources:
         fail("the index has no source repository of package `{}`".format(package))
     return index.sources[package].same_package_label(path)
+
+def package_root_file(index, package):
+    """The label of the file marking the root of a built package's files.
+
+    The root of its files repository (rules_dart's `pub_files_label`) for a
+    hosted, git or Flutter SDK package; its source repository's for a `path`
+    package or one of a framework source, which links the package's
+    directory. Its `pubspec.yaml` and `lib/` are beside it.
+
+    Args:
+      index: The index, from `read_index`.
+      package: A built package of the locks.
+
+    Returns:
+      Its `Label`.
+    """
+    if package not in index.roots:
+        fail("the index has no root of package `{}`".format(package))
+    return index.roots[package]
 
 def owner_prefix(index, package):
     """The prefix of the repositories that hold a package: its SDK's framework's, or the build's."""
@@ -231,6 +252,7 @@ def _flutter_pub_index_impl(ctx):
         # Canonical labels: naming a repository does not fetch it, so a reader
         # fetches only the source repositories it reaches.
         "sources": {n: str(label) for n, label in ctx.attr.sources.items()},
+        "roots": {n: str(label) for n, label in ctx.attr.roots.items()},
         "pubspecs": {n: str(label) for n, label in ctx.attr.pubspecs.items()},
     }))
     return ctx.repo_metadata(reproducible = True)
@@ -253,6 +275,7 @@ flutter_pub_index = repository_rule(
         "advisory_cycles": attr.string_list(doc = "Other modules' and rules_dart's curated cycle declarations whose packages are all built, each its packages joined by spaces: each applies where it is exactly a cycle."),
         "served": attr.string_dict(doc = "The `resolve`-mapped packages whose pubspec is read, each to the target that builds it: a cycle through one is refused, naming the target."),
         "sources": attr.string_keyed_label_dict(doc = "A file at the root of each package's source repository, of the prefix that holds it (`repo_label`). Naming one does not fetch it."),
+        "roots": attr.string_keyed_label_dict(doc = "The file marking the root of each built package's files (`package_root_file`). Naming one does not fetch it."),
         "pubspecs": attr.string_keyed_label_dict(doc = "For each package of `served`, a file at the root of the repository that records its pubspec's dependencies (`pubspec_repo`)."),
     },
     doc = "The packages the repositories of every `flutter_pub.from_lock()` lock plan against.",

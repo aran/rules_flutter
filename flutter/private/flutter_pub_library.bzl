@@ -38,6 +38,12 @@ visibility("//flutter/...")
 def _flutter_pub_member_impl(ctx):
     metadata = ctx.attr.package[DartPackageMetadataInfo]
     package_name = metadata.package_name
+
+    # Not `allow_files = [".dart"]`: that fails a `filegroup` with no files,
+    # which is what a resource-only package's `lib_srcs` is.
+    for f in ctx.files.srcs:
+        if f.extension != "dart":
+            fail("%s: `srcs` holds `%s`, which is not a Dart source; list it in `resources`." % (ctx.label, f.short_path))
     for f in ctx.files.resources:
         if f.extension == "dart":
             fail(
@@ -78,11 +84,16 @@ flutter_pub_member = rule(
         mandatory = True,
         doc = "The package's `dart_package_metadata`, which states its facts.",
     ) | {
-        "other_package_files": attr.string_list(
-            doc = "The package-relative paths of the files of `assets` and `shaders` that are another package's, linked here (under `_assets_of_other_packages/`) and bundled by the `packages/<other>/<path>` listed, as it is. Only the pub repository states it.",
+        "srcs": attr.label_list(
+            allow_files = True,
+            doc = "The package's `lib/**/*.dart`: its files repository's `lib_srcs`, or the files themselves.",
+        ),
+        "other_package_files": attr.label_keyed_string_dict(
+            allow_files = True,
+            doc = "The files of `assets` and `shaders` that are another package's, outside this one's root, each to the `packages/<other>/<path>` its pubspec lists it by. That is its key in the bundle, as it is, and its key in `asset_platforms`, `asset_flavors`, `shader_platforms` and `shader_flavors`. Only the pub repository states it.",
         ),
         "bundle_paths": attr.string_list_dict(
-            doc = "For a file of `assets` or `shaders` bundled by paths other than (or besides) its own, its package-relative path and every path it is bundled by: the `lib/<path>` a pubspec lists as `packages/<the package>/<path>`, which flutter_tools bundles as `<path>`. Its `platforms` and `flavors` stay keyed by its own path. A file linked from another package (a path under `_assets_of_other_packages/`) is bundled by the `packages/<other>/<path>` listed, as it is.",
+            doc = "For a file of `assets` or `shaders` bundled by paths other than (or besides) its own, its package-relative path and every path it is bundled by: the `lib/<path>` a pubspec lists as `packages/<the package>/<path>`, which flutter_tools bundles as `<path>`. Its `platforms` and `flavors` stay keyed by its own path.",
         ),
     },
     doc = "One Flutter pub package's files and facts, which a `flutter_pub_library` builds; not a library by itself. A plugin when it has `platforms`; otherwise it contributes only its assets, fonts and shaders.",

@@ -46,6 +46,7 @@ load(":flutter_library_test.bzl", "flutter_library_test_suite")
 load(":flutter_plugin_test.bzl", "flutter_plugin_test_suite")
 load(":flutter_program_test_test.bzl", "flutter_program_test_test_suite")
 load(":flutter_pub_library_repo_test.bzl", "flutter_pub_library_repo_test_suite")
+load(":flutter_pub_member_repository_test.bzl", "flutter_pub_member_repository_test_suite")
 load(":flutter_pub_package_sdk_source_test.bzl", "flutter_pub_package_sdk_source_test_suite")
 load(":flutter_pub_package_test.bzl", "flutter_pub_package_test_suite")
 load(":flutter_pubspec_test.bzl", "flutter_pubspec_test_suite")
@@ -227,6 +228,8 @@ flutter_sdk_flag_undeclared_test(
 )
 
 flutter_pub_package_test_suite(name = "flutter_pub_package_test")
+
+flutter_pub_member_repository_test_suite(name = "flutter_pub_member_repository_test")
 
 package_identity_test_suite(name = "package_identity_test")
 

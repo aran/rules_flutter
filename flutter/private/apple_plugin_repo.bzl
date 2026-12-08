@@ -603,10 +603,13 @@ def _apple_plugin_repo_impl(ctx):
         ctx.file("BUILD.bazel", _SWIFT_REQUIREMENTS_TARGET)
         return ctx.repo_metadata(reproducible = True)
     info = json.decode(ctx.read(info_path))
-    plugin_root = info_path.dirname
 
-    # The plugin's Apple directories, as they are in its source repository,
-    # so the libraries' paths are the plugin's own.
+    # Where the package's files are: its files repository's root, or its
+    # source repository, which links a local package's directory.
+    plugin_root = ctx.path(ctx.attr.files).dirname if ctx.attr.files else info_path.dirname
+
+    # The plugin's Apple directories, as they are in its files, so the
+    # libraries' paths are the plugin's own.
     for directory in ("ios", "macos", "darwin"):
         if plugin_root.get_child(directory).exists:
             ctx.symlink(plugin_root.get_child(directory), directory)
@@ -761,6 +764,11 @@ flutter_apple_plugin_repo = repository_rule(
         "source": attr.label(
             mandatory = True,
             doc = "A file at the root of the package's source repository, which records its Apple layout.",
+        ),
+        "files": attr.label(
+            doc = "The root of the repository holding a hosted, git or Flutter SDK package's files " +
+                  "(rules_dart's `pub_files_label`), whose Apple directories the libraries are built from. " +
+                  "Unset for a `path` package or one of a framework source, whose source repository links its directory.",
         ),
         "swift_packages": attr.label(
             mandatory = True,

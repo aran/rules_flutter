@@ -107,7 +107,8 @@ def build_pub_contributions(ctx, package_name, package_root):
     Args:
         ctx: The rule context of a `flutter_library`, `flutter_plugin` or
             `flutter_pub_member`. Reads `fonts`, `assets`,
-            `shaders`, `shader_includes`, a `flutter_pub_member`'s `bundle_paths` and `other_package_files`, and the platforms and flavors the
+            `shaders`, `shader_includes`, a `flutter_pub_member`'s `bundle_paths` and `other_package_files` (the files of
+            another package, keyed as listed), and the platforms and flavors the
             assets and shaders are restricted to.
         package_name: str — the Dart package the contributions are of.
         package_root: str — that package's root, from `derive_package_root`. A
@@ -145,23 +146,31 @@ def build_pub_contributions(ctx, package_name, package_root):
     # each bundled by every path it is listed by.
     bundle_paths = getattr(ctx.attr, "bundle_paths", {})
 
-    # Likewise `other_package_files`: the files of another package it links,
-    # which are bundled at the key as listed.
-    other_package_files = getattr(ctx.attr, "other_package_files", [])
+    # Likewise `other_package_files`: the files of another package it names,
+    # which are outside its root, each keyed by the `packages/<other>/<path>`
+    # it is listed by.
+    listed_as = {
+        f: listed
+        for target, listed in getattr(ctx.attr, "other_package_files", {}).items()
+        for f in target.files.to_list()
+    }
+
+    def path_of(f):
+        return listed_as[f] if f in listed_as else path_in_package(ctx.label, package_root, f)
 
     asset_platforms = ctx.attr.asset_platforms
     asset_flavors = ctx.attr.asset_flavors
     asset_paths = []
     extra_pub_assets = []
     for f in ctx.files.assets:
-        path = path_in_package(ctx.label, package_root, f)
+        path = path_of(f)
         asset_paths.append(path)
         for asset_path in bundle_paths.get(path, [path]):
             extra_pub_assets.append(struct(
                 package_name = package_name,
                 package_root = package_root,
                 asset_path = asset_path,
-                of_other_package = path in other_package_files,
+                of_other_package = f in listed_as,
                 file = f,
                 platforms = tuple(asset_platforms.get(path, [])),
                 flavors = tuple(asset_flavors.get(path, [])),
@@ -172,14 +181,14 @@ def build_pub_contributions(ctx, package_name, package_root):
     shader_paths = []
     extra_pub_shaders = []
     for f in ctx.files.shaders:
-        path = path_in_package(ctx.label, package_root, f)
+        path = path_of(f)
         shader_paths.append(path)
         for shader_path in bundle_paths.get(path, [path]):
             extra_pub_shaders.append(struct(
                 package_name = package_name,
                 package_root = package_root,
                 shader_path = shader_path,
-                of_other_package = path in other_package_files,
+                of_other_package = f in listed_as,
                 file = f,
                 includes = tuple(ctx.files.shader_includes),
                 platforms = tuple(shader_platforms.get(path, [])),
@@ -194,11 +203,14 @@ def build_pub_contributions(ctx, package_name, package_root):
         ("shader_platforms", shader_platforms, shader_paths, "shaders"),
         ("shader_flavors", shader_flavors, shader_paths, "shaders"),
         ("bundle_paths", bundle_paths, asset_paths + shader_paths, "assets` or `shaders"),
-        ("other_package_files", {p: True for p in other_package_files}, asset_paths + shader_paths, "assets` or `shaders"),
     ]:
         for path in restricted:
             if path not in paths:
                 fail("%s: `%s` names %s, which is not the path of any file of its `%s` %s." % (ctx.label, attr_name, repr(path), listing, paths))
+    listed_files = ctx.files.assets + ctx.files.shaders
+    for f in listed_as:
+        if f not in listed_files:
+            fail("%s: `other_package_files` names %s, which is none of its `assets` or `shaders`." % (ctx.label, f.short_path))
 
     return (extra_pub_fonts, extra_pub_assets, extra_pub_shaders)
 

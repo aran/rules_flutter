@@ -89,7 +89,7 @@ void main() {
 
   group('links in an archive', () {
     late PubInputsWorkspace ws;
-    late Directory spoke;
+    late Directory files;
 
     setUpAll(() async {
       ws = await PubInputsFixture(
@@ -113,11 +113,11 @@ void main() {
       ).materialize();
       final fetched = await ws.bazel(['fetch', '--repo=@flutter_pub__linked']);
       expect(fetched.succeeded, isTrue, reason: '$fetched');
-      spoke = await ws.spokeDirectory('linked');
+      files = await ws.filesDirectory('linked');
     });
 
     FileSystemEntityType kind(String relative) => FileSystemEntity.typeSync(
-      p.join(spoke.path, relative),
+      p.join(files.path, relative),
       followLinks: false,
     );
 
@@ -140,7 +140,7 @@ void main() {
       test('$name, which stays in the package, is kept', () {
         expect(kind(name), FileSystemEntityType.link);
         expect(
-          File(p.join(spoke.path, name)).readAsStringSync(),
+          File(p.join(files.path, name)).readAsStringSync(),
           'int value = 1;\n',
         );
       }, skip: Platform.isWindows ? 'symbolic links need privileges' : false);

@@ -16,7 +16,7 @@ import 'digest_probe.dart';
 /// a package's directory is linked in beside them. A `path` package's entry
 /// at one of those names cannot be linked in: the repository's own file would
 /// take its place (the package would bundle the generated file as its asset),
-/// and a write below a linked directory (`_fonts_of_other_packages/`) would
+/// and a write into a directory linked from the package would
 /// land in the user's checkout. The repository still fetches, as the package
 /// may be one no build uses (`bazel fetch --all`), with the checkout
 /// untouched; the package's target fails when a build uses it, naming the
