@@ -111,7 +111,7 @@ def _flutter_gen_l10n_repo_impl(repository_ctx):
         unusable = unusable_message(repository_ctx)
         if unusable:
             write_failing_stub(repository_ctx, ["gen_l10n"], unusable)
-            return
+            return None
 
         # A framework source: the files of the subset, copied (the patches
         # below rewrite them, which a link would do to the source itself).
@@ -169,6 +169,9 @@ dart_library(
     visibility = ["//visibility:public"],
 )
 """.format(version = version, srcs = srcs, deps = deps, metadata = METADATA_TARGET_NAME))
+
+    # A framework source may be a local checkout; a release is a pinned download.
+    return repository_ctx.repo_metadata(reproducible = not repository_ctx.attr.framework_json)
 
 flutter_gen_l10n_repo = repository_rule(
     implementation = _flutter_gen_l10n_repo_impl,
