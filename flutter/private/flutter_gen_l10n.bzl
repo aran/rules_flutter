@@ -131,6 +131,7 @@ def _flutter_gen_l10n_impl(ctx):
         "--template-arb-file=" + template,
         "--output-localization-file=" + ctx.attr.output_localization_file,
         "--output-class=" + ctx.attr.output_class,
+        "--localizations-package=" + ctx.attr.localizations_package,
     ]
     if ctx.attr.preferred_supported_locales:
         argv.append("--preferred-supported-locales=" +
@@ -201,6 +202,19 @@ flutter_gen_l10n = rule(
         "output_class": attr.string(
             doc = "Name of the generated abstract class.",
             default = "AppLocalizations",
+        ),
+        "localizations_package": attr.string(
+            doc = "The package the generated file imports the framework's " +
+                  "localizations from, and whose delegates follow its own in " +
+                  "`localizationsDelegates`: `flutter_localizations`, or a " +
+                  "standalone UI package, `material_ui` or `cupertino_ui`, " +
+                  "which `flutter gen-l10n` chooses from the package's " +
+                  "dependencies. `none` imports none, and the list holds " +
+                  "only the generated delegate, for an app that lists the " +
+                  "others itself. Values other than `flutter_localizations` " +
+                  "need Flutter 3.50.2 or later.",
+            default = "flutter_localizations",
+            values = ["flutter_localizations", "material_ui", "cupertino_ui", "none"],
         ),
         "preferred_supported_locales": attr.string_list(
             doc = "Locales to place first in `supportedLocales`.",

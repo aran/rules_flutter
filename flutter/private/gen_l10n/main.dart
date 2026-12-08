@@ -32,6 +32,9 @@ Optional:
   --output-localization-file=N   Base output file (default
                                  "app_localizations.dart").
   --output-class=NAME            Generated class (default "AppLocalizations").
+  --localizations-package=NAME   Package to import localizations from:
+                                 flutter_localizations (default),
+                                 material_ui, cupertino_ui or none.
   --preferred-supported-locales=L Comma-separated locale ordering.
   --header=TEXT                  Header comment for generated files.
   --header-file=PATH             File holding the header comment.
@@ -140,6 +143,8 @@ Future<void> main(List<String> argv) async {
       options: options,
       logger: logger,
       fileSystem: fs,
+      localizationsPackage:
+          args['localizations-package'] ?? 'flutter_localizations',
     );
   } on Object catch (e) {
     final output = _drain(logger);

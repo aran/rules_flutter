@@ -1,7 +1,8 @@
 load("//tools/bzl_deps_guard:inputs.bzl", "bzl_library_inputs")
 
 # The seven cuts that carve `flutter gen-l10n` out of flutter_tools, applied by
-# `flutter_gen_l10n_repo` at fetch time. See
+# `flutter_gen_l10n_repo` at fetch time; `gen_l10n.dart`'s comes in two
+# versions, for generators before and from Flutter 3.50.2. See
 # //flutter/private:flutter_gen_l10n_repo.bzl for what each one removes and what
 # a Flutter version bump has to re-check.
 #
@@ -9,12 +10,13 @@ load("//tools/bzl_deps_guard:inputs.bzl", "bzl_library_inputs")
 # and must not be reverted when rules_dart ships a newer Dart — see that file's
 # header.
 #
-# Almost entirely deletions (+14/-199): a deletion whose context has moved makes
+# Almost entirely deletions: a deletion whose context has moved makes
 # `repository_ctx.patch` fail loudly, which is the signal a rewrite would not
 # give.
 exports_files(
     [
         "gen_l10n.patch",
+        "gen_l10n_before_ui_packages.patch",
         "localizations_utils.patch",
         "signals.patch",
         "process.patch",

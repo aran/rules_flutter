@@ -28,11 +28,12 @@ toolchain. Without the cut the generator cannot build against a rules_dart older
 than Dart 3.13, and *with* it the subset honestly matches the SDK constraint it
 declares. When rules_dart ships a newer Dart, nothing here needs undoing.
 
-The six files under `patches/` are those seven cuts, one for each source file
+The files under `patches/` are those seven cuts, one for each source file
 cut: `io.patch` is the seventh, and the other five carry the six import edges
-between them. They are overwhelmingly deletions (+14/-199 lines), which is
-deliberate: a deletion that no longer applies is a loud failure, where a
-rewrite would quietly drift.
+between them. `gen_l10n.dart`'s comes in two versions, for generators before
+and from Flutter 3.50.2 (see `_GEN_L10N_PATCH`). They are overwhelmingly
+deletions, which is deliberate: a deletion that no longer applies is a loud
+failure, where a rewrite would quietly drift.
 
 ### What a Flutter version bump must re-check
 
@@ -45,8 +46,10 @@ rewrite would quietly drift.
    before the cuts, `generateLocalizations` *read `pubspec.yaml` at run time*
    to mirror its line endings, which no static analysis surfaces. That read is
    patched out (output is always LF, because keying build output off a file
-   that is not a declared action input makes it host-dependent). A new release
-   may introduce another such read — the symptom is a `PathNotFoundException`
+   that is not a declared action input makes it host-dependent). Flutter 3.50.2
+   added a second, of the package's dependencies, to choose the localizations
+   package it imports; the rule's `localizations_package` stands in for it. A
+   new release may introduce another such read — the symptom is a `PathNotFoundException`
    for a file the action never declared.
 4. **The pub pins** in `gen_l10n/pubspec.yaml`, against the new release's
    `packages/flutter_tools/pubspec.yaml`.
@@ -95,8 +98,18 @@ _SUBSET_SRCS = [
 # `//flutter/private/gen_l10n:pubspec.lock`.
 _SUBSET_DEPS = ["file", "intl", "meta", "path", "process", "stack_trace", "yaml"]
 
+# `gen_l10n.dart` takes one of two cuts. From Flutter 3.50.2 the generator
+# chooses the localizations package it imports by the package's dependencies,
+# which it reads from `pubspec.yaml`; `gen_l10n.patch` takes the package from
+# the rule's `localizations_package` instead, and adds `none`. An earlier
+# generator always imports `flutter_localizations`, and
+# `gen_l10n_before_ui_packages.patch` refuses any other value. The source decides, not the version: a framework source may
+# be any commit. Both apply to 3.50.2's source, so trying them in turn would
+# not tell the two apart.
+_GEN_L10N_PATCH = Label("//flutter/private/gen_l10n/patches:gen_l10n.patch")
+_GEN_L10N_BEFORE_UI_PACKAGES_PATCH = Label("//flutter/private/gen_l10n/patches:gen_l10n_before_ui_packages.patch")
+
 _PATCHES = [
-    Label("//flutter/private/gen_l10n/patches:gen_l10n.patch"),
     Label("//flutter/private/gen_l10n/patches:localizations_utils.patch"),
     Label("//flutter/private/gen_l10n/patches:signals.patch"),
     Label("//flutter/private/gen_l10n/patches:process.patch"),
@@ -129,7 +142,9 @@ def _flutter_gen_l10n_repo_impl(repository_ctx):
     # `-p1` strips the leading `a/`, leaving the `lib/src/...` paths the
     # stripped tarball already uses. A patch that no longer applies stops the
     # build — see this file's header on bumping Flutter.
-    for patch in _PATCHES:
+    chooses_ui_package = "_kMaterialUiPackage" in repository_ctx.read("lib/src/localizations/gen_l10n.dart")
+    gen_l10n_patch = _GEN_L10N_PATCH if chooses_ui_package else _GEN_L10N_BEFORE_UI_PACKAGES_PATCH
+    for patch in [gen_l10n_patch] + _PATCHES:
         repository_ctx.patch(repository_ctx.path(patch), strip = 1)
 
     srcs = "\n".join(['        "%s",' % s for s in _SUBSET_SRCS])
@@ -194,7 +209,7 @@ flutter_gen_l10n_repo = repository_rule(
                   "which refuses a version with no recorded checksum.",
         ),
         "_patches": attr.label_list(
-            default = _PATCHES,
+            default = [_GEN_L10N_PATCH, _GEN_L10N_BEFORE_UI_PACKAGES_PATCH] + _PATCHES,
             doc = "Declared so a patch edit refetches the repository.",
         ),
     },

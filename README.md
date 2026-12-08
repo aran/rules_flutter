@@ -4261,13 +4261,21 @@ flutter_test(
 
 The generated files land beside the `.arb` files, which must all be in one directory, or in `output_dir`. List the target in `srcs` to compile them. The app needs `intl` in its own lock, as with `flutter gen-l10n`; the generator has its own copy.
 
-As with `flutter gen-l10n`, the generated `localizationsDelegates` list registers `package:flutter_localizations`'s Material and Cupertino delegates. Those localize `package:flutter`'s own widgets, not `material_ui`'s or `cupertino_ui`'s, so an app built on those packages finds no `MaterialLocalizations` in any locale but English. Such an app registers the generated `delegate` with its UI package's delegates instead:
+`localizations_package` says which package the generated file imports the framework's localizations from. Its delegates follow the generated one in `localizationsDelegates`. `flutter gen-l10n` chooses it from the dependencies in `pubspec.yaml`, which the rule doesn't read, so you name it:
+
+| `localizations_package` | Imports | `localizationsDelegates` |
+|---|---|---|
+| `flutter_localizations` (default) | `package:flutter_localizations` | the generated delegate and `GlobalMaterialLocalizations.delegates` |
+| `material_ui` | `package:material_ui` | the generated delegate and `material_ui`'s `GlobalMaterialLocalizations.delegates` |
+| `cupertino_ui` | `package:cupertino_ui` | the generated delegate and `GlobalCupertinoLocalizations.delegates` |
+| `none` | nothing | the generated delegate only |
+
+`material_ui`, `cupertino_ui` and `none` need Flutter 3.50.2 or later. With `none`, or any localizations of your own, list the delegates yourself:
 
 ```dart
-// package:material_ui's
 localizationsDelegates: [
   AppLocalizations.delegate,
-  ...GlobalMaterialLocalizations.delegates,
+  ...AcmeLocalizations.delegates,
 ],
 ```
 
@@ -4294,6 +4302,7 @@ Where it differs from `flutter gen-l10n`:
 
 - **Output names come from file names.** The rule names the outputs from the `.arb` file names, while the generator decides what to write from each file's `@@locale`. If `app_english.arb` declares `"@@locale": "en"`, Bazel expects `app_localizations_english.dart`, the generator writes `app_localizations_en.dart`, and the build fails with "output was not created". Keep the two consistent. Bazel can't read the files during analysis to check this for you.
 - **One output per primary language.** `app_es.arb` and `app_es_419.arb` produce one `app_localizations_es.dart` holding both classes, as upstream does.
+- **The localizations package is an attribute.** Upstream picks it from `pubspec.yaml`'s dependencies; here it is `localizations_package`.
 - **Line endings are always LF.** Upstream copies `pubspec.yaml`'s line endings, which would make the output depend on a file the action doesn't declare.
 - **There is no `format`.** Formatting runs the `dart` binary, which the action doesn't have. rules_dart's format check covers only hand-written files, so the generated files are not checked either.
 
