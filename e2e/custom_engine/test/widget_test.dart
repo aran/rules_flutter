@@ -11,9 +11,9 @@ void main() {
   test('the program is told what the selected SDK is', () {
     // The stand-in checkout's revision is the first ten characters of its
     // commit, as the release SDK's is of the release's.
-    expect(FlutterVersion.version, '3.50.1');
+    expect(FlutterVersion.version, '3.50.2');
     expect(FlutterVersion.frameworkRevision, matches(RegExp(r'^[0-9a-f]{10}$')));
-    expect(FlutterVersion.engineRevision, '4d35714800');
+    expect(FlutterVersion.engineRevision, '243fd89367');
     expect(FlutterVersion.dartVersion, matches(RegExp(r'^\d+\.\d+\.\d+')));
   });
 }

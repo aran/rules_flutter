@@ -114,7 +114,7 @@ me so we can collaborate.
 
 ### Requirements
 
-You need Bazel 9.3 or newer. rules_flutter downloads Flutter itself, so you don't install Flutter, and this release builds with Flutter 3.50.1.
+You need Bazel 9.3 or newer. rules_flutter downloads Flutter itself, so you don't install Flutter, and this release builds with Flutter 3.50.2.
 
 What else you need depends on what you build for:
 
@@ -133,7 +133,7 @@ What else you need depends on what you build for:
 bazel_dep(name = "rules_flutter", version = "<latest from registry.bazel.build/modules/rules_flutter>")
 
 flutter = use_extension("@rules_flutter//flutter:extensions.bzl", "flutter")
-flutter.toolchain(flutter_version = "3.50.1")
+flutter.toolchain(flutter_version = "3.50.2")
 
 flutter_pub = use_extension("@rules_flutter//flutter/pub:extensions.bzl", "pub")
 flutter_pub.from_lock(
@@ -3023,7 +3023,7 @@ Build the engine in the checkout as usual, with `engine/src/flutter/tools/gn` an
 flutter = use_extension("@rules_flutter//flutter:extensions.bzl", "flutter")
 
 # The release.
-flutter.toolchain(flutter_version = "3.50.1")
+flutter.toolchain(flutter_version = "3.50.2")
 
 # The checkout's framework and the engine built in it, as the SDK named "local".
 flutter.checkout(name = "local")
@@ -4335,7 +4335,7 @@ The fields a custom rule most often uses:
 
 | Field | Type | Description |
 |---|---|---|
-| `version` | `str` | The Flutter version, such as `"3.50.1"`. |
+| `version` | `str` | The Flutter version, such as `"3.50.2"`. |
 | `engine_revision` | `str` | The engine commit. |
 | `dart`, `dartaotruntime` | `File` | The bundled Dart SDK's `dart`, and its runtime for AOT snapshots. |
 | `gen_snapshot` | `File` or `None` | The AOT compiler. `None` in debug mode, and for a toolchain that can't compile one. |

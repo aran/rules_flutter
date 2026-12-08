@@ -451,9 +451,9 @@ flutter_test(
     build_name = "2.3.4",
     build_number = "7",
     env = {
-        "EXPECTED_FLUTTER_VERSION": "3.50.1",
-        "EXPECTED_FLUTTER_FRAMEWORK_REVISION": "ae9b586f34",
-        "EXPECTED_FLUTTER_ENGINE_REVISION": "4d35714800",
+        "EXPECTED_FLUTTER_VERSION": "3.50.2",
+        "EXPECTED_FLUTTER_FRAMEWORK_REVISION": "7ba05ddf9b",
+        "EXPECTED_FLUTTER_ENGINE_REVISION": "243fd89367",
     },
     main = "test/flutter_version_test.dart",
     package = ":pubspec-metadata",

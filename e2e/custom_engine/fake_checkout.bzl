@@ -28,16 +28,16 @@ load("@rules_dart//dart:digest.bzl", "pinned_sha256")
 # buildifier: disable=bzl-visibility
 load("@rules_flutter//flutter/private:generated_repos.bzl", "FLUTTER_VERSIONS")
 
-_RELEASE = "3.50.1"
+_RELEASE = "3.50.2"
 _OUT = "checkout/engine/src/out/"
 
 # Where Google publishes the release engine's Maven artifacts, and the sha256
 # of the release's `flutter_embedding_<mode>` POM in each mode.
 _MAVEN = "https://storage.googleapis.com/download.flutter.io"
 _EMBEDDING_POM_SHA256 = {
-    "debug": "a42c39389acecb30eaec0277a88031111378a3c3e49ab6114a1664ffb4d20340",
-    "profile": "123ba6ae1825fecf0b2ed7f514f077547ddfd30f1cd9f5fb2ddf19d69680165d",
-    "release": "ceddaf3165f3e1e4125e6165c1fc1ce0499e038b75e5c4114eb5bfd036aed557",
+    "debug": "b70a7dd67209469a57a0a9978dfc3d32f9269ebc4165a9ec708ba34e81865aa5",
+    "profile": "d0d6a2e0d0e47e334ba8a09b2c4811c80db8855b7c73824cf43599b11d223d83",
+    "release": "db4124dd73655b620a6449ca0cbbd322d0236a8605d67fe94474cd59d6996900",
 }
 
 def _args_gn(mode, revision, cpu = "arm64"):

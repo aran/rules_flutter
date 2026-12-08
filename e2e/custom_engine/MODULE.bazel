@@ -27,7 +27,7 @@ local_path_override(
 flutter = use_extension("@rules_flutter//flutter:extensions.bzl", "flutter")
 
 # The release, which a build gets with --@rules_flutter//flutter:sdk=flutter.
-flutter.toolchain(flutter_version = "3.50.1")
+flutter.toolchain(flutter_version = "3.50.2")
 
 # The checkout's framework and the engine built in it, as README.md declares a
 # local checkout; the checkout is the stand-in below. What a build gets when it
@@ -57,7 +57,7 @@ flutter.custom_sdk(
 # its packages.
 flutter.custom_framework(
     name = "framework_only",
-    flutter_version = "3.50.1",
+    flutter_version = "3.50.2",
     framework = "@mismatched_framework",
 )
 
@@ -67,7 +67,7 @@ flutter.custom_framework(
 flutter.custom_engine(
     name = "engine_only",
     engine = "@stand_in_engine",
-    flutter_version = "3.50.1",
+    flutter_version = "3.50.2",
     hosts = ["host"],
 )
 

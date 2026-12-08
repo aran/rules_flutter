@@ -508,6 +508,56 @@ flutter_test(
     ],
 )
 
+# The same arbs with each other `localizations_package` that a lock here can
+# compile: `material_ui` imports that package's localizations, and `none`
+# imports none, leaving `localizationsDelegates` to the generated delegate.
+flutter_gen_l10n(
+    name = "app_l10n_material_ui",
+    arbs = [
+        "lib/l10n/app_en.arb",
+        "lib/l10n/app_es.arb",
+        "lib/l10n/app_es_419.arb",
+    ],
+    localizations_package = "material_ui",
+    output_dir = "lib/l10n_material_ui",
+)
+
+flutter_test(
+    name = "l10n_material_ui_test",
+    srcs = [":app_l10n_material_ui"],
+    main = "test/l10n_material_ui_test.dart",
+    package = ":pubspec-metadata",
+    deps = [
+        "@codegen_deps//:flutter",
+        "@codegen_deps//:flutter_test",
+        "@codegen_deps//:intl",
+        "@codegen_deps//:material_ui",
+    ],
+)
+
+flutter_gen_l10n(
+    name = "app_l10n_none",
+    arbs = [
+        "lib/l10n/app_en.arb",
+        "lib/l10n/app_es.arb",
+        "lib/l10n/app_es_419.arb",
+    ],
+    localizations_package = "none",
+    output_dir = "lib/l10n_none",
+)
+
+flutter_test(
+    name = "l10n_none_test",
+    srcs = [":app_l10n_none"],
+    main = "test/l10n_none_test.dart",
+    package = ":pubspec-metadata",
+    deps = [
+        "@codegen_deps//:flutter",
+        "@codegen_deps//:flutter_test",
+        "@codegen_deps//:intl",
+    ],
+)
+
 # Exercises: the golden-file comparator the rule installs. Goldens reach a test
 # only through `data` — the comparator reads them out of runfiles — so this is
 # the spelling every golden suite needs.

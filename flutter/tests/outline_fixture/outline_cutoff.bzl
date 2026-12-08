@@ -21,7 +21,8 @@ load("//flutter/private:versions.bzl", "FLUTTER_VERSIONS")
 # version: `flutter`, the root's default, or one the root MODULE.bazel declares
 # for this fixture alone.
 OUTLINE_SDKS = {
-    "3.14.0": "flutter",
+    "3.14.0": "outline_dart_3_14_0",
+    "3.14.2": "flutter",
 }
 
 def outline_sdks():
