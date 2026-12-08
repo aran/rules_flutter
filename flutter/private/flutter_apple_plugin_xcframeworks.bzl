@@ -363,14 +363,59 @@ def _umbrella_header(platform_type, headers):
         for h in headers
     ])
 
-def _resources(entries, unit_of_label):
+def _module_reach(linked_targets, unit_of_label):
+    """The modules each linked target reaches: a dict from label to the units it is part of or wraps.
+
+    A module's own targets reach it. Any other target reaches the modules its
+    dependencies reach, through targets of no module of their own: a wrapper
+    such as rules_swift_package_manager's `<module>.rspm.__impl`, which
+    carries the module's resource bundle and depends on the library that is
+    the module.
+    """
+    reach = {}
+    for record in linked_targets.to_list():
+        key = str(record.label)
+        if key in reach:
+            continue
+        if key in unit_of_label:
+            reach[key] = [unit_of_label[key]]
+            continue
+        units = {}
+        for dep in record.deps:
+            for unit in reach.get(str(dep), []):
+                units[unit] = True
+        reach[key] = sorted(units.keys())
+    return reach
+
+def _resources(entries, unit_of_label, reach):
     """The resources of each framework: a dict from unit name to (path in the framework, File) pairs.
 
     A plugin's library carries the resources of every target it is linked
     from. Each goes to the framework of the target that owns it: a Swift
     package module's resource bundle to that module's framework, where its
-    `Bundle.module` looks, and the rest to the plugin's.
+    `Bundle.module` looks, and the rest to the plugin's. A target outside the
+    plugin's package that is no module's own goes with the module it wraps
+    (`_module_reach`). Where it reaches several, as a wrapper that also
+    depends on the module's dependencies does, the bundle's name says which:
+    SwiftPM names a target's `<package>_<target>.bundle`.
     """
+
+    def unit_of(owner, entry, parent_dir):
+        if str(owner) in unit_of_label:
+            return unit_of_label[str(owner)]
+        if owner == None or _same_package(Label(owner), entry.label):
+            return entry.package
+        units = reach.get(str(owner), [])
+        if len(units) > 1:
+            bundle = parent_dir.split("/")[0]
+            named = [u for u in units if bundle.endswith("_%s.bundle" % u)]
+            if len(named) != 1:
+                fail(("%s: the resources of %s go with a Swift package module's framework, and " +
+                      "it wraps several, %s, none of them the one its bundle %s names") %
+                     (entry.label, owner, ", ".join(units), bundle or "(none)"))
+            units = named
+        return units[0] if units else entry.package
+
     resources = {}
     for entry in entries:
         info = getattr(entry, "resource_info", None)
@@ -384,7 +429,7 @@ def _resources(entries, unit_of_label):
         for kind in _COPIED_RESOURCES:
             for parent_dir, _, files in getattr(info, kind, []) or []:
                 for f in files.to_list():
-                    unit = unit_of_label.get(str(owners.get(f.short_path)), entry.package)
+                    unit = unit_of(owners.get(f.short_path), entry, parent_dir or "")
                     path = "%s%s" % (parent_dir + "/" if parent_dir else "", f.basename)
                     if (path, f) not in resources.setdefault(unit, []):
                         resources[unit].append((path, f))
@@ -586,7 +631,7 @@ def _slice_plugins(ctx, slice, app_info, app_libraries, linked_targets, toolchai
     if len(order) != len(plans):
         fail("The Apple plugins and Swift package modules %s link each other in a cycle" % ", ".join(sorted([p for p in plans if p not in placed])))
 
-    resources = _resources(entries, unit_of_label)
+    resources = _resources(entries, unit_of_label, _module_reach(linked_targets, unit_of_label))
     built = {}
     for package in order:
         entry = by_package[package]
@@ -693,7 +738,7 @@ def _plugin_xcframeworks_impl(ctx):
         app_info = ctx.split_attr.application[slice.id][FlutterApplicationInfo]
         debug = slice.debug or app_info.is_debug
         app_libraries = ctx.split_attr._app_settings_libraries[slice.id][FlutterSwiftPMAppLibrariesInfo]
-        linked_targets = depset(transitive = [
+        linked_targets = depset(order = "postorder", transitive = [
             ctx.split_attr.application[slice.id][FlutterAppleLinkedTargetsInfo].targets,
             ctx.split_attr._app_settings_libraries[slice.id][FlutterAppleLinkedTargetsInfo].targets,
         ])

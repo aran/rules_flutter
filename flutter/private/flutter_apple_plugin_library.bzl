@@ -94,8 +94,10 @@ FlutterAppleLinkedTargetsInfo = provider(
           "add-to-app makes frameworks of: the plugins' own, and those of the Swift packages they " +
           "depend on.",
     fields = {
-        "targets": "depset of structs: `label`, `cc_info` (CcInfo), `swift_info` (SwiftInfo or None), " +
-                   "`xcframework_files` (every file of a prebuilt xcframework it imports, or None).",
+        "targets": "depset of structs, in postorder (a target after the targets it depends on): " +
+                   "`label`, `cc_info` (CcInfo), `swift_info` (SwiftInfo or None), " +
+                   "`xcframework_files` (every file of a prebuilt xcframework it imports, or None), " +
+                   "`deps` (the labels of the targets it depends on directly).",
     },
 )
 
@@ -106,11 +108,13 @@ _LINKED_TARGETS_EDGES = ["deps", "exports", "members", "platforms", "apple_lib",
 
 def _linked_targets_aspect_impl(target, ctx):
     transitive = []
+    deps = []
     for attr in _LINKED_TARGETS_EDGES:
         value = getattr(ctx.rule.attr, attr, None)
         for dep in (value if type(value) == "list" else [value]):
             if type(dep) == "Target" and FlutterAppleLinkedTargetsInfo in dep:
                 transitive.append(dep[FlutterAppleLinkedTargetsInfo].targets)
+                deps.append(dep.label)
     direct = []
     if CcInfo in target:
         direct.append(struct(
@@ -120,8 +124,9 @@ def _linked_targets_aspect_impl(target, ctx):
             # An `apple_dynamic_xcframework_import`'s, which add-to-app
             # copies into the layout.
             xcframework_files = getattr(ctx.rule.files, "xcframework_imports", None),
+            deps = tuple(deps),
         ))
-    return [FlutterAppleLinkedTargetsInfo(targets = depset(direct, transitive = transitive))]
+    return [FlutterAppleLinkedTargetsInfo(targets = depset(direct, transitive = transitive, order = "postorder"))]
 
 linked_targets_aspect = aspect(
     implementation = _linked_targets_aspect_impl,
