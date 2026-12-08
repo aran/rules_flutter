@@ -7,4 +7,4 @@ permissions:
   contents: read
 jobs:
   check:
-    uses: aran/rules_dart/.github/workflows/overhead-commit-messages.yaml@e6dd524b68e16d7a4848db39656bed40d934a530
+    uses: aran/rules_dart/.github/workflows/overhead-commit-messages.yaml@4c2ba0bd47c93e4465e6647c3cef437f64f92d3c
