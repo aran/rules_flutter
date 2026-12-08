@@ -15,6 +15,7 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 
 import 'android_sdk.dart';
 import 'dev_tool_exception.dart';
@@ -49,17 +50,28 @@ const acceptedDeviceIdForms = [
 /// An Android device is driven with the tools of [androidSdk], the
 /// workspace's: an Android id in a workspace with none is refused, saying so,
 /// and the lookups leave Android out there rather than build anything for it.
+///
+/// `-d android` names the one Android device attached: `adb devices` is asked
+/// through [runProbe], and the device is driven by its serial from then on.
+/// `ANDROID_SERIAL` in [environment] picks one, as it does for `adb`. None, or
+/// several and no `ANDROID_SERIAL`, is refused, listing them.
 Future<List<Device>> resolveDevices(
   List<String> ids, {
   required AndroidSdk androidSdk,
   ProcessRunSync? runProbe,
   bool? appleHost,
+  Map<String, String>? environment,
 }) async {
   if (ids.isEmpty) return [detectDevice()];
   final devices = <Device>[];
   final refused = <String>[];
   for (final id in ids) {
-    final device = await _resolveDevice(id, androidSdk);
+    final device = await _resolveDevice(
+      id,
+      androidSdk,
+      runProbe ?? Process.run,
+      environment ?? Platform.environment,
+    );
     if (device == null) {
       refused.add(id);
     } else {
@@ -78,7 +90,12 @@ Future<List<Device>> resolveDevices(
 }
 
 /// The device [id] names, or null when it names no kind of device.
-Future<Device?> _resolveDevice(String id, AndroidSdk androidSdk) async {
+Future<Device?> _resolveDevice(
+  String id,
+  AndroidSdk androidSdk,
+  ProcessRunSync run,
+  Map<String, String> environment,
+) async {
   switch (id) {
     case 'macos':
       return MacOSDevice();
@@ -92,11 +109,13 @@ Future<Device?> _resolveDevice(String id, AndroidSdk androidSdk) async {
       return IOSSimulatorDevice.booted();
     case 'ios':
       return IOSDevice();
-    // Whichever device `adb` itself picks, which is the one attached when there
-    // is one and a named refusal from adb when there are several.
     case 'android':
       final tools = await androidSdk.require();
-      return AndroidDevice(adbPath: tools.adb, aapt2Path: tools.aapt2);
+      return AndroidDevice(
+        deviceId: await _attachedAndroidSerial(tools.adb, run, environment),
+        adbPath: tools.adb,
+        aapt2Path: tools.aapt2,
+      );
   }
   final colon = id.indexOf(':');
   if (colon < 0) return null;
@@ -127,6 +146,56 @@ Future<Device?> _resolveDevice(String id, AndroidSdk androidSdk) async {
     );
   }
   return make(rest);
+}
+
+/// The serial of the Android device `-d android` means: `ANDROID_SERIAL`'s,
+/// or the one device `adb devices` lists as ready.
+///
+/// Settled before anything is built, so that every `adb` call after names the
+/// device with `-s`: without it, `adb` refuses each one with "more than one
+/// device/emulator", a sentence naming neither the flag nor the devices.
+Future<String> _attachedAndroidSerial(
+  String adb,
+  ProcessRunSync run,
+  Map<String, String> environment,
+) async {
+  final chosen = environment['ANDROID_SERIAL'];
+  if (chosen != null && chosen.isNotEmpty) return chosen;
+  final result = await run(adb, ['devices', '-l']);
+  if (result.exitCode != 0) {
+    throw DevToolException(
+      '-d android: `$adb devices -l` failed (exit ${result.exitCode}): '
+      '${'${result.stderr}'.trim()}',
+    );
+  }
+  final listed = parseAdbDevices('${result.stdout}');
+  final ready = [
+    for (final device in listed)
+      if (device.state == 'device') device,
+  ];
+  if (ready.length == 1) return ready.single.serial;
+  String row(AdbListing d) =>
+      '  -d android:${d.serial}  '
+      '${d.model?.replaceAll('_', ' ') ?? d.serial} (${d.state})';
+  if (ready.isEmpty) {
+    throw DevToolException(
+      [
+        '-d android: no Android device is ready. Connect one with USB '
+            'debugging on, or start an emulator.',
+        if (listed.isNotEmpty) ...[
+          'adb lists, none ready:',
+          for (final d in listed) row(d),
+        ],
+      ].join('\n'),
+    );
+  }
+  throw DevToolException(
+    [
+      '-d android: ${ready.length} Android devices are ready; say which with '
+          'one of:',
+      for (final d in ready) row(d),
+    ].join('\n'),
+  );
 }
 
 String _explainRefusal(String id, DeviceLookup lookup) {

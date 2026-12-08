@@ -127,22 +127,27 @@ void main() {
     });
 
     test('resolves each keyword to its device kind', () async {
-      final devices = await resolveDevices([
-        'macos',
-        'linux',
-        'windows',
-        'chrome',
-        'ios-simulator',
-        'ios',
-        'android',
-      ], androidSdk: _sdk);
+      final devices = await resolveDevices(
+        [
+          'macos',
+          'linux',
+          'windows',
+          'chrome',
+          'ios-simulator',
+          'ios',
+          'android',
+        ],
+        androidSdk: _sdk,
+        runProbe: _fakeHost().run,
+        environment: const {},
+      );
       expect(devices[0], isA<MacOSDevice>());
       expect(devices[1], isA<LinuxDevice>());
       expect(devices[2], isA<WindowsDevice>());
       expect(devices[3], isA<WebDevice>());
       expect(devices[4], isA<IOSSimulatorDevice>());
       expect(devices[5], isA<IOSDevice>());
-      expect((devices[6] as AndroidDevice).deviceId, isNull);
+      expect((devices[6] as AndroidDevice).deviceId, 'emulator-5554');
     });
 
     test(
@@ -176,10 +181,110 @@ void main() {
 
     test('drives an Android device with the workspace SDK\'s tools', () async {
       final device =
-          (await resolveDevices(['android'], androidSdk: _sdk)).single
+          (await resolveDevices(
+                ['android'],
+                androidSdk: _sdk,
+                runProbe: _fakeHost().run,
+                environment: const {},
+              )).single
               as AndroidDevice;
       expect(device.adbPath, '/fake/adb');
       expect(device.aapt2Path, '/fake/aapt2');
+    });
+
+    group('-d android', () {
+      // `adb devices -l` answering [listing], every call recorded.
+      ({ProcessRunSync run, List<List<String>> calls}) adb(String listing) {
+        final calls = <List<String>>[];
+        return (
+          run: (String exe, List<String> args) async {
+            calls.add([exe, ...args]);
+            return ProcessResult(1, 0, listing, '');
+          },
+          calls: calls,
+        );
+      }
+
+      const header = 'List of devices attached\n';
+      const phone =
+          '58051JEBF01271  device usb:1-1 product:oriole model:Pixel_6 '
+          'device:oriole transport_id:2\n';
+
+      test('drives the one ready device by its serial', () async {
+        final host = adb(
+          '$header$phone'
+          'emulator-5556  offline transport_id:3\n',
+        );
+        final device =
+            (await resolveDevices(
+                  ['android'],
+                  androidSdk: _sdk,
+                  runProbe: host.run,
+                  environment: const {},
+                )).single
+                as AndroidDevice;
+        expect(device.deviceId, '58051JEBF01271');
+        expect(host.calls, [
+          ['/fake/adb', 'devices', '-l'],
+        ]);
+      });
+
+      test('refuses several ready devices, listing the -d of each', () async {
+        await expectLater(
+          resolveDevices(
+            ['android'],
+            androidSdk: _sdk,
+            runProbe: adb('$_adbOutput$phone').run,
+            environment: const {},
+          ),
+          throwsA(
+            _refusal(
+              allOf(
+                contains('2 Android devices are ready'),
+                contains('-d android:emulator-5554'),
+                contains('-d android:58051JEBF01271  Pixel 6 (device)'),
+              ),
+            ),
+          ),
+        );
+      });
+
+      test('refuses when no device is ready, listing what adb sees', () async {
+        await expectLater(
+          resolveDevices(
+            ['android'],
+            androidSdk: _sdk,
+            runProbe: adb(
+              '${header}58051JEBF01271  unauthorized transport_id:2\n',
+            ).run,
+            environment: const {},
+          ),
+          throwsA(
+            _refusal(
+              allOf(
+                contains('no Android device is ready'),
+                contains(
+                  '-d android:58051JEBF01271  58051JEBF01271 (unauthorized)',
+                ),
+              ),
+            ),
+          ),
+        );
+      });
+
+      test('takes ANDROID_SERIAL without asking adb, as adb does', () async {
+        final host = adb('$_adbOutput$phone');
+        final device =
+            (await resolveDevices(
+                  ['android'],
+                  androidSdk: _sdk,
+                  runProbe: host.run,
+                  environment: const {'ANDROID_SERIAL': '58051JEBF01271'},
+                )).single
+                as AndroidDevice;
+        expect(device.deviceId, '58051JEBF01271');
+        expect(host.calls, isEmpty);
+      });
     });
 
     test('asks for the Android SDK only for an Android device', () async {
