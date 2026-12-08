@@ -365,15 +365,15 @@ LINUX_SYSROOT_CHECKSUMS = {
 # analysed.
 # `bazel run //tools/update_chrome_for_testing` prints a new entry.
 CHROME_FOR_TESTING = struct(
-    version = "157.0.8103.38",
+    version = "159.0.8154.59",
     # Platform (Chrome for Testing's name) to the sha256 of its
     # chrome-headless-shell archive.
     sha256 = {
-        "linux-arm64": "b9b910a57b2a15eb3e55000a2339f93a973934a413ebfc6e585a50ec6c42fd6c",
-        "linux64": "deafffa74660b34853a4119c361fd427ac8c9fcb62db51ddb8a797cd83a4ba2d",
-        "mac-arm64": "e6a6b13551aa12f951d0891d79282606b13742837c8fa0505e1272bae116ce82",
-        "mac-x64": "79821745d0a72d2ba752d981284ed0a9e6fa320dad133596941a17dba6186de3",
-        "win64": "1ff4540855478ba0848e03f1ef8d455f77d058b38285df91bc34273788a73446",
+        "linux-arm64": "d5ab64c278bdc6902aa45101a5b35901436e6f1334c4792a5272a1f1976f1359",
+        "linux64": "175781202ddace36fc99c5f7ea3d610bb43a6e0bebe318ac61fd4480b0d3f693",
+        "mac-arm64": "ecc6d4de24a3b0319fd1c6b7c284d05c6798ce4649c4b74a7d657fd6ad1b4c3b",
+        "mac-x64": "a4d6ed656087e7465f2a72a59878680497b3b1771c38fa10292b576bd0bc6566",
+        "win64": "634e2d077112b1e86f8cdea50aaecd6c47e53c247009fe9c200c54aa281f2ea2",
     },
 )
 
