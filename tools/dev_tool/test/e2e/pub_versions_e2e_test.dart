@@ -73,13 +73,14 @@ FixtureModule _dependency(
 /// What the warning or error for a raised root lock says first.
 const _raised = 'newer than the root module asks for';
 
-/// The pubspec of the version of [package] the build fetched.
+/// The pubspec of the version of [package] the build fetched, in its files
+/// repository.
 Future<String> _builtPubspec(
   PubInputsWorkspace ws, [
   String package = 'vplain',
 ]) async {
-  final spoke = await ws.spokeDirectory(package);
-  return File(p.join(spoke.path, 'pubspec.yaml')).readAsStringSync();
+  final files = await ws.filesDirectory(package);
+  return File(p.join(files.path, 'pubspec.yaml')).readAsStringSync();
 }
 
 /// A `dart_library` for [name], at `<dir>/BUILD.bazel`.

@@ -139,8 +139,9 @@ void main() {
               final declared = await ws.declaredFiles(kind, package);
               expect(
                 declared.stdout,
+                // Where its files repository holds it.
                 contains(
-                  '@flutter_pub__$package//:${kind}s/${entry.value.$1}\n',
+                  '+flutter_pub_files__$package//:${kind}s/${entry.value.$1}\n',
                 ),
                 reason:
                     'the package loads but its target has lost the file:\n'

@@ -15,12 +15,12 @@ import 'pub_inputs_fixture.dart';
 ///
 /// **The property:** `flutter_pub_package` over `packages/<name>` of
 /// `flutter_source_packages` builds a package out of that directory of the
-/// Flutter source tarball, and the package's files are at the repository's
-/// root as a hosted package's are. Only that package is linked in: nothing
-/// else of `packages/` is in the repository. Every SDK package of a release
-/// links from the one extraction of its source: the tarball holds the whole
-/// monorepo, so extracting it for each package would read all of it each
-/// time. For an `sdk: flutter` package the release's source does not have
+/// Flutter source tarball, and names the package's files by label where that
+/// directory is, as a hosted package's are named in its files repository. The
+/// source repository holds none of them, and nothing else of `packages/`.
+/// Every SDK package of a release is named in the one extraction of its
+/// source: the tarball holds the whole monorepo, so extracting it for each
+/// package would read all of it each time. For an `sdk: flutter` package the release's source does not have
 /// (one not in the `packages` list versions.bzl records per release), the pub
 /// extension declares no files: its target fails, naming the package, the
 /// Flutter version and the command that re-resolves the lock, when a build of
@@ -131,23 +131,25 @@ void main() {
     ('sdk_integration_test', 'integration_test'),
     ('sdk_flutter_driver', 'flutter_driver'),
   ]) {
-    test('$package: its own files are at the repository root', () async {
+    test('$package: its own files are named in its directory of the '
+        'source', () async {
       final fetched = await fetcher.fetch(repo);
       expect(fetched.succeeded, isTrue, reason: '$fetched');
 
-      // The package's own sources, found by the glob of the generated target.
+      // The package's own sources, which its directory's `lib_srcs` finds.
       final srcs = await fetcher.bazel([
         'query',
-        'labels(srcs, @$repo//:$package)',
+        'labels(srcs, labels(srcs, @$repo//:$package))',
       ]);
       expect(srcs.succeeded, isTrue, reason: '$srcs');
       expect(
         srcs.output,
-        contains('//:lib/$package.dart'),
+        contains('@$source//packages/$package:lib/$package.dart'),
         reason: 'the package target does not list its source file:\n$srcs',
       );
 
-      // Nothing else of the source's `packages/`.
+      // None of the package's files, and nothing else of the source's
+      // `packages/`, is in the source repository.
       // The repository's directory, from where its BUILD file is.
       final location = await fetcher.bazel([
         'query',
@@ -164,23 +166,22 @@ void main() {
       final entries = [
         for (final e in root.listSync()) p.basename(e.path),
       ];
-      expect(entries, contains('pubspec.yaml'), reason: '${root.path}');
       for (final other in [
+        'pubspec.yaml',
+        'lib',
         'analysis_options.yaml',
         'flutter_driver',
         'integration_test',
       ]) {
-        if (other == package) continue;
         expect(entries, isNot(contains(other)), reason: '${root.path}');
       }
     });
   }
 
   test(
-    'the packages of a release link from one extraction of its source',
+    'the packages of a release are named in one extraction of its source',
     () async {
-      // Where each package's pubspec really is, through the links of its
-      // source repository.
+      // The repository each package's sources are named in.
       final extracted = <String>{};
       for (final (repo, package) in [
         ('sdk_integration_test', 'integration_test'),
@@ -188,21 +189,17 @@ void main() {
       ]) {
         final fetched = await fetcher.fetch(repo);
         expect(fetched.succeeded, isTrue, reason: '$fetched');
-        final location = await fetcher.bazel([
+        final srcs = await fetcher.bazel([
           'query',
-          '--output=location',
-          '@$repo//:$package',
+          'labels(srcs, labels(srcs, @$repo//:$package))',
         ]);
-        expect(location.succeeded, isTrue, reason: '$location');
-        final root = RegExp(
-          r'^(/\S+)/BUILD\.bazel:',
+        expect(srcs.succeeded, isTrue, reason: '$srcs');
+        final named = RegExp(
+          '^(@[^/]+)//packages/$package:lib/$package\\.dart\$',
           multiLine: true,
-        ).firstMatch(location.output)![1]!;
-        final pubspec = File(
-          p.join(root, 'pubspec.yaml'),
-        ).resolveSymbolicLinksSync();
-        expect(p.basename(p.dirname(pubspec)), package, reason: pubspec);
-        extracted.add(p.dirname(p.dirname(pubspec)));
+        ).firstMatch(srcs.output);
+        expect(named, isNotNull, reason: '$srcs');
+        extracted.add(named![1]!);
       }
       expect(
         extracted,
