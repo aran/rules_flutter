@@ -36,7 +36,7 @@ bazel_dep(name = "rules_android", version = "0.8.2")
 bazel_dep(name = "rules_kotlin", version = "2.4.21")
 bazel_dep(name = "rules_java", version = "9.9.0")
 bazel_dep(name = "rules_jvm_external", version = "7.2")
-bazel_dep(name = "rules_dart", version = "0.11.0")
+bazel_dep(name = "rules_dart", version = "0.12.0")
 
 # The rules_go and Go SDK that build rules_android's Go tools (`ak`, a tool of
 # the Android toolchain, so every Android build analyses it) and the Gazelle
