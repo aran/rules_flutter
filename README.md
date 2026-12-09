@@ -6,48 +6,22 @@ Bazel rules for building Flutter apps.
 
 rules_flutter compiles Dart to kernel or AOT native code, bundles assets, and packages the result for macOS, iOS, Android, Linux, Windows, and the web. It builds on [rules_dart](https://github.com/aran/rules_dart) for Dart compilation and hands platform packaging to the rulesets that already do it well: `rules_apple`, `rules_android`, and friends. It also ships a dev tool, `flutter_bazel`, that gives you hot reload, hot restart, and an HTTP channel for driving a running app from an AI agent or script. It also supports [frustrate](https://github.com/aran/frustrate), which allows Rust code to be used in apps built with rules_flutter.
 
-## Migrating from 0.2.0
+## Migrating from 0.3.0
 
-1. A `flutter_web_integration_test` with a `bootstrap_js` of its own fails
-   analysis, because the test now has the web engine fetch its fonts from the
-   test's own server (`use_local_fonts`, on by default) and a loader it
-   starts itself can't be told where. Set `use_local_fonts = False` to keep
-   fetching them from Google's font CDN. See
-   [Web integration tests](#web-integration-tests).
-2. On a `flutter.checkout` SDK, a `flutter_web_integration_test` fails
-   analysis unless the checkout has the fallback fonts its engine names
-   (`engine/src/flutter/third_party/google_fonts_for_unit_tests`): the test
-   now serves those fonts itself, by the same `use_local_fonts` default. Run
-   `gclient sync` in the checkout, or set `use_local_fonts = False` on the
-   test.
-3. On a `flutter.custom_engine` or `flutter.custom_sdk` whose engine's list
-   of fallback fonts differs from the Flutter release's, a
-   `flutter_web_integration_test` can fail at the end of its run, naming a
-   font the page asked for. The test serves a release's fonts (its
-   `flutter_version`'s, or the default toolchain's for a
-   `flutter.custom_sdk`) and fails on a request it can't answer, where the
-   engine would draw boxes in place of the glyphs. Set
-   `use_local_fonts = False` on the test to fetch fonts from the CDN as
-   before.
-4. A package that one `flutter_pub.from_lock()` maps with `resolve` while
-   another names it in `build_from_pubspec` or `ignored` fails every Bazel
-   command, naming both locks; the `resolve` target used to win without a
-   word. Map the package the same way in each of your locks. If the other
-   lock is another module's, list the package in your own lock (as a `path`
-   dependency override, say) and map it there: the root's lock decides a
-   `path`, `git` or `sdk` package it lists. See
-   [Several locks in one build](#several-locks-in-one-build).
-5. The `name` of a `flutter.toolchain`, `flutter.checkout`,
-   `flutter.custom_engine` or `flutter.custom_sdk` must be a letter followed
-   by letters, digits and underscores, since it becomes part of repository
-   names: `flutter.custom_engine(name = "my-engine")` fails every Bazel
-   command. Rename it (`my_engine`), in `flutter.use_sdk(name = ...)` too.
-6. rules_flutter now requires rules_dart 0.11.0, so your build gets it even
-   if your `MODULE.bazel` asks for an older one. If your own BUILD or `.bzl`
-   files load rules_dart directly, check [its 0.11.0 release
-   notes](https://github.com/aran/rules_dart/releases/tag/v0.11.0):
-   `fetched_package_metadata.bzl` now loads from `@rules_dart//dart/pub`,
-   and some `pub_lock_package.bzl` exports were removed.
+1. A Flutter pub package's files are now in the repository they were
+   fetched into, not in the package's own repository, so Bazel can reuse
+   that repository across output bases. Code that finds a package's file by
+   its runfiles path has to use the new one: a hosted or git package's are
+   under `<hub>_files__<name>/` (`flutter_pub_files__<name>/` for the default
+   hub), and a Flutter SDK package's under
+   `flutter_pub_sdk_source__<version>/packages/<name>/`.
+2. rules_flutter now requires rules_dart 0.12.0, which requires rules_cc
+   0.2.29 and apple_support 2.13.0, so your build gets them even if your
+   `MODULE.bazel` asks for older ones. A `single_version_override` that holds
+   apple_support below 2.13.0 fails every macOS C++ build. If your own BUILD
+   or `.bzl` files load rules_dart directly, check [its 0.12.0 release
+   notes](https://github.com/aran/rules_dart/releases/tag/v0.12.0): a Dart
+   pub package's runfiles moved the same way.
 
 ## Road to 1.0
 
