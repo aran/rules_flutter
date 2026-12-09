@@ -115,10 +115,11 @@ _WRITTEN = [
 # otherwise walk for ever.
 _MAX_WALK = 100000
 
-def _package_files(root, label_prefix, android_prefix, local):
+def _package_files(package, root, label_prefix, android_prefix, local):
     """A package's files, which the repository reads and its BUILD files name.
 
     Args:
+        package: The package's name, for messages.
         root: The `path` of the package's root.
         label_prefix: What a path in the package is prefixed with to name it
             in the repository's root BUILD file.
@@ -130,16 +131,21 @@ def _package_files(root, label_prefix, android_prefix, local):
 
     Returns:
         `struct(root, local, member_files, path, label, android_label,
-        files_under)`. `member_files` is the `files` rules_dart's
+        files_under, unnameable)`. `member_files` is the `files` rules_dart's
         `make_pub_member_build_content` takes: `label_prefix`, or "" for
         a local package.
         `path(rel)` is the `path` of `rel`; `label(rel)` its label in the root
         BUILD file, `android_label(rel)` in `android/BUILD.bazel`;
-        `files_under(rel, extensions, exclude)` the paths of the files below
-        `rel`, sorted, with one of `extensions` (any, when None), leaving out
-        those below a directory of `exclude`. As a glob does, the walk does
-        not enter a directory with a BUILD file of its own.
+        `files_under(rel, extensions, exclude, named)` the paths of the files
+        below `rel`, sorted, with one of `extensions` (any, when None),
+        leaving out those below a directory of `exclude`; `named` says the
+        BUILD files will name them. As a glob does, the walk does
+        not enter a directory with a BUILD file of its own. `unnameable()`
+        says why each file it listed cannot be a label
+        (`_file_name_problem`), naming the package and the file.
     """
+
+    unnameable = []
 
     def path(rel):
         return root if rel in ("", ".") else root.get_child(rel)
@@ -152,7 +158,7 @@ def _package_files(root, label_prefix, android_prefix, local):
             return label(rel)
         return android_prefix + rel.removeprefix("android/")
 
-    def files_under(rel, extensions = None, exclude = []):
+    def files_under(rel, extensions = None, exclude = [], named = True):
         top = path(rel)
         if not top.exists or not top.is_dir:
             return []
@@ -171,6 +177,9 @@ def _package_files(root, label_prefix, android_prefix, local):
                     if child_rel not in exclude:
                         pending.append((child, child_rel))
                 elif extensions == None or child.basename.rsplit(".", 1)[-1] in extensions:
+                    problem = _file_name_problem(child_rel) if named else ""
+                    if problem:
+                        unnameable.append("package {}: its file {} {}, so rules_flutter cannot put it in the package's BUILD file.".format(package, repr(child_rel), problem))
                     found.append(child_rel)
         fail("{}: walked {} directories below {} without reaching the end; does a link lead to an ancestor?".format(root, _MAX_WALK, rel or "the package root"))
 
@@ -182,11 +191,12 @@ def _package_files(root, label_prefix, android_prefix, local):
         label = label,
         android_label = android_label,
         files_under = files_under,
+        unnameable = lambda: list(unnameable),
     )
 
 def _has_files_under(pkg, relative_path, extensions = None):
     """Whether the package has a file below `relative_path`, with one of `extensions` (any when None)."""
-    return bool(pkg.files_under(relative_path, extensions))
+    return bool(pkg.files_under(relative_path, extensions, named = False))
 
 def _detect_apple_source_dirs(pkg, package_name, platform, shared_darwin_source):
     """List Apple source directory globs for the given platform.
@@ -1127,7 +1137,7 @@ def _other_packages(ctx):
         else:
             ctx.watch_tree(root)
         prefix = str(marker.same_package_label(marker.name)).removesuffix(marker.name)
-        found[other] = _package_files(root, prefix, None, is_local)
+        found[other] = _package_files(other, root, prefix, None, is_local)
         return found[other]
 
     def local():
@@ -2543,11 +2553,11 @@ def _fetched_files(ctx, files):
     """
     root = ctx.path(files).dirname
     ctx.watch_tree(root)
-    return _package_files(root, str(files).removesuffix(files.name), None, False)
+    return _package_files(ctx.attr.package_name, root, str(files).removesuffix(files.name), None, False)
 
 def _local_files(ctx):
     """The `_package_files` of a local package, linked into this repository, `android/` a level down."""
-    return _package_files(ctx.path("."), ":", "", True)
+    return _package_files(ctx.attr.package_name, ctx.path("."), ":", "", True)
 
 def _link_package_files(ctx):
     """Links the package's files, held by the repository `files` names, into this one, for an overlay.
@@ -3188,6 +3198,15 @@ def _flutter_pub_package_impl(ctx):
         android_native_build = ""
         android_unbuildable = ""
 
+    # The Android library's files, listed before anything is written: like
+    # every file the package's BUILD files name, each must be one a label can
+    # carry (`_file_name_problem`).
+    android_srcs = [pkg.android_label(f) for f in pkg.files_under(android_src_dir, _ANDROID_SRC_EXTENSIONS)] if android_src_dir else []
+    android_resource_files = [pkg.android_label(f) for f in pkg.files_under("android/src/main/res")] if android_has_resources else []
+    unnameable = pkg.unnameable()
+    if unnameable:
+        return _write_unbuildable(ctx, pkg, identity, version, pubspec_dependencies, unnameable[0], others)
+
     ctx.file("BUILD.bazel", build_prelude + build_content)
     is_flutter_member = plugin_block.present or has_asset_contributions or uses_material_icons or bool(additional_licenses)
     ctx.file(MEMBER_FILE, json.encode({
@@ -3268,14 +3287,14 @@ def _flutter_pub_package_impl(ctx):
             ))
         else:
             write_android_build(ctx, build_prelude, make_android_subpackage_build_content(
-                srcs = [pkg.android_label(f) for f in pkg.files_under(android_src_dir, _ANDROID_SRC_EXTENSIONS)] if android_src_dir else [],
+                srcs = android_srcs,
                 java_package = android_java_package,
                 maven_deps = maven_deps,
                 annotated_deps = list(ctx.attr.android_deps),
                 plugin_deps = plugin_libs.labels,
                 android_manifest = pkg.android_label(android_manifest) if android_manifest else "",
                 consumer_proguard_specs = android_consumer_proguard_specs,
-                resource_files = [pkg.android_label(f) for f in pkg.files_under("android/src/main/res")] if android_has_resources else [],
+                resource_files = android_resource_files,
                 jvm_level = android_jvm.level,
                 build_config_fields = build_config.fields,
             ))

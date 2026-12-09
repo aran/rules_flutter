@@ -175,12 +175,34 @@ def _refused_member_is_not_cached_test_impl(ctx):
     asserts.false(env, flutter_pub_package_impl(ctx_).reproducible)
     return unittest.end(env)
 
+def _listed_file_names_are_data_test_impl(ctx):
+    env = unittest.begin(ctx)
+
+    # A file the repository lists from the package's tree, not from its
+    # pubspec, is named as a string literal: a quote in its name cannot end
+    # the string and run as the BUILD file's code.
+    injected = 'linux/inj"+fail("INJECTED")+".cc'
+    made = _member(_PLUGIN | {injected: ""}, _PLUGIN_FIELDS)
+    build = made.written["BUILD.bazel"]
+    asserts.true(env, "        %s,\n" % repr(_PREFIX + injected) in build, build)
+    asserts.true(env, 'fail("INJECTED")+"' not in build.replace(repr(_PREFIX + injected), ""), build)
+
+    # One a label cannot carry fails the package's target, naming the package
+    # and the file, and is never written as a label.
+    made = _member(_PLUGIN | {"linux/a:b.cc": ""}, _PLUGIN_FIELDS)
+    build = made.written["BUILD.bazel"]
+    asserts.true(env, 'package p: its file \\"linux/a:b.cc\\" contains a colon' in build, build)
+    asserts.true(env, "flutter_linux_plugin_library" not in build, build)
+    return unittest.end(env)
+
 _plugin_member_is_reproducible_test = unittest.make(_plugin_member_is_reproducible_test_impl)
+_listed_file_names_are_data_test = unittest.make(_listed_file_names_are_data_test_impl)
 _refused_member_is_not_cached_test = unittest.make(_refused_member_is_not_cached_test_impl)
 
 def flutter_pub_member_repository_test_suite(name):
     unittest.suite(
         name,
         _plugin_member_is_reproducible_test,
+        _listed_file_names_are_data_test,
         _refused_member_is_not_cached_test,
     )
