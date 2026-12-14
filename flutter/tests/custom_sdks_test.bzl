@@ -166,14 +166,10 @@ def _resolving_loads_only_the_root_package_test_impl(ctx):
 
         # Every build resolving a toolchain loads the root package, so it holds
         # only the `toolchain` targets and the settings they read, and loads
-        # nothing but skylib's selects and, for a machine no engine is built
-        # for, the host's constraints.
+        # nothing but skylib's selects and the host's constraints.
         root = files["BUILD.bazel"]
         loads = [line for line in root.split("\n") if line.startswith("load(")]
-        asserts.true(env, loads in [
-            ['load("@bazel_skylib//lib:selects.bzl", "selects")'],
-            ['load("@bazel_skylib//lib:selects.bzl", "selects")', 'load("@platforms//host:constraints.bzl", "HOST_CONSTRAINTS")'],
-        ], root)
+        asserts.equals(env, ['load("@bazel_skylib//lib:selects.bzl", "selects")', 'load("@platforms//host:constraints.bzl", "HOST_CONSTRAINTS")'], loads)
         asserts.true(env, "flutter_missing_slice" not in root, root)
         asserts.true(env, "\ntoolchain(\n" in root, root)
         kinds = [line.partition("(")[0] for line in root.split("\n") if line.endswith("(") and not line.startswith(" ")]
@@ -228,7 +224,23 @@ def _a_checkout_runs_on_the_machine_alone_test_impl(ctx):
     asserts.true(env, "exec_compatible_with = HOST_CONSTRAINTS" in nowhere, nowhere)
     asserts.true(env, 'message = "not this machine"' in nowhere, nowhere)
     asserts.false(env, "unknown_machine" in build, build)
-    asserts.false(env, "HOST_CONSTRAINTS" in build, build)
+    return unittest.end(env)
+
+def _the_registry_alone_reads_the_host_test_impl(ctx):
+    """The machine running Bazel is one toolchain of the registry, which every SDK shares, so no rule reads the host."""
+    env = unittest.begin(ctx)
+    for files in [
+        toolchains_build_content(["flutter"], "flutter"),
+        toolchains_build_content(["flutter", "local"], "local", {"local": []}, {"local": "not this machine"}),
+    ]:
+        root = files["BUILD.bazel"]
+        asserts.equals(env, 1, root.count('toolchain_type = "@rules_flutter//flutter:local_machine_toolchain_type"'), root)
+        start = root.find('name = "local_machine_toolchain"')
+        if start < 0:
+            continue
+        machine = root[start:root.index("\n)\n", start)]
+        asserts.true(env, "exec_compatible_with = HOST_CONSTRAINTS," in machine, machine)
+        asserts.false(env, "target_settings" in machine, machine)
     return unittest.end(env)
 
 def _host_is_the_machine_that_fetches_test_impl(ctx):
@@ -258,6 +270,7 @@ def _host_is_the_machine_that_fetches_test_impl(ctx):
 
 _a_checkout_runs_on_the_machine_alone_test = unittest.make(_a_checkout_runs_on_the_machine_alone_test_impl)
 _host_is_the_machine_that_fetches_test = unittest.make(_host_is_the_machine_that_fetches_test_impl)
+_the_registry_alone_reads_the_host_test = unittest.make(_the_registry_alone_reads_the_host_test_impl)
 _without_use_sdk_the_release_test = unittest.make(_without_use_sdk_the_release_test_impl)
 _use_sdk_chooses_a_declared_sdk_test = unittest.make(_use_sdk_chooses_a_declared_sdk_test_impl)
 _use_sdk_of_an_undeclared_name_test = unittest.make(_use_sdk_of_an_undeclared_name_test_impl)
@@ -279,6 +292,7 @@ def custom_sdks_test_suite(name):
         name,
         _a_checkout_runs_on_the_machine_alone_test,
         _host_is_the_machine_that_fetches_test,
+        _the_registry_alone_reads_the_host_test,
         _root_declares_each_form_test,
         _a_name_is_a_letter_then_word_characters_test,
         _dependency_may_not_declare_test,

@@ -26,12 +26,11 @@ With no C++ toolchain for the platform the target still analyses, and its
 strip action fails, naming the NDK to register.
 """
 
-load("@platforms//host:constraints.bzl", "HOST_CONSTRAINTS")
 load("@rules_cc//cc:action_names.bzl", "ACTION_NAMES")
 load("@rules_cc//cc:find_cc_toolchain.bzl", "CC_TOOLCHAIN_TYPE", "use_cc_toolchain")
 load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 load("@rules_dart//dart:utils.bzl", "PATH_MAPPING")
-load("//flutter/private:exec_groups.bzl", "FLUTTER_EXEC_TOOLS")
+load("//flutter/private:exec_groups.bzl", "FLUTTER_EXEC_TOOLS", "LOCAL_MACHINE")
 
 visibility("//flutter/...")
 
@@ -40,8 +39,7 @@ visibility("//flutter/...")
 STRIP = "strip"
 
 STRIP_EXEC_GROUPS = {STRIP: exec_group(
-    exec_compatible_with = HOST_CONSTRAINTS,
-    toolchains = [FLUTTER_EXEC_TOOLS] + use_cc_toolchain(mandatory = False),
+    toolchains = [FLUTTER_EXEC_TOOLS, LOCAL_MACHINE] + use_cc_toolchain(mandatory = False),
 )}
 
 # The attributes `run_strip_native_libs` and `strip_native_library` read.

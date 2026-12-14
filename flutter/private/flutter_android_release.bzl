@@ -17,11 +17,11 @@ The program, `flutter/private/tools/android_release.dart`, writes
 `flutter build appbundle` and `flutter build apk` do.
 """
 
-load("@platforms//host:constraints.bzl", "HOST_CONSTRAINTS")
 load("@rules_android//providers:providers.bzl", "AndroidBundleInfo", "ApkInfo")
 load("@rules_dart//dart:utils.bzl", "runfiles_path")
 load("@rules_java//java/common:java_common.bzl", "java_common")
 load("//flutter/private:android_debug_info.bzl", "AndroidDebugInfo", "android_debug_info_aspect")
+load("//flutter/private:exec_groups.bzl", "LOCAL_MACHINE")
 load("//flutter/private:host_platform_transition.bzl", "host_platform_transition")
 load("//flutter/private:release_transition.bzl", "android_release_transition")
 
@@ -129,8 +129,7 @@ _flutter_android_release = rule(
     cfg = host_platform_transition,
     toolchains = [_JAVA_RUNTIME_TOOLCHAIN],
     exec_groups = {_HOST_TOOLS: exec_group(
-        exec_compatible_with = HOST_CONSTRAINTS,
-        toolchains = [_ANDROID_TOOLCHAIN],
+        toolchains = [_ANDROID_TOOLCHAIN, LOCAL_MACHINE],
     )},
     attrs = {
         "apksigner": attr.label(

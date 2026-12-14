@@ -12,12 +12,12 @@ device commands need beside it, the Android toolchain's `aapt2`, and the SDK's
 `adb`. None is looked up on PATH.
 """
 
-load("@platforms//host:constraints.bzl", "HOST_CONSTRAINTS")
 load("@rules_android//providers:providers.bzl", "AndroidBundleInfo", "ApkInfo")
 load("@rules_dart//dart:utils.bzl", "runfiles_path")
 load("@rules_java//java/common:java_common.bzl", "java_common")
 load("@rules_java//java/common:java_info.bzl", "JavaInfo")
 load("//flutter/private:android_debug_info.bzl", "AndroidDebugInfo", "android_debug_info_aspect")
+load("//flutter/private:exec_groups.bzl", "LOCAL_MACHINE")
 load("//flutter/private:host_platform_transition.bzl", "host_platform_transition")
 
 visibility("//flutter/...")
@@ -119,8 +119,7 @@ flutter_android_app_bundle = rule(
     # this leaves alone.
     cfg = host_platform_transition,
     exec_groups = {_HOST_TOOLS: exec_group(
-        exec_compatible_with = HOST_CONSTRAINTS,
-        toolchains = [_ANDROID_TOOLCHAIN, _ANDROID_SDK_TOOLCHAIN],
+        toolchains = [_ANDROID_TOOLCHAIN, _ANDROID_SDK_TOOLCHAIN, LOCAL_MACHINE],
     )},
     attrs = {
         "bundle": attr.label(
