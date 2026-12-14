@@ -192,6 +192,29 @@ void main() {
       expect(lookup.unanswered['simctl'], contains('did not answer'));
       expect(lookup.androidAbsence, contains('no Android SDK'));
     });
+    test(
+      'a lookup on a Mac without Xcode selected says how to select it',
+      () async {
+        final lookup = await DeviceDiscovery(
+          androidSdk: const _FakeAndroidSdk(null),
+          run: (exe, args) async => ProcessResult(
+            0,
+            72,
+            '',
+            'xcrun: error: unable to find utility "${args.first}", not a '
+                'developer tool or in PATH',
+          ),
+          appleHost: true,
+        ).lookUp();
+        expect(lookup.unanswered.keys, ['simctl', 'devicectl']);
+        expect(lookup.unanswered['simctl'], contains('finds no `simctl`'));
+        expect(
+          lookup.unanswered['devicectl'],
+          contains('finds no `devicectl`'),
+        );
+        expect(lookup.unanswered['simctl'], contains('xcode-select --switch'));
+      },
+    );
   });
 
   group('Chrome', () {

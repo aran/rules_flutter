@@ -197,3 +197,23 @@ HostTool chromeTool({Map<String, String>? environment}) {
 
 String _exeName(String name) =>
     Platform.isWindows && p.extension(name).isEmpty ? '$name.exe' : name;
+
+/// What to do when `xcrun` found none of Xcode's tools, from what it [said]:
+/// the Mac's selected developer directory is not an Xcode, or null when [said]
+/// is not that.
+///
+/// `xcrun` looks only in the directory `DEVELOPER_DIR` or `xcode-select`
+/// names. When that is the Command Line Tools, which a `softwareupdate`
+/// install of them can select, it has no `simctl` or `devicectl` and says
+/// only that the utility is unknown.
+String? xcodeNotSelected(String said) {
+  final missing = RegExp(
+    r'xcrun: error: unable to find utility "([^"]+)"',
+  ).firstMatch(said);
+  if (missing == null) return null;
+  return '`xcrun` finds no `${missing[1]}`: the selected developer directory '
+      'is not an Xcode (the Command Line Tools, say; '
+      '`readlink /var/db/xcode_select_link` shows it). Select Xcode with '
+      '`sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer`, '
+      'or set DEVELOPER_DIR to its Contents/Developer.';
+}

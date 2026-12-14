@@ -125,6 +125,37 @@ void main() {
       );
     });
 
+    test('is not made when the selected developer directory is not an '
+        'Xcode, and the failure says how to select one', () async {
+      final simctl = _Simctl(
+        (_) => _fails(
+          72,
+          'xcrun: error: unable to find utility "simctl", not a developer '
+          'tool or in PATH',
+        ),
+      );
+
+      await expectLater(
+        TestSimulator.create(
+          name: 'n',
+          deviceType: 'iPhone 16',
+          runtime: '',
+          run: simctl.call,
+        ),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            allOf(
+              contains('finds no `simctl`'),
+              contains('xcode-select --switch'),
+              contains('DEVELOPER_DIR'),
+            ),
+          ),
+        ),
+      );
+    });
+
     test('is not made of a device type simctl does not know, and the failure '
         'says where the known ones are listed', () async {
       final simctl = _Simctl(

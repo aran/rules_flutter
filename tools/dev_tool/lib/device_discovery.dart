@@ -19,6 +19,7 @@ import 'android_sdk.dart';
 import 'child_processes.dart';
 import 'dev_tool_exception.dart';
 import 'device.dart';
+import 'host_tools.dart';
 import 'logging.dart';
 import 'temp_dir.dart';
 
@@ -449,7 +450,8 @@ class DeviceDiscovery {
 void _requireSuccess(ProcessResult result, String command) {
   if (result.exitCode != 0) {
     throw StateError(
-      '`$command` exited ${result.exitCode}: ${result.stderr}'.trim(),
+      xcodeNotSelected('${result.stderr}') ??
+          '`$command` exited ${result.exitCode}: ${result.stderr}'.trim(),
     );
   }
 }

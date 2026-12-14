@@ -9,6 +9,7 @@ library;
 import 'dart:convert';
 
 import '../device.dart';
+import '../host_tools.dart';
 
 /// A simulator created for one test run.
 class TestSimulator {
@@ -30,8 +31,8 @@ class TestSimulator {
   /// the boot's completion rather than a clock.
   ///
   /// Throws a [StateError] saying what to install or change when `simctl`
-  /// refuses: no runtime to run on, a runtime or a device type it does not
-  /// know.
+  /// refuses: no Xcode selected, no runtime to run on, a runtime or a device
+  /// type it does not know.
   static Future<TestSimulator> create({
     required String name,
     required String deviceType,
@@ -97,6 +98,7 @@ String _creationFailure(
   required String deviceType,
   required String runtime,
 }) {
+  if (xcodeNotSelected(said) case final remedy?) return remedy;
   if (said.contains('Invalid device type')) {
     return 'the simulator\'s device type "$deviceType" is not one simctl '
         'knows: `xcrun simctl list devicetypes` lists them ($said).';
