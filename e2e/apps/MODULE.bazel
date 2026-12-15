@@ -128,7 +128,17 @@ single_version_override(
         # path in the linked APK '/'-separated. Applies after the one above.
         # Drop it once aapt2 or rules_android does.
         "//patches:rules_android_aapt2_asset_paths.patch",
+        # rules_android runs whatever `zip` and `unzip` are on PATH: to unpack
+        # every AAR, for mobile-install, and for a release build's desugaring.
+        # Git for Windows never shipped `zip` and stopped shipping `unzip` in
+        # 2.56.1(2). The patch runs BCR's `unzip` module, built from source, and
+        # a `zip` of rules_android's own, in Python, instead. Drop it once a
+        # rules_android release does.
+        "//patches:rules_android_hermetic_zip.patch",
     ],
+    # The unzip patch edits MODULE.bazel, which Bazel patches in every version
+    # it meets while resolving; pinning the version keeps that to this one.
+    version = "0.8.2",
 )
 
 # This module is set up for remote execution (README, "Remote execution"),
