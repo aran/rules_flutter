@@ -372,7 +372,7 @@ void main() {
       }
     });
 
-    test('is laid out as prettier lays out JSON', () {
+    test('puts an array on its key\'s line when it fits in 80 columns', () {
       expect(formatSnapshot(snapshot), '''{
   "androidx.activity:activity:1.9.0": [
     "androidx.activity:activity-compose:1.9.0",

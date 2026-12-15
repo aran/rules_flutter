@@ -267,7 +267,7 @@ fails if they differ. A new overhead commit can change `tools/preset.bazelrc`
 
 ## Git Hook Bumps
 
-**Trigger**: New versions of the git hooks (prettier, the pre-commit-hooks set).
+**Trigger**: New versions of the git hooks (the pre-commit-hooks set).
 
 **Files**: `.pre-commit-config.yaml`
 
@@ -278,8 +278,6 @@ Reconcile the revs that track something else in this repo:
 
 - The commit-message, buildifier, yamlfmt, typos and actionlint hooks are local
   hooks that run overhead's pinned tools (see § "Tool Version Bumps").
-- `pre-commit/mirrors-prettier` is archived upstream; `v3.1.0` is the last
-  stable tag and is expected to stay pinned.
 
 **Verification**: `prek run --all-files` passes.
 

@@ -476,9 +476,8 @@ Snapshot parseSnapshot(String json) => {
 
 /// [snapshot] as JSON, sorted, each constraint as `group:artifact:version`.
 ///
-/// The layout is the one prettier, which formats this repository's JSON,
-/// gives it: an array on its key's line when that fits in 80 columns, one
-/// element a line when it does not.
+/// An array is on its key's line when that fits in 80 columns, one element a
+/// line when it does not.
 String formatSnapshot(Snapshot snapshot) {
   final keys = snapshot.keys.toList()..sort();
   final entries = <String>[];
