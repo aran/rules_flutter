@@ -41,6 +41,14 @@ toolchain_type(
     visibility = ["//visibility:public"],
 )
 
+# The machine running Bazel, for the actions and programs that must run there,
+# not on a registered remote platform. Its one toolchain, `@flutter_toolchains`'s,
+# is registered for the host's constraints, so no rule reads them.
+toolchain_type(
+    name = "local_machine_toolchain_type",
+    visibility = ["//visibility:public"],
+)
+
 # Flutter's profile mode: AOT like release, with the Dart VM service kept so
 # DevTools can attach. Applies with `-c opt` only:
 #

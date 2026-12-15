@@ -506,8 +506,8 @@ bzl_library(
     visibility = ["//flutter:__subpackages__"],
     deps = [
         ":android_debug_info",
+        ":exec_groups",
         ":host_platform_transition",
-        "@platforms//host:constraints_lib",
         "@rules_android//providers:providers_bzl",
         "@rules_dart//dart:utils",
         "@rules_java//java/common",
@@ -547,9 +547,9 @@ bzl_library(
     visibility = ["//flutter:__subpackages__"],
     deps = [
         ":android_debug_info",
+        ":exec_groups",
         ":host_platform_transition",
         ":release_transition",
-        "@platforms//host:constraints_lib",
         "@rules_android//providers:providers_bzl",
         "@rules_dart//dart:utils",
         "@rules_java//java/common",
@@ -568,7 +568,6 @@ bzl_library(
     visibility = ["//flutter:__subpackages__"],
     deps = [
         ":exec_groups",
-        "@platforms//host:constraints_lib",
         "@rules_cc//cc:action_names",
         "@rules_cc//cc:find_cc_toolchain",
         "@rules_cc//cc/common:cc_common",

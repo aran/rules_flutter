@@ -321,7 +321,18 @@ def toolchains_build_content(sdks, default_sdk, hosts = {}, unknown_machine = {}
 # or without the flag the one the root module chooses, "{default_sdk}".
 
 load("@bazel_skylib//lib:selects.bzl", "selects")
-{host_load}
+load("@platforms//host:constraints.bzl", "HOST_CONSTRAINTS")
+
+# The machine running Bazel: what rules_flutter's actions and programs that
+# must run here, not remotely, ask for. Only this file reads the host.
+toolchain(
+    name = "local_machine_toolchain",
+    exec_compatible_with = HOST_CONSTRAINTS,
+    toolchain = "@bazel_tools//tools/test:empty_toolchain",
+    toolchain_type = "@rules_flutter//flutter:local_machine_toolchain_type",
+    visibility = ["//visibility:public"],
+)
+
 config_setting(
     name = "flag_unset",
     flag_values = {{"{flag}": ""}},
@@ -329,7 +340,6 @@ config_setting(
 """.format(
         default_sdk = default_sdk,
         flag = _SDK_FLAG,
-        host_load = 'load("@platforms//host:constraints.bzl", "HOST_CONSTRAINTS")\n' if unknown_machine else "",
     )
     missing = _MISSING_HEADER
     for sdk in sdks:

@@ -37,6 +37,11 @@ PORTABLE = "portable"
 FLUTTER_EXEC_TOOLS = Label("//flutter:exec_tools_toolchain_type")
 DART_EXEC_TOOLS = Label("@rules_dart//dart:exec_tools_toolchain_type")
 
+# Pins an exec group to the machine running Bazel. Its toolchain is registered
+# with the host's constraints by `@flutter_toolchains`, so a rule that needs the
+# machine reads no `@platforms//host` itself and analyses the same on every host.
+LOCAL_MACHINE = Label("//flutter:local_machine_toolchain_type")
+
 def _portable():
     return exec_group(toolchains = [FLUTTER_EXEC_TOOLS, DART_EXEC_TOOLS])
 
