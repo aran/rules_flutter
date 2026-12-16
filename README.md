@@ -6,23 +6,6 @@ Bazel rules for building Flutter apps.
 
 rules_flutter compiles Dart to kernel or AOT native code, bundles assets, and packages the result for macOS, iOS, Android, Linux, Windows, and the web. It builds on [rules_dart](https://github.com/aran/rules_dart) for Dart compilation and hands platform packaging to the rulesets that already do it well: `rules_apple`, `rules_android`, and friends. It also ships a dev tool, `flutter_bazel`, that gives you hot reload, hot restart, and an HTTP channel for driving a running app from an AI agent or script. It also supports [frustrate](https://github.com/aran/frustrate), which allows Rust code to be used in apps built with rules_flutter.
 
-## Migrating from 0.3.0
-
-1. A Flutter pub package's files are now in the repository they were
-   fetched into, not in the package's own repository, so Bazel can reuse
-   that repository across output bases. Code that finds a package's file by
-   its runfiles path has to use the new one: a hosted or git package's are
-   under `<hub>_files__<name>/` (`flutter_pub_files__<name>/` for the default
-   hub), and a Flutter SDK package's under
-   `flutter_pub_sdk_source__<version>/packages/<name>/`.
-2. rules_flutter now requires rules_dart 0.12.0, which requires rules_cc
-   0.2.29 and apple_support 2.13.0, so your build gets them even if your
-   `MODULE.bazel` asks for older ones. A `single_version_override` that holds
-   apple_support below 2.13.0 fails every macOS C++ build. If your own BUILD
-   or `.bzl` files load rules_dart directly, check [its 0.12.0 release
-   notes](https://github.com/aran/rules_dart/releases/tag/v0.12.0): a Dart
-   pub package's runfiles moved the same way.
-
 ## Road to 1.0
 
 This project is getting dangerously close to being good. It's still a beta, but
