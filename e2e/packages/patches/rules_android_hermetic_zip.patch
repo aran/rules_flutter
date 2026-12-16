@@ -1,15 +1,3 @@
-diff --git a/MODULE.bazel b/MODULE.bazel
-index 5be4dae..31a3db1 100644
---- a/MODULE.bazel
-+++ b/MODULE.bazel
-@@ -24,6 +24,7 @@ bazel_dep(name = "rules_java", version = "9.3.0")
- bazel_dep(name = "rules_cc", version = "0.2.14")
- bazel_dep(name = "rules_shell", version = "0.6.1")
- bazel_dep(name = "libxml2", version = "2.15.3")
-+bazel_dep(name = "unzip", version = "6.0")
- 
- bazel_dep(name = "stardoc", version = "0.8.0", dev_dependency = True)
- 
 diff --git a/mobile_install/r_java.bzl b/mobile_install/r_java.bzl
 index cf36625..fe6adb8 100644
 --- a/mobile_install/r_java.bzl
@@ -114,7 +102,7 @@ index dc4f14e..d195cf4 100644
      # Iterate through the ordered list, change "Databinding" to "databinding" in the file header
      # and file name and zip the files with the right comment
 diff --git a/src/tools/java/com/google/devtools/build/android/proto/BUILD b/src/tools/java/com/google/devtools/build/android/proto/BUILD
-index fe14d0d..af337a8 100644
+index fe14d0d..5fafc0c 100644
 --- a/src/tools/java/com/google/devtools/build/android/proto/BUILD
 +++ b/src/tools/java/com/google/devtools/build/android/proto/BUILD
 @@ -25,7 +25,8 @@ java_proto_library(
@@ -122,13 +110,13 @@ index fe14d0d..af337a8 100644
          srcs = ["@rules_android_maven//:com_android_tools_build_aapt2_proto"],
          outs = [proto + ".proto"],
 -        cmd = "unzip -p \"$<\" " + proto + ".proto | " +
-+        tools = ["@unzip//:unzip"],
-+        cmd = "$(execpath @unzip//:unzip) -p \"$<\" " + proto + ".proto | " +
++        tools = ["//tools/android:unzip"],
++        cmd = "$(execpath //tools/android:unzip) -p \"$<\" " + proto + ".proto | " +
                "sed 's/import \\\"/import \\\"src\\/tools\\/java\\/com\\/google\\/devtools\\/build\\/android\\/proto\\//' > \"$@\"",
      )
      for proto in [
 diff --git a/toolchains/android/BUILD b/toolchains/android/BUILD
-index 941fbe1..e1683e2 100644
+index 941fbe1..2612e42 100644
 --- a/toolchains/android/BUILD
 +++ b/toolchains/android/BUILD
 @@ -2,7 +2,6 @@
@@ -165,7 +153,7 @@ index 941fbe1..e1683e2 100644
 +alias(
      name = "unzip",
 -    srcs = [":unzip.sh"],
-+    actual = "@unzip//:unzip",
++    actual = "//tools/android:unzip",
      visibility = ["//visibility:public"],
  )
 diff --git a/toolchains/android/zip.sh b/toolchains/android/zip.sh
@@ -200,10 +188,10 @@ index 5d0f18b..0000000
 -
 -zip ${args[@]}
 diff --git a/tools/android/BUILD b/tools/android/BUILD
-index 8eefa05..25e14ed 100644
+index 8eefa05..ebcda35 100644
 --- a/tools/android/BUILD
 +++ b/tools/android/BUILD
-@@ -79,9 +79,10 @@ java_plugin(
+@@ -79,15 +79,17 @@ java_plugin(
      ],
  )
  
@@ -216,36 +204,45 @@ index 8eefa05..25e14ed 100644
      visibility = ["//visibility:public"],
  )
  
-@@ -97,9 +98,10 @@ genrule(
+-alias(
++py_binary(
+     name = "unzip",
+-    actual = "//toolchains/android:unzip",
++    srcs = ["unzip_tool.py"],
++    main = "unzip_tool.py",
+     visibility = ["//visibility:public"],
+ )
+ 
+@@ -97,9 +99,10 @@ genrule(
          "@rules_android_maven//:com_android_tools_desugar_jdk_libs_configuration_nio",
      ],
      outs = ["full_desugar_jdk_libs_config.json"],
 -    cmd = "unzip -q -c " +
-+    cmd = "$(execpath @unzip//:unzip) -q -c " +
++    cmd = "$(execpath :unzip) -q -c " +
            "$(location @rules_android_maven//:com_android_tools_desugar_jdk_libs_configuration_nio) " +
            "META-INF/desugar/d8/desugar.json > $@",
-+    tools = ["@unzip//:unzip"],
++    tools = [":unzip"],
      visibility = ["//visibility:public"],
  )
  
-@@ -109,9 +111,10 @@ genrule(
+@@ -109,9 +112,10 @@ genrule(
          "@rules_android_maven//:com_android_tools_desugar_jdk_libs_configuration_minimal",
      ],
      outs = ["minimal_desugar_jdk_libs_config.json"],
 -    cmd = "unzip -q -c " +
-+    cmd = "$(execpath @unzip//:unzip) -q -c " +
++    cmd = "$(execpath :unzip) -q -c " +
            "$(location @rules_android_maven//:com_android_tools_desugar_jdk_libs_configuration_minimal) " +
            "META-INF/desugar/d8/desugar.json > $@",
-+    tools = ["@unzip//:unzip"],
++    tools = [":unzip"],
  )
  
  genrule(
-@@ -655,16 +658,22 @@ genrule(
+@@ -655,16 +659,22 @@ genrule(
      outs = ["desugar_globals.jar"],
      cmd = """
      tmp=$$(mktemp -d)
 -    unzip $(location :desugar_globals_classes.zip) -d $${tmp}
-+    $(execpath @unzip//:unzip) $(location :desugar_globals_classes.zip) -d $${tmp}
++    $(execpath :unzip) $(location :desugar_globals_classes.zip) -d $${tmp}
      rm $${tmp}/kind
      rm $${tmp}/compilerinfo
 -    mv $${tmp}/com/android/tools/r8/RecordTag.global $${tmp}/com/android/tools/r8/RecordTag.class
@@ -264,8 +261,8 @@ index 8eefa05..25e14ed 100644
 +    "$${zip}" -r $${out} .
  """,
 +    tools = [
++        ":unzip",
 +        ":zip",
-+        "@unzip//:unzip",
 +    ],
      visibility = ["//visibility:public"],
  )
@@ -284,6 +281,197 @@ index 81c03f0..ed57eb7 100755
      if [[ -n "${map}" ]]; then
        echo '# No desugared library mapping' > "${map}"
      fi
+diff --git a/tools/android/unzip_tool.py b/tools/android/unzip_tool.py
+new file mode 100644
+index 0000000..1be6b33
+--- /dev/null
++++ b/tools/android/unzip_tool.py
+@@ -0,0 +1,185 @@
++# Copyright 2026 The Bazel Authors. All rights reserved.
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++#    http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
++
++"""The Android toolchain's `unzip`: the part of Info-ZIP's command line the rules use.
++
++Built with the rules, so no action needs an `unzip` on the machine that runs
++it, and it reads an archive through a symbolic link on every platform. It takes
++Info-ZIP's options, in its three modes:
++
++  unzip [-q] [-o] [-j] ARCHIVE [PATTERN...] [-d DIR]   extract
++  unzip -p|-c [-q] ARCHIVE [PATTERN...]                write entries to stdout
++  unzip -l ARCHIVE [PATTERN...]                        list, as Info-ZIP lists
++  unzip -Z -t|-1 ARCHIVE                               zipinfo's totals or names
++
++Options may come before or after the archive. A pattern is Info-ZIP's: `*`
++matches any run of characters, `/` included. Entries are always overwritten
++(-o is accepted for the command lines that ask for it), and -j writes each one
++under its base name. Any other option fails with Info-ZIP's exit code for bad
++arguments; an archive that is missing or is not one, or patterns that match
++nothing, exit with Info-ZIP's codes for those. Line endings are `\\n` on every
++platform, so a listing parses the same everywhere.
++"""
++
++import fnmatch
++import os
++import shutil
++import sys
++import time
++import zipfile
++
++# Info-ZIP's exit codes.
++_WARNING = 1
++_BAD_ZIPFILE = 9
++_BAD_ARGUMENTS = 10
++_NO_MATCH = 11
++
++_FLAGS = set("qojpclZt1")
++
++
++class UsageError(Exception):
++  pass
++
++
++def _parse(argv):
++  """Returns (flags, archive, patterns, directory) from an Info-ZIP command line."""
++  flags = set()
++  operands = []
++  directory = None
++  args = iter(argv)
++  for arg in args:
++    if arg == "-d":
++      directory = next(args, None)
++      if directory is None:
++        raise UsageError("-d needs a directory")
++    elif arg.startswith("-") and len(arg) > 1:
++      letters = set(arg[1:])
++      if not letters <= _FLAGS:
++        raise UsageError("unsupported option: " + arg)
++      flags |= letters
++    else:
++      operands.append(arg)
++  if not operands:
++    raise UsageError("no archive named")
++  return flags, operands[0], operands[1:], directory
++
++
++def _selected(archive, patterns):
++  """The archive's entries the patterns name (all of them without patterns), and the patterns that named none."""
++  infos = archive.infolist()
++  if not patterns:
++    return infos, []
++  chosen = [i for i in infos if any(fnmatch.fnmatchcase(i.filename, p) for p in patterns)]
++  unmatched = [p for p in patterns if not any(fnmatch.fnmatchcase(i.filename, p) for i in infos)]
++  return chosen, unmatched
++
++
++def _write(text):
++  sys.stdout.buffer.write(text.encode("utf-8"))
++
++
++def _list(path, infos):
++  _write("Archive:  %s\n" % path)
++  _write("  Length      Date    Time    Name\n")
++  _write("---------  ---------- -----   ----\n")
++  total = 0
++  for info in infos:
++    year, month, day, hour, minute, _ = info.date_time
++    _write("%9d  %02d-%02d-%04d %02d:%02d   %s\n" % (info.file_size, month, day, year, hour, minute, info.filename))
++    total += info.file_size
++  _write("---------                     -------\n")
++  _write("%9d                     %d file%s\n" % (total, len(infos), "" if len(infos) == 1 else "s"))
++
++
++def _zipinfo(path, infos, flags):
++  if "1" in flags:
++    for info in infos:
++      _write(info.filename + "\n")
++    return 0
++  if not infos:
++    _write("Empty zipfile.\n")
++    return _WARNING
++  size = sum(i.file_size for i in infos)
++  compressed = sum(i.compress_size for i in infos)
++  ratio = 0.0 if size == 0 else 100.0 * (size - compressed) / size
++  _write("%d file%s, %d bytes uncompressed, %d bytes compressed:  %.1f%%\n" % (
++      len(infos), "" if len(infos) == 1 else "s", size, compressed, ratio))
++  return 0
++
++
++def _extract(archive, infos, directory, junk_paths, quiet):
++  for info in infos:
++    name = info.filename
++    if junk_paths:
++      if info.is_dir():
++        continue
++      name = name.rsplit("/", 1)[-1]
++    # As zipfile does, keep every entry inside the directory.
++    parts = [p for p in name.split("/") if p not in ("", ".", "..")]
++    if not parts:
++      continue
++    target = os.path.join(directory, *parts)
++    if info.is_dir():
++      os.makedirs(target, exist_ok=True)
++      continue
++    os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
++    if os.path.lexists(target):
++      os.remove(target)
++    if not quiet:
++      _write("  inflating: %s\n" % target)
++    with archive.open(info) as source, open(target, "wb") as out:
++      shutil.copyfileobj(source, out)
++    mode = (info.external_attr >> 16) & 0o777
++    if info.create_system == 3 and mode:
++      os.chmod(target, mode)
++    stamp = time.mktime(info.date_time + (0, 0, -1))
++    os.utime(target, (stamp, stamp))
++
++
++def main(argv):
++  try:
++    flags, path, patterns, directory = _parse(argv)
++  except UsageError as e:
++    sys.stderr.write("unzip: %s\n" % e)
++    return _BAD_ARGUMENTS
++  if not os.path.isfile(path):
++    sys.stderr.write("unzip:  cannot find or open %s.\n" % path)
++    return _BAD_ZIPFILE
++  try:
++    archive = zipfile.ZipFile(path)
++  except zipfile.BadZipFile:
++    sys.stderr.write("unzip:  cannot find zipfile directory in %s.\n" % path)
++    return _BAD_ZIPFILE
++  with archive:
++    if "Z" in flags:
++      return _zipinfo(path, archive.infolist(), flags)
++    infos, unmatched = _selected(archive, patterns)
++    if "l" in flags:
++      _list(path, infos)
++    elif "p" in flags or "c" in flags:
++      for info in infos:
++        if not info.is_dir():
++          sys.stdout.buffer.write(archive.read(info))
++    else:
++      quiet = "q" in flags
++      if not quiet:
++        _write("Archive:  %s\n" % path)
++      _extract(archive, infos, directory or ".", "j" in flags, quiet)
++  for pattern in unmatched:
++    sys.stderr.write("caution: filename not matched:  %s\n" % pattern)
++  return _NO_MATCH if unmatched else 0
++
++
++if __name__ == "__main__":
++  sys.exit(main(sys.argv[1:]))
 diff --git a/tools/android/zip_tool.py b/tools/android/zip_tool.py
 new file mode 100644
 index 0000000..d772240

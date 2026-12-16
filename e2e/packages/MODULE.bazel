@@ -214,14 +214,12 @@ single_version_override(
         # rules_android runs whatever `zip` and `unzip` are on PATH: to unpack
         # every AAR, for mobile-install, and for a release build's desugaring.
         # Git for Windows never shipped `zip` and stopped shipping `unzip` in
-        # 2.56.1(2). The patch runs BCR's `unzip` module, built from source, and
-        # a `zip` of rules_android's own, in Python, instead. Drop it once a
-        # rules_android release does.
+        # 2.56.1(2). The patch gives rules_android a `zip` and an `unzip` of its
+        # own, in Python, instead. (BCR's `unzip` module does not build with
+        # GCC 15, and on Windows does not read an archive through a symbolic
+        # link.) Drop it once a rules_android release does.
         "//patches:rules_android_hermetic_zip.patch",
     ],
-    # The unzip patch edits MODULE.bazel, which Bazel patches in every version
-    # it meets while resolving; pinning the version keeps that to this one.
-    version = "0.8.2",
 )
 
 bazel_dep(name = "rules_java", version = "9.9.0")
