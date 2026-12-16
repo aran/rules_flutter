@@ -169,9 +169,12 @@ void main() {
   }
 
   /// An edit of a different size.
+  // Each edit's text differs from every other's: two edits within one tick of
+  // the clock must still change the source.
+  var edits = 0;
   void editSource() => File(
     '$workspace/native/mul.c',
-  ).writeAsStringSync('int mul() { return ${DateTime.now().microsecond}2; }');
+  ).writeAsStringSync('int mul() { return ${++edits}2; }');
 
   group('arming', () {
     test('an app with no patch builder has no patcher', () async {
