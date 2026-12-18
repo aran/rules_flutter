@@ -1688,7 +1688,8 @@ def make_flutter_member_build_content(
         link_hook = "",
         source = None,
         implements = "",
-        files = ""):
+        files = "",
+        dependency_constraints = None):
     """Generate BUILD content for the source repository of a Flutter pub package.
 
     Emits the package's `flutter_pub_member`, a plugin when
@@ -1724,6 +1725,9 @@ def make_flutter_member_build_content(
             files (`<repo>//<dir>:`), as rules_dart's
             `make_pub_member_build_content` takes it, or "" for files of this
             repository.
+        dependency_constraints: Its pubspec's version constraint on each
+            hosted dependency, by name (`read_pubspec`'s `constraints`), or None when
+            they were not read.
         has_android_lib: Whether the package has an `android/` sub-package
             that defines `:lib`, which the member lists under `exports`,
             selected on Android.
@@ -1948,6 +1952,7 @@ flutter_unbuilt_plugin_library(
         loads = "".join([line + "\n" for line in extra_loads]),
         targets = "".join([target + "\n" for target in extra_targets]),
         files = files,
+        dependency_constraints = dependency_constraints,
     )
 
 NO_NAMESPACE_MESSAGE = (
@@ -3106,6 +3111,7 @@ def _flutter_pub_package_impl(ctx):
             license_file = license_file,
             source = package.source,
             files = pkg.member_files,
+            dependency_constraints = pubspec.constraints,
             code_assets = ctx.attr.code_assets,
             unreplaced_hook = unreplaced_hook,
             link_hook = hooks.link_hook,
@@ -3154,6 +3160,7 @@ def _flutter_pub_package_impl(ctx):
             license_file = license_file,
             source = package.source,
             files = pkg.member_files,
+            dependency_constraints = pubspec.constraints,
             code_assets = ctx.attr.code_assets,
             unreplaced_hook = unreplaced_hook,
             link_hook = hooks.link_hook,
@@ -3188,6 +3195,7 @@ def _flutter_pub_package_impl(ctx):
             license_file = license_file,
             source = package.source,
             files = pkg.member_files,
+            dependency_constraints = pubspec.constraints,
         )
         android_src_dir = ""
         android_java_package = ""

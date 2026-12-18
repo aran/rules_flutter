@@ -777,6 +777,17 @@ def _members_state_their_license_file_test_impl(ctx):
 
 members_state_their_license_file_test = unittest.make(_members_state_their_license_file_test_impl)
 
+def _flutter_members_state_their_dependency_constraints_test_impl(ctx):
+    """A Flutter member states its pubspec's constraints, which analyzer plugins are checked against."""
+    env = unittest.begin(ctx)
+
+    content = make_flutter_member_build_content("cupertino_icons", "3.4", [], "", dependency_constraints = {"analyzer": "^14.0.0"})
+    asserts.true(env, '\n    dependency_constraints = {\n        "analyzer": "^14.0.0",\n    },' in content, content)
+
+    return unittest.end(env)
+
+flutter_members_state_their_dependency_constraints_test = unittest.make(_flutter_members_state_their_dependency_constraints_test_impl)
+
 def _members_name_their_package_metadata_test_impl(ctx):
     """Both member kinds state the package's facts on a `dart_package_metadata` they name."""
     env = unittest.begin(ctx)
@@ -1174,6 +1185,7 @@ def flutter_pub_package_test_suite(name):
         overlay_substitutes_the_dependencies_test,
         overlay_substitutes_the_license_test,
         members_state_their_license_file_test,
+        flutter_members_state_their_dependency_constraints_test,
         members_name_their_package_metadata_test,
         hardcoded_overlay_dependency_is_rejected_test,
         removed_hub_placeholder_is_refused_test,

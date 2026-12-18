@@ -31,6 +31,7 @@ def _pubspec(fields):
         "language_version": "3.4",
         "flutter": None,
         "flutter_minimum": None,
+        "constraints": {},
         "unsatisfied": {},
         "fields": fields,
     }}
