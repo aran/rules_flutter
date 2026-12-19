@@ -25,7 +25,7 @@ permissions:
   actions: read # the release checks CI passed on the tagged commit
 jobs:
   release:
-    uses: aran/rules_dart/.github/workflows/overhead-release.yaml@a474f1a5f5e7c958deb432a5a5b5266b701a030f
+    uses: aran/rules_dart/.github/workflows/overhead-release.yaml@528dd96de1e6357473cfa503543248ee8c46b9e6
     with:
       release_files: rules_flutter-*.tar.gz
       tag_name: ${{ inputs.tag_name || github.ref_name }}
@@ -34,7 +34,7 @@ jobs:
       require_ci: ${{ github.event_name != 'push' }}
   publish:
     needs: release
-    uses: aran/rules_dart/.github/workflows/overhead-publish.yaml@a474f1a5f5e7c958deb432a5a5b5266b701a030f
+    uses: aran/rules_dart/.github/workflows/overhead-publish.yaml@528dd96de1e6357473cfa503543248ee8c46b9e6
     with:
       tag_name: ${{ inputs.tag_name || github.ref_name }}
     secrets:

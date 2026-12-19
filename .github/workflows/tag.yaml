@@ -9,7 +9,7 @@ on:
     - cron: "0 15 * * *" # Daily at 3PM UTC
 jobs:
   tag:
-    uses: aran/rules_dart/.github/workflows/overhead-tag.yaml@a474f1a5f5e7c958deb432a5a5b5266b701a030f
+    uses: aran/rules_dart/.github/workflows/overhead-tag.yaml@528dd96de1e6357473cfa503543248ee8c46b9e6
     permissions:
       contents: write # allow create tag
       actions: read # the tag job checks CI passed on the commit
