@@ -255,6 +255,10 @@ def _host_is_the_machine_that_fetches_test_impl(ctx):
     mac = machine_hosts(hosts, struct(name = "mac os x", arch = "aarch64"))
     asserts.equals(env, {"local": ["darwin-arm64"], "remote": ["darwin-arm64", "linux-x64"]}, mac.hosts)
 
+    # Windows on arm64 runs the x64 tools, the only Windows ones with a toolchain.
+    windows = machine_hosts(hosts, struct(name = "windows 11", arch = "aarch64"))
+    asserts.equals(env, {"local": ["windows-x64"], "remote": ["linux-x64", "windows-x64"]}, windows.hosts)
+
     # A machine no engine is built for serves no `host`, and the SDKs that
     # serve it say why.
     unknown = machine_hosts(hosts, struct(name = "freebsd", arch = "amd64"))
