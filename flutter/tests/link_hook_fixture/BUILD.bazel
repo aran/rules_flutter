@@ -1,0 +1,32 @@
+load("//flutter:defs.bzl", "dart_package_metadata", "flutter_application")
+load("//flutter:web.bzl", "flutter_web_bundle")
+load("//flutter/private:flutter_android_application.bzl", "flutter_android_bundle")
+
+package(default_visibility = ["//flutter/tests:__pkg__"])
+
+# An application whose package has a link hook and declares no code asset, for
+# `link_hooks_test.bzl`.
+dart_package_metadata(
+    name = "pubspec-metadata",
+    package_name = "link_hook_fixture",
+    link_hook = "hook/link.dart",
+)
+
+flutter_application(
+    name = "app",
+    main = "lib/main.dart",
+    package = ":pubspec-metadata",
+    tags = ["manual"],
+)
+
+flutter_web_bundle(
+    name = "web",
+    application = ":app",
+    tags = ["manual"],
+)
+
+flutter_android_bundle(
+    name = "android_bundle",
+    application = ":app",
+    tags = ["manual"],
+)

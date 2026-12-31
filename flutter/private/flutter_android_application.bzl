@@ -209,6 +209,10 @@ def _package_native_libs(ctx, tools, app_info, abi):
     libraries under one name fail the packaging action: the APK could hold
     only one of them.
 
+    Every link hook of the ABI's program has run before its libraries are
+    packaged, so a hook that refuses the program for one ABI fails the APK: an
+    APK takes `flutter_assets`, which waits for the hooks too, from one ABI only.
+
     Args:
         ctx: Rule context.
         tools: The `FlutterExecToolsInfo` of the host the action runs on.
@@ -232,7 +236,8 @@ def _package_native_libs(ctx, tools, app_info, abi):
         "android-libs",
         [args, code_assets.args],
         depset(
-            ([app_info.aot_output] if app_info.aot_output else []) + list(native_library_files(app_info)),
+            ([app_info.aot_output] if app_info.aot_output else []) + list(native_library_files(app_info)) +
+            [output.data_assets for output in app_info.program_assets.link_outputs],
             transitive = [code_assets.inputs],
         ),
         [unstripped],

@@ -1277,8 +1277,11 @@ def _flutter_web_bundle_impl(ctx):
         dump_info = depset([dump_info_file] if dump_info_file else []),
         # The renderers' symbol maps, for the engine this bundle runs.
         symbols = depset(symbol_files),
+        # No check that needs the program compiled: Bazel runs these for
+        # whatever depends on this target. The link hooks' verdicts come with
+        # `flutter_assets`, which reads each hook's output.
         _validation = depset(
-            linked.validation_outputs + version_checks + plugin_warnings_validation(ctx, resolution),
+            version_checks + plugin_warnings_validation(ctx, resolution),
             transitive = [import_checks["_validation"]],
         ),
     )))

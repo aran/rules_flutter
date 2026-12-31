@@ -70,13 +70,17 @@ def program_assets(ctx, program, deps, plan, recorded_uses, name, code_config = 
             replace any of its packages' under the same id.
 
     Returns:
-        A struct: `info` (the program's `DartProgramAssetsInfo`),
-        `validation_outputs` (Files for an `_validation` output group, so
-        every hook runs whenever the target builds, even one that emits
-        nothing) and `code_assets` (every `DartCodeAssetInfo` the program
+        A struct: `info` (the program's `DartProgramAssetsInfo`) and
+        `code_assets` (every `DartCodeAssetInfo` the program
         can load, known at analysis time as the kernel compile's
         `--native-assets` needs them: those that ship and those a link hook
         chooses among).
+
+        A hook can refuse the program, so the target's default outputs must
+        need every hook's output, even that of one that emits nothing, as
+        `flutter_build_assets` given `info` does. The hooks are not
+        validations: Bazel runs a target's validations for whatever depends on
+        it, and a hook needs the whole program compiled.
     """
     package = program_package(program)
     uses = None
@@ -98,7 +102,6 @@ def program_assets(ctx, program, deps, plan, recorded_uses, name, code_config = 
     )
     return struct(
         info = result.info,
-        validation_outputs = result.validation_outputs,
         code_assets = program_kernel_code_assets(result.info),
     )
 

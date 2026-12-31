@@ -170,7 +170,6 @@ def flutter_application_build(ctx, inputs):
         ) if link_hooks.runs else None,
         code_assets = [target[DartCodeAssetInfo] for target in inputs.code_assets],
     )
-    link_hook_validation = shipped.validation_outputs
 
     # The app's native-assets manifest, which it ships as
     # `flutter_assets/NativeAssetsManifest.json`, as upstream's
@@ -525,10 +524,11 @@ def flutter_application_build(ctx, inputs):
     if gen_snapshot_files:
         output_groups["gen_snapshot_files"] = depset(gen_snapshot_files)
 
-    # Every hook runs whenever the app builds, even one that emits no asset,
-    # so its verdict on the program is never skipped.
+    # The checks of the sources, which need no compile of the program: Bazel
+    # runs `_validation` for whatever depends on this target. The link hooks'
+    # verdicts on the program come with `flutter_assets`, which reads each
+    # hook's output.
     output_groups.update(compilation.import_checks)
-    output_groups["_validation"] = depset(link_hook_validation, transitive = [compilation.import_checks["_validation"]])
 
     providers = [
         FlutterApplicationInputsInfo(inputs = inputs),
