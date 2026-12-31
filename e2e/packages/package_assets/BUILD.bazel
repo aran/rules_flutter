@@ -62,8 +62,9 @@ flutter_macos_app(
 )
 
 # The same app with a `Glyph` built at run time: the hook refuses it, so this
-# must fail to build. Tagged manual so `//...` stays green; the e2e suite
-# builds it and checks the hook's message reaches the user.
+# must fail to build, as must its web bundle. Tagged manual so `//...` stays
+# green; `link_hook_refusal_e2e_test.dart` builds both and checks the hook's
+# message reaches the user.
 flutter_application(
     name = "dynamic_app",
     main = "lib/dynamic_main.dart",
@@ -71,9 +72,15 @@ flutter_application(
     tags = ["manual"],
     deps = [
         "//package_assets/glyphs",
-        "@package_assets_deps//:flutter",
+        "@package_assets_deps//:material_ui",
         "@rules_flutter//flutter:material_icons",
     ],
+)
+
+flutter_web_bundle(
+    name = "dynamic_web",
+    application = ":dynamic_app",
+    tags = ["manual"],
 )
 
 # The same app on the web, once per compiler `flutter build web` links for:
