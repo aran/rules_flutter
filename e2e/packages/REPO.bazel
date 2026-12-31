@@ -1,0 +1,2 @@
+# The `ext_assets` module MODULE.bazel names, not packages of this workspace.
+ignore_directories(["asset_bundle/external_repo"])

@@ -1,4 +1,4 @@
-load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata", "flutter_library")
+load("@renamed_rules_flutter//flutter:defs.bzl", "dart_package_metadata", "flutter_library")
 
 dart_package_metadata(
     name = "pubspec-metadata",

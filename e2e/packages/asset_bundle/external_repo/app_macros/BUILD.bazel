@@ -1,0 +1,125 @@
+load("@renamed_rules_flutter//flutter:android.bzl", "flutter_android_app", "flutter_android_manifest_gen", "flutter_android_plugin_library", "flutter_android_runner_lib_gen")
+load("@renamed_rules_flutter//flutter:integration_test.bzl", "flutter_ios_simulator_integration_test", "flutter_linux_integration_test", "flutter_macos_integration_test", "flutter_windows_integration_test")
+load("@renamed_rules_flutter//flutter:ios.bzl", "IOS_DEFAULT_LAUNCH_STORYBOARD", "IOS_DEFAULT_MAIN_STORYBOARD", "flutter_apple_plugin_library", "flutter_ios_info_plist_gen", "flutter_ios_runner_lib_gen")
+load("@renamed_rules_flutter//flutter:macos.bzl", "flutter_macos_info_plist_gen", "flutter_macos_menu_xib_gen", "flutter_macos_runner_lib_gen")
+load(":visible_labels.bzl", "visible_labels")
+
+# Only the manifest, the plists and the menu are built. The other macros are
+# called for `visible_labels` to read what they declare, so most files and
+# targets they name do not exist. The files under `ios` and `macos` do, because
+# the macros glob them. Each integration test macro also calls the app macro of
+# its platform.
+
+flutter_android_manifest_gen(
+    name = "android_manifest",
+    application_id = "com.example.ext_assets",
+    visibility = ["//visibility:public"],
+)
+
+flutter_ios_info_plist_gen(
+    name = "ios_info_plist",
+    app_name = "ext_assets",
+    visibility = ["//visibility:public"],
+)
+
+flutter_macos_info_plist_gen(
+    name = "macos_info_plist",
+    app_name = "ext_assets",
+    visibility = ["//visibility:public"],
+)
+
+flutter_macos_menu_xib_gen(
+    name = "macos_menu_xib",
+    app_name = "ext_assets",
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "ios_storyboards",
+    srcs = [
+        IOS_DEFAULT_LAUNCH_STORYBOARD,
+        IOS_DEFAULT_MAIN_STORYBOARD,
+    ],
+)
+
+flutter_android_app(
+    name = "android_app",
+    application = ":app",
+    application_id = "com.example.ext_assets",
+    debug_manifest = "debug/AndroidManifest.xml",
+    manifest = "AndroidManifest.xml",
+    profile_manifest = "profile/AndroidManifest.xml",
+)
+
+flutter_android_runner_lib_gen(
+    name = "android_runner",
+    engine = ":engine",
+    namespace = "com.example.ext_assets",
+)
+
+flutter_ios_runner_lib_gen(
+    name = "ios_runner",
+    engine = ":engine",
+    registrant = ":registrant",
+)
+
+flutter_macos_runner_lib_gen(
+    name = "macos_runner",
+    engine = ":engine",
+    registrant = ":registrant",
+)
+
+flutter_android_plugin_library(
+    name = "android_plugin",
+    srcs = ["Plugin.kt"],
+)
+
+[
+    flutter_apple_plugin_library(
+        name = platform + "_plugin",
+        srcs = ["Plugin.swift"],
+        platform = platform,
+    )
+    for platform in [
+        "ios",
+        "macos",
+    ]
+]
+
+flutter_ios_simulator_integration_test(
+    name = "ios_test",
+    src = "app_test.dart",
+    application = ":app",
+    bundle_id = "com.example.ext-assets",
+    deps = [":flutter_test"],
+)
+
+flutter_linux_integration_test(
+    name = "linux_test",
+    src = "app_test.dart",
+    application = ":app",
+    application_id = "com.example.ext_assets",
+    deps = [":flutter_test"],
+)
+
+flutter_macos_integration_test(
+    name = "macos_test",
+    src = "app_test.dart",
+    application = ":app",
+    bundle_id = "com.example.ext-assets",
+    entitlements = "macos/Runner/App.entitlements",
+    deps = [":flutter_test"],
+)
+
+flutter_windows_integration_test(
+    name = "windows_test",
+    src = "app_test.dart",
+    application = ":app",
+    deps = [":flutter_test"],
+)
+
+# Last, so that it reads all of the above.
+visible_labels(
+    name = "visible_labels",
+    visibility = ["//visibility:public"],
+)
