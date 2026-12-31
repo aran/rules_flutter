@@ -670,12 +670,18 @@ def flutter_macos_app(
         testonly = testonly,
     )
 
+    apple_only = select({
+        "@platforms//os:macos": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    })
+
     swift_library(
         name = "__%s_runner" % name,
         srcs = runner_srcs + ["__%s_registrant" % name],
         data = ["__%s_menu_xib" % name],
         module_name = module_name,
         tags = tags,
+        target_compatible_with = apple_only,
         testonly = testonly,
         deps = [
             "__%s_engine" % name,
@@ -832,10 +838,7 @@ def flutter_macos_app(
         info_plist = str(native.package_relative_label(info_plist or "__%s_info_plist" % name)),
         swift_package_environment = swift_package_environment,
         tags = tags,
-        target_compatible_with = target_compatible_with + select({
-            "@platforms//os:macos": [],
-            "//conditions:default": ["@platforms//:incompatible"],
-        }),
+        target_compatible_with = target_compatible_with + apple_only,
         testonly = testonly,
         visibility = visibility,
     )
