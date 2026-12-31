@@ -149,9 +149,7 @@ void main() {
   test('fails when the browser drops the debugging connection', () async {
     final result = wait();
     await browser.discovering;
-    await browser.dropBrowserConnections();
-
-    await expectLater(
+    final failed = expectLater(
       result,
       throwsA(
         isA<StateError>().having(
@@ -161,6 +159,9 @@ void main() {
         ),
       ),
     );
+
+    await browser.dropBrowserConnections();
+    await failed;
   });
 
   test('fails with the browser\'s last words when it will not take a '
