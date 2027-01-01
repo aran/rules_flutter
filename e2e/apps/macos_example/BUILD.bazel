@@ -782,6 +782,14 @@ skipped_test(
     target = ":app",
 )
 
+# The runner owns the sources in `macos/Runner`, so a build of what owns a source
+# file names it without the app.
+skipped_test(
+    name = "macos_app_runner_skipped_on_linux_test",
+    on_linux = True,
+    target = ":__app_runner",
+)
+
 flutter_macos_app(
     name = "app_windows_only",
     app_name = "Windows Only",

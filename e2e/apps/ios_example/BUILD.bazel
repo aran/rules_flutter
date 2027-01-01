@@ -747,6 +747,14 @@ skipped_test(
     target = ":app",
 )
 
+# The runner owns the sources in `ios/Runner`, so a build of what owns a source
+# file names it without the app.
+skipped_test(
+    name = "ios_app_runner_skipped_on_linux_test",
+    on_linux = True,
+    target = ":__app_runner",
+)
+
 # The same app for a device, built as a release and not signed, so that its
 # release link can be read on any machine: rules_apple wants a provisioning
 # profile for every device build, and this one is a plain property list in the

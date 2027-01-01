@@ -793,12 +793,21 @@ def flutter_ios_app(
         testonly = testonly,
     )
 
+    apple_only = select({
+        Label("@platforms//os:ios"): [],
+        Label("@platforms//os:macos"): [],
+        "//conditions:default": [Label("@platforms//:incompatible")],
+    })
+
     swift_library(
         name = "__%s_runner" % name,
         srcs = runner_srcs + ["__%s_registrant" % name],
         data = native.glob(["ios/Runner/Base.lproj/Main.storyboard"]),
         module_name = module_name,
         tags = tags,
+        # Not the caller's constraints: the bundle builds this for iOS, also when
+        # the app is declared for macOS alone.
+        target_compatible_with = apple_only,
         testonly = testonly,
         deps = [
             "__%s_engine" % name,
@@ -962,11 +971,7 @@ def flutter_ios_app(
         info_plist = str(native.package_relative_label(actual_info_plist)),
         swift_package_environment = swift_package_environment,
         tags = tags,
-        target_compatible_with = target_compatible_with + select({
-            Label("@platforms//os:ios"): [],
-            Label("@platforms//os:macos"): [],
-            "//conditions:default": [Label("@platforms//:incompatible")],
-        }),
+        target_compatible_with = target_compatible_with + apple_only,
         testonly = testonly,
         visibility = visibility,
     )
