@@ -2,7 +2,9 @@
 library;
 
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import 'digest_probe.dart';
@@ -38,7 +40,7 @@ void main() {
 
   // The web SDK repo also fetches the Dart SDK of whichever host it runs on,
   // and strips its leading `dart-sdk/`.
-  final dartSdk = zipOf({'dart-sdk/version': '1'});
+  final dartSdk = zipOf({'dart-sdk/version': '1', 'dart-sdk/bin/dart': ''});
   final dartSdkDigest = sha256Hex(dartSdk);
   const hostPlatforms = [
     'darwin-arm64',
@@ -216,13 +218,24 @@ void main() {
     // `dart:` libraries.
     test('dev_root_ok has the sky_engine of sky_engine.zip', () async {
       final result = await fetcher.bazel([
-        'query',
-        'deps(@dev_root_ok//:dev_root)',
+        'cquery',
+        '--output=files',
+        '@dev_root_ok//:version_manifest',
       ]);
       expect(result.succeeded, isTrue, reason: '$result');
+      final base = await fetcher.bazel(['info', 'output_base']);
+      final manifest = RegExp(
+        r'external/\S+/bin/cache/flutter\.version\.json',
+      ).firstMatch(result.output)![0]!;
+      final root = RegExp(
+        r'^/\S+$',
+        multiLine: true,
+      ).firstMatch(base.output)![0]!;
       expect(
-        result.output,
-        contains('//:bin/cache/pkg/sky_engine/lib/a.dart'),
+        File(
+          p.join(root, p.dirname(manifest), 'pkg/sky_engine/lib/a.dart'),
+        ).existsSync(),
+        isTrue,
         reason: '$result',
       );
     });

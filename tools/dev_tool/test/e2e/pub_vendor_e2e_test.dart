@@ -91,7 +91,10 @@ void main() {
     // The web SDK repository of every host, as the extension declares them;
     // only the machine's is fetched.
     final webSdk = zipOf({'kernel/dart2js_platform.dill': 'dill'});
-    final dartSdk = zipOf({'dart-sdk/lib/libraries.json': '{}'});
+    final dartSdk = zipOf({
+      'dart-sdk/lib/libraries.json': '{}',
+      'dart-sdk/bin/dart': '',
+    });
     const hosts = [
       'darwin-arm64',
       'darwin-x64',
