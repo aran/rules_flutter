@@ -1,3 +1,5 @@
 module(name = "ext_assets")
 
-bazel_dep(name = "rules_flutter", version = "0.0.0")
+# Not `@rules_flutter`, and no `platforms`, so a macro that names a label of
+# either as a string fails here.
+bazel_dep(name = "rules_flutter", version = "0.0.0", repo_name = "renamed_rules_flutter")

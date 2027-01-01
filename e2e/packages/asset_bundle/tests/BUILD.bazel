@@ -1,3 +1,4 @@
+load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@rules_dart//dart:defs.bzl", "dart_library")
 load("@rules_flutter//flutter:defs.bzl", "dart_package_metadata")
 load("//asset_bundle/tools:bundle.bzl", "bundle_test", "notices_test")
@@ -440,4 +441,17 @@ notices_test(
     fixtures = "//asset_bundle/tests:expected/notices_fixtures.txt",
     subdir = "assets",
     web = True,
+)
+
+# Property: the app macros name no label of the caller's `@rules_flutter` or
+# `@platforms`, which the module that calls them here does not have.
+build_test(
+    name = "macros_in_another_module_test",
+    targets = [
+        "@ext_assets//app_macros:android_manifest",
+        "@ext_assets//app_macros:ios_info_plist",
+        "@ext_assets//app_macros:macos_info_plist",
+        "@ext_assets//app_macros:macos_menu_xib",
+        "@ext_assets//app_macros:visible_labels",
+    ],
 )

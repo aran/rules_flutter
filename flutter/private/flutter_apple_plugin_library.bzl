@@ -312,7 +312,7 @@ def flutter_apple_plugin_library(
             "//conditions:default": [Label("@platforms//:incompatible")],
         })
     else:
-        target_compatible_with = ["@platforms//os:%s" % platform]
+        target_compatible_with = [Label("@platforms//os:%s" % platform)]
 
     swift_files, objc_files, headers, private_headers = _split_srcs(srcs, public_hdrs)
 
@@ -333,7 +333,7 @@ def flutter_apple_plugin_library(
                 name = framework_target,
                 framework_imports = MACOS_ENGINE_FRAMEWORK,
                 tags = tags,
-                target_compatible_with = ["@platforms//os:macos"],
+                target_compatible_with = [Label("@platforms//os:macos")],
                 visibility = ["//visibility:private"],
             )
         else:
@@ -341,7 +341,7 @@ def flutter_apple_plugin_library(
                 name = framework_target,
                 xcframework_imports = IOS_ENGINE_XCFRAMEWORK,
                 tags = tags,
-                target_compatible_with = ["@platforms//os:ios"],
+                target_compatible_with = [Label("@platforms//os:ios")],
                 visibility = ["//visibility:private"],
             )
     if platform == "darwin":
