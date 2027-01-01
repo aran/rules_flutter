@@ -57,6 +57,10 @@ void main() {
   final digest = sha256Hex(archive);
   const revision = fakeEngineRevision;
 
+  final flutterSource = tarGzOf({
+    'flutter-$fakeFlutterVersion/packages/a/a.txt': 'a',
+  });
+
   // The sources of the fetches that have a digest in these cases.
   final archives = {
     for (final name in [
@@ -66,6 +70,7 @@ void main() {
       'flutter-web-sdk.zip',
     ])
       name: archive,
+    '$fakeFlutterVersion.tar.gz': flutterSource,
   };
 
   final pubArchive = tarGzOf({
@@ -249,6 +254,14 @@ void main() {
           }),
         ),
         add(
+          'sky_engine.zip',
+          ProbeRepo('dev_root_sky_engine_blank', 'flutter_dev_root_repo', {
+            'flutter_version': str(fakeFlutterVersion),
+            'sha256': str(sha256Hex(flutterSource)),
+            'sky_engine_sha256': str(''),
+          }),
+        ),
+        add(
           '$fakeFlutterVersion.tar.gz',
           ProbeRepo('gen_l10n_blank', 'flutter_gen_l10n_repo', {
             'flutter_version': str(fakeFlutterVersion),
@@ -337,6 +350,7 @@ void main() {
       'web_sdk_blank',
       'sysroot_blank',
       'dev_root_blank',
+      'dev_root_sky_engine_blank',
       'gen_l10n_blank',
       'sdk_packages_blank',
       'sdk_source_blank',

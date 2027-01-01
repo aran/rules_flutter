@@ -182,9 +182,9 @@ def _android_only():
     than failing on it. Its dependents are skipped with it.
     """
     return select({
-        "@rules_flutter//flutter/private:android_arm": [],
-        "@rules_flutter//flutter/private:android_arm64": [],
-        "@rules_flutter//flutter/private:android_x64": [],
+        Label("@rules_flutter//flutter/private:android_arm"): [],
+        Label("@rules_flutter//flutter/private:android_arm64"): [],
+        Label("@rules_flutter//flutter/private:android_x64"): [],
         "//conditions:default": [Label("@platforms//:incompatible")],
     })
 
@@ -336,9 +336,9 @@ flutter_android_registrant = _flutter_android_registrant
 # `bazel query` and the tooling built on it load them all; a build resolves
 # only the one it takes.
 _ENGINE_FOR_CPU = {
-    "@rules_flutter//flutter/private:android_arm": [Label("@flutter_android_engine_arm//:stripped")],
-    "@rules_flutter//flutter/private:android_arm64": [Label("@flutter_android_engine_arm64//:stripped")],
-    "@rules_flutter//flutter/private:android_x64": [Label("@flutter_android_engine_x64//:stripped")],
+    Label("@rules_flutter//flutter/private:android_arm"): [Label("@flutter_android_engine_arm//:stripped")],
+    Label("@rules_flutter//flutter/private:android_arm64"): [Label("@flutter_android_engine_arm64//:stripped")],
+    Label("@rules_flutter//flutter/private:android_x64"): [Label("@flutter_android_engine_x64//:stripped")],
 }
 
 _NO_ENGINE_FOR_PLATFORM = (
@@ -441,7 +441,7 @@ def _flutter_android_engine(name, neverlink, listenablefuture, **kwargs):
         name = name,
         exports = ["_%s_jar" % name] + _ANDROIDX_EMBEDDING_DEPS + ([] if neverlink else engine) +
                   ([_LISTENABLEFUTURE_RUNTIME] if listenablefuture else []),
-        proguard_specs = ["@rules_flutter//flutter/private/runners/android:flutter_engine_proguard.pro"],
+        proguard_specs = [Label("@rules_flutter//flutter/private/runners/android:flutter_engine_proguard.pro")],
         neverlink = neverlink,
         tags = tags,
         target_compatible_with = compatible_with,
@@ -511,7 +511,7 @@ def flutter_android_manifest_gen(
 
     expand_template(
         name = "__%s_dbg" % name,
-        template = "@rules_flutter//flutter/private/runners/android:AndroidManifest.xml",
+        template = Label("@rules_flutter//flutter/private/runners/android:AndroidManifest.xml"),
         out = "__%s_dbg/AndroidManifest.xml" % name,
         substitutions = substitutions | {
             "INTERNET_PERMISSION": "<uses-permission android:name=\"android.permission.INTERNET\"/>",
@@ -521,7 +521,7 @@ def flutter_android_manifest_gen(
 
     expand_template(
         name = "__%s_opt" % name,
-        template = "@rules_flutter//flutter/private/runners/android:AndroidManifest.xml",
+        template = Label("@rules_flutter//flutter/private/runners/android:AndroidManifest.xml"),
         out = "__%s_opt/AndroidManifest.xml" % name,
         substitutions = substitutions | {
             "INTERNET_PERMISSION": "",
@@ -532,9 +532,9 @@ def flutter_android_manifest_gen(
     native.alias(
         name = name,
         actual = select({
-            "@rules_flutter//flutter/private:dbg": "__%s_dbg" % name,
+            Label("@rules_flutter//flutter/private:dbg"): "__%s_dbg" % name,
             # Profile serves the VM service too, so it needs the socket.
-            "@rules_flutter//flutter/private:profile": "__%s_dbg" % name,
+            Label("@rules_flutter//flutter/private:profile"): "__%s_dbg" % name,
             "//conditions:default": "__%s_opt" % name,
         }),
         tags = tags,
@@ -572,7 +572,7 @@ def flutter_android_runner_lib_gen(
     # Generate the MainActivity.kt with the correct package name.
     expand_template(
         name = "__%s_main_activity" % name,
-        template = "@rules_flutter//flutter/private/runners/android:MainActivity.kt",
+        template = Label("@rules_flutter//flutter/private/runners/android:MainActivity.kt"),
         out = "__%s_runner/MainActivity.kt" % name,
         substitutions = {
             "PACKAGE_NAME": namespace,
@@ -585,7 +585,7 @@ def flutter_android_runner_lib_gen(
     if not actual_manifest:
         expand_template(
             name = "__%s_lib_manifest" % name,
-            template = "@rules_flutter//flutter/private/runners/android:AndroidManifest.xml",
+            template = Label("@rules_flutter//flutter/private/runners/android:AndroidManifest.xml"),
             out = "__%s_lib_manifest/AndroidManifest.xml" % name,
             substitutions = {
                 "PACKAGE_NAME": namespace,
@@ -1121,7 +1121,7 @@ def flutter_android_app(
                 tags = tags,
                 testonly = testonly,
             )
-            variants["@rules_flutter//flutter/private:" + mode] = "__%s_manifest_merged_%s" % (name, mode)
+            variants[Label("@rules_flutter//flutter/private:" + mode)] = "__%s_manifest_merged_%s" % (name, mode)
         actual_manifest = select(variants | {"//conditions:default": base_manifest})
     else:
         actual_manifest = base_manifest

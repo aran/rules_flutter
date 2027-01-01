@@ -86,8 +86,8 @@ load("//flutter/private:validation.bzl", "validate_minimum_os_version")
 
 # Re-export constants for user BUILD files.
 IOS_MINIMUM_OS_VERSION = _IOS_MINIMUM_OS_VERSION
-IOS_DEFAULT_LAUNCH_STORYBOARD = "@rules_flutter//flutter/private/runners/ios:Base.lproj/LaunchScreen.storyboard"
-IOS_DEFAULT_MAIN_STORYBOARD = "@rules_flutter//flutter/private/runners/ios:Base.lproj/Main.storyboard"
+IOS_DEFAULT_LAUNCH_STORYBOARD = Label("@rules_flutter//flutter/private/runners/ios:Base.lproj/LaunchScreen.storyboard")
+IOS_DEFAULT_MAIN_STORYBOARD = Label("@rules_flutter//flutter/private/runners/ios:Base.lproj/Main.storyboard")
 
 # Add-to-app, for a host app built by Xcode (see README, "Add-to-app"): the
 # application's App.xcframework, a copy of Flutter's own engine xcframework, an
@@ -114,7 +114,7 @@ flutter_apple_bundle_version = _flutter_apple_bundle_version
 # The Dart VM service's Info.plist keys, merged into non-release builds so
 # the engine can advertise the service over mDNS. Matches flutter_tools'
 # xcode_backend.dart, which only adds them for non-release configurations.
-_DART_VM_SERVICE_PLIST = "@rules_flutter//flutter/private/runners/ios:DartVmServiceMdns.plist"
+_DART_VM_SERVICE_PLIST = Label("@rules_flutter//flutter/private/runners/ios:DartVmServiceMdns.plist")
 
 # -- Composable rules (Tier 2) ------------------------------------------------
 #
@@ -296,7 +296,7 @@ def flutter_ios_info_plist_gen(name, app_name, module_name = "Runner", **kwargs)
 
     expand_template(
         name = "__%s_plist" % name,
-        template = "@rules_flutter//flutter/private/runners/ios:Info.plist",
+        template = Label("@rules_flutter//flutter/private/runners/ios:Info.plist"),
         out = name + "/Info.plist",
         substitutions = {
             "APP_NAME": app_name,
@@ -309,9 +309,9 @@ def flutter_ios_info_plist_gen(name, app_name, module_name = "Runner", **kwargs)
     native.filegroup(
         name = name,
         srcs = ["__%s_plist" % name] + select({
-            "@rules_flutter//flutter:release": [],
+            Label("@rules_flutter//flutter:release"): [],
             "//conditions:default": [
-                "@rules_flutter//flutter/private/runners/ios:DartVmServiceMdns.plist",
+                Label("@rules_flutter//flutter/private/runners/ios:DartVmServiceMdns.plist"),
             ],
         }),
         tags = tags,
@@ -390,11 +390,11 @@ def flutter_ios_runner_lib_gen(name, registrant, engine, application = None, mod
         name = library,
         srcs = [
             registrant,
-            "@rules_flutter//flutter/private/runners/ios:AppDelegate.swift",
-            "@rules_flutter//flutter/private/runners/ios:SceneDelegate.swift",
+            Label("@rules_flutter//flutter/private/runners/ios:AppDelegate.swift"),
+            Label("@rules_flutter//flutter/private/runners/ios:SceneDelegate.swift"),
         ],
         data = [
-            "@rules_flutter//flutter/private/runners/ios:Base.lproj/Main.storyboard",
+            Label("@rules_flutter//flutter/private/runners/ios:Base.lproj/Main.storyboard"),
         ],
         module_name = module_name,
         tags = tags,
@@ -794,9 +794,9 @@ def flutter_ios_app(
     )
 
     apple_only = select({
-        "@platforms//os:ios": [],
-        "@platforms//os:macos": [],
-        "//conditions:default": ["@platforms//:incompatible"],
+        Label("@platforms//os:ios"): [],
+        Label("@platforms//os:macos"): [],
+        "//conditions:default": [Label("@platforms//:incompatible")],
     })
 
     swift_library(
@@ -930,7 +930,7 @@ def flutter_ios_app(
         families = families,
         minimum_os_version = minimum_os_version,
         infoplists = select({
-            "@rules_flutter//flutter:release": [actual_info_plist],
+            Label("@rules_flutter//flutter:release"): [actual_info_plist],
             "//conditions:default": ["__%s_info_plist_dev" % name],
         }),
         version = version,
@@ -938,12 +938,12 @@ def flutter_ios_app(
         provisioning_profile = provisioning_profile,
         app_icons = app_icons,
         resources = resources + ["__%s_privacy_manifests" % name] + select({
-            "@rules_flutter//flutter/private:dbg": [],
+            Label("@rules_flutter//flutter/private:dbg"): [],
             "//conditions:default": ["__%s_dropped_frameworks" % name],
         }),
         ipa_post_processor = user_post_processor if user_post_processor != None else select({
-            "@rules_flutter//flutter/private:dbg": None,
-            "//conditions:default": "@rules_flutter//flutter:ios_code_asset_post_processor",
+            Label("@rules_flutter//flutter/private:dbg"): None,
+            "//conditions:default": Label("@rules_flutter//flutter:ios_code_asset_post_processor"),
         }),
         deps = [
             "__%s_app_runner" % name,

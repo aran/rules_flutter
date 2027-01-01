@@ -102,13 +102,13 @@ def android_build_config(name, package, fields = [], tags = None):
         package = package,
         fields = fields,
         debug = select({
-            "@rules_flutter//flutter/private:dbg": True,
-            "@rules_flutter//flutter/private:profile": True,
+            Label("@rules_flutter//flutter/private:dbg"): True,
+            Label("@rules_flutter//flutter/private:profile"): True,
             "//conditions:default": False,
         }),
         build_type = select({
-            "@rules_flutter//flutter/private:dbg": "debug",
-            "@rules_flutter//flutter/private:profile": "profile",
+            Label("@rules_flutter//flutter/private:dbg"): "debug",
+            Label("@rules_flutter//flutter/private:profile"): "profile",
             "//conditions:default": "release",
         }),
         tags = tags,

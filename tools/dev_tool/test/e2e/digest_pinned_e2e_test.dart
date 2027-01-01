@@ -168,6 +168,11 @@ void main() {
           package: 'integration_test',
           source: 'flutter_source_ok',
         ),
+        ProbeRepo('dev_root_ok', 'flutter_dev_root_repo', {
+          'flutter_version': str(fakeFlutterVersion),
+          'sha256': str(sha256Hex(flutterSource)),
+          'sky_engine_sha256': str(digest),
+        }),
         // A digest that is a SHA-256 but not these bytes'.
         ProbeRepo('sky_wrong', 'flutter_sky_engine_repo', {
           'engine_revision': str(revision),
@@ -199,12 +204,28 @@ void main() {
       'web_sdk_ok',
       'pub_ok',
       'sdk_source_ok',
+      'dev_root_ok',
     ]) {
       test(name, () async {
         final result = await fetcher.fetch(name);
         expect(result.succeeded, isTrue, reason: '$result');
       });
     }
+
+    // The engine's sources have a `sky_engine` too, without the generated
+    // `dart:` libraries.
+    test('dev_root_ok has the sky_engine of sky_engine.zip', () async {
+      final result = await fetcher.bazel([
+        'query',
+        'deps(@dev_root_ok//:dev_root)',
+      ]);
+      expect(result.succeeded, isTrue, reason: '$result');
+      expect(
+        result.output,
+        contains('//:bin/cache/pkg/sky_engine/lib/a.dart'),
+        reason: '$result',
+      );
+    });
   });
 
   group('a digest that does not match the bytes fails the fetch', () {

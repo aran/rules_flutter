@@ -310,7 +310,7 @@ def flutter_macos_integration_test(
         shard_count = shard_count,
         flaky = flaky,
         visibility = visibility,
-        target_compatible_with = ["@platforms//os:macos"],
+        target_compatible_with = [Label("@platforms//os:macos")],
         **test_kwargs
     )
 
@@ -397,7 +397,7 @@ def flutter_windows_integration_test(
         testonly = True,
         visibility = ["//visibility:private"],
         # An app is for Windows, so is its test: another host skips both.
-        target_compatible_with = ["@platforms//os:windows"],
+        target_compatible_with = [Label("@platforms//os:windows")],
         **windows_app_kwargs
     )
 
@@ -419,7 +419,7 @@ def flutter_windows_integration_test(
         shard_count = shard_count,
         flaky = flaky,
         visibility = visibility,
-        target_compatible_with = ["@platforms//os:windows"],
+        target_compatible_with = [Label("@platforms//os:windows")],
         **test_kwargs
     )
 
@@ -510,7 +510,7 @@ def flutter_linux_integration_test(
         testonly = True,
         visibility = ["//visibility:private"],
         # An app is for Linux, so is its test: another host skips both.
-        target_compatible_with = ["@platforms//os:linux"],
+        target_compatible_with = [Label("@platforms//os:linux")],
         **linux_app_kwargs
     )
 
@@ -532,7 +532,7 @@ def flutter_linux_integration_test(
         shard_count = shard_count,
         flaky = flaky,
         visibility = visibility,
-        target_compatible_with = ["@platforms//os:linux"],
+        target_compatible_with = [Label("@platforms//os:linux")],
         **test_kwargs
     )
 
@@ -973,6 +973,6 @@ def flutter_ios_simulator_integration_test(
         shard_count = shard_count,
         flaky = flaky,
         visibility = visibility,
-        target_compatible_with = ["@platforms//os:macos"],
+        target_compatible_with = [Label("@platforms//os:macos")],
         **test_kwargs
     )

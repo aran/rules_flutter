@@ -208,7 +208,7 @@ def flutter_macos_info_plist_gen(name, app_name, **kwargs):
 
     expand_template(
         name = name,
-        template = "@rules_flutter//flutter/private/runners/macos:Info.plist",
+        template = Label("@rules_flutter//flutter/private/runners/macos:Info.plist"),
         out = name + "/Info.plist",
         substitutions = {"APP_NAME": app_name},
         tags = tags,
@@ -227,7 +227,7 @@ def flutter_macos_menu_xib_gen(name, app_name, **kwargs):
 
     expand_template(
         name = name,
-        template = "@rules_flutter//flutter/private/runners/macos:MainMenu.xib",
+        template = Label("@rules_flutter//flutter/private/runners/macos:MainMenu.xib"),
         out = name + "/MainMenu.xib",
         substitutions = {"APP_NAME": app_name},
         tags = tags,
@@ -306,8 +306,8 @@ def flutter_macos_runner_lib_gen(name, registrant, engine, application = None, m
         name = library,
         srcs = [
             registrant,
-            "@rules_flutter//flutter/private/runners/macos:AppDelegate.swift",
-            "@rules_flutter//flutter/private/runners/macos:MainFlutterWindow.swift",
+            Label("@rules_flutter//flutter/private/runners/macos:AppDelegate.swift"),
+            Label("@rules_flutter//flutter/private/runners/macos:MainFlutterWindow.swift"),
         ],
         module_name = module_name,
         tags = tags,
@@ -671,8 +671,8 @@ def flutter_macos_app(
     )
 
     apple_only = select({
-        "@platforms//os:macos": [],
-        "//conditions:default": ["@platforms//:incompatible"],
+        Label("@platforms//os:macos"): [],
+        "//conditions:default": [Label("@platforms//:incompatible")],
     })
 
     swift_library(
