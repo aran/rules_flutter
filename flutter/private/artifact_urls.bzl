@@ -18,7 +18,7 @@ of this file:
         `flutter_pub_package` → `packages/<name>` for every other SDK package
         in the lock (flutter_test, flutter_driver, integration_test, ...),
       - `flutter_gen_l10n_repo` → `packages/flutter_tools`,
-      - `flutter_dev_root_repo` → `packages` and the sky_engine tree.
+      - `flutter_dev_root_repo` → `packages`.
 
     The URL is built here rather than restated in each of them.
 

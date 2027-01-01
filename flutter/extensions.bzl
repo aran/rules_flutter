@@ -450,6 +450,7 @@ def _toolchain_extension(module_ctx):
             ),
             engine_json = sdk.engine + "//:flutter_engine.json" if sdk.engine else None,
             sha256 = flutter_source_sha256(sdk.version) if released else "",
+            sky_engine_sha256 = ARTIFACT_CHECKSUMS[sdk.version]["sky_engine.zip"] if released else "",
         )
 
         # The outline stripper for this SDK's Dart. A release engine's is
