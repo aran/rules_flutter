@@ -1,4 +1,4 @@
-@Tags(['e2e', 'ios_sim'])
+@Tags(['e2e'])
 library;
 
 import 'dart:io';
@@ -9,8 +9,56 @@ import 'package:test/test.dart';
 import 'dev_tool_e2e_harness.dart';
 import 'editable_workspace.dart';
 
-/// The app under test.
-const _app = E2eApp('apps', 'ios_example');
+/// An app under test, and where in it the package goes.
+typedef _Case = ({
+  String on,
+  E2eApp app,
+  String target,
+  String device,
+  List<String> args,
+
+  /// The dependency of the app the package is added after.
+  String dep,
+
+  /// The start of a `const Text` the app shows, up to the end of its string,
+  /// and what replaces it up to the string.
+  String text,
+  String replacement,
+
+  /// What the tool logs when a reload can be asked for.
+  String ready,
+  List<String> tags,
+  String? skip,
+});
+
+final List<_Case> _cases = [
+  (
+    on: 'the iOS simulator',
+    app: const E2eApp('apps', 'ios_example'),
+    target: '//ios_example:app',
+    device: 'ios-simulator',
+    args: [],
+    dep: '"@ios_deps//:material_ui",',
+    text: "const Text(\n                'Hello from Flutter iOS!'",
+    replacement: 'Text(\n                ',
+    ready: 'frontend_server_ready',
+    tags: ['ios_sim'],
+    skip: !Platform.isMacOS ? 'macOS only (needs Xcode Simulator)' : null,
+  ),
+  (
+    on: 'Chrome',
+    app: const E2eApp('apps', 'web_example'),
+    target: '//web_example:app_wasm',
+    device: 'chrome',
+    args: ['--web-run-headless'],
+    dep: '"@web_deps//:material_ui",',
+    text: "const Text('You have pushed the button this many times:'",
+    replacement: 'Text(',
+    ready: 'dwds_vm_service',
+    tags: ['web'],
+    skip: null,
+  ),
+];
 
 /// Hot reload of an edit to a package from a `local_path_override` module.
 ///
@@ -29,60 +77,64 @@ const _app = E2eApp('apps', 'ios_example');
 /// One of the package's libraries is generated, so the compiler finds the
 /// package in two places, the directory the user edits and the build's output.
 void main() {
-  test(
-    'a reload recompiles an edited package of a local_path_override module',
-    () async {
-      final ws = await editableWorkspace(_app);
-      final kit = _writeUiKitModule(p.join(p.dirname(ws.root), 'ui_kit'));
+  for (final c in _cases) {
+    test(
+      'a reload on ${c.on} recompiles an edited package of a '
+      'local_path_override module',
+      () async {
+        final ws = await editableWorkspace(c.app);
+        final kit = _writeUiKitModule(p.join(p.dirname(ws.root), 'ui_kit'));
 
-      final module = File(p.join(ws.root, 'MODULE.bazel'));
-      module.writeAsStringSync(
-        '${module.readAsStringSync()}\n'
-        'bazel_dep(name = "ui_kit", version = "0.0.0")\n'
-        'local_path_override(module_name = "ui_kit", path = "$kit")\n',
-      );
-      final build = ws.file('BUILD.bazel');
-      final buildText = build.readAsStringSync();
-      const appDep = '"@ios_deps//:material_ui",';
-      expect(buildText, contains(appDep), reason: 'fixture marker present');
-      build.writeAsStringSync(
-        buildText.replaceFirst(appDep, '$appDep\n        "@ui_kit//:ui_kit",'),
-      );
+        final module = File(p.join(ws.root, 'MODULE.bazel'));
+        module.writeAsStringSync(
+          '${module.readAsStringSync()}\n'
+          'bazel_dep(name = "ui_kit", version = "0.0.0")\n'
+          'local_path_override(module_name = "ui_kit", path = "$kit")\n',
+        );
+        final build = ws.file('BUILD.bazel');
+        final buildText = build.readAsStringSync();
+        expect(buildText, contains(c.dep), reason: 'fixture marker present');
+        build.writeAsStringSync(
+          buildText.replaceFirst(
+            c.dep,
+            '${c.dep}\n        "@ui_kit//:ui_kit",',
+          ),
+        );
 
-      final appMain = ws.file('lib/main.dart');
-      // Not const any more: the edit below reads a field, which is not a
-      // constant expression.
-      const greeting = "const Text(\n                'Hello from Flutter iOS!'";
-      final mainText = appMain.readAsStringSync();
-      expect(mainText, contains(greeting), reason: 'fixture marker present');
-      appMain.writeAsStringSync(
-        "import 'package:ui_kit/ui_kit.dart' as kit;\n"
-        '${mainText.replaceFirst(greeting, 'Text(\n                kit.label')}',
-      );
+        final appMain = ws.file('lib/main.dart');
+        // Not const any more: the edit below reads a field, which is not a
+        // constant expression.
+        final mainText = appMain.readAsStringSync();
+        expect(mainText, contains(c.text), reason: 'fixture marker present');
+        appMain.writeAsStringSync(
+          "import 'package:ui_kit/ui_kit.dart' as kit;\n"
+          '${mainText.replaceFirst(c.text, '${c.replacement}kit.label')}',
+        );
 
-      final dt = await startDevTool(
-        workspace: ws.root,
-        target: '//ios_example:app',
-        device: 'ios-simulator',
-      );
-      final start = await dt.waitForEvent(
-        'app.start',
-        // A cold output base builds the whole app.
-        timeout: const Duration(minutes: 15),
-      );
-      final appId = start['params']?['appId'] as String? ?? dt.appId!;
-      await dt.waitForHttpControl(timeout: const Duration(seconds: 60));
-      // An edit inside the assembler's own build window is compiled into its
-      // baseline, so nothing is edited before the pipeline is up.
-      await dt.waitForStderr(
-        'frontend_server_ready',
-        timeout: const Duration(minutes: 10),
-      );
-      await _expectRendered(dt, appId, 'kit v1');
+        final dt = await startDevTool(
+          workspace: ws.root,
+          target: c.target,
+          device: c.device,
+          extraArgs: c.args,
+        );
+        final start = await dt.waitForEvent(
+          'app.start',
+          // A cold output base builds the whole app.
+          timeout: const Duration(minutes: 15),
+        );
+        final appId = start['params']?['appId'] as String? ?? dt.appId!;
+        await dt.waitForHttpControl(timeout: const Duration(seconds: 60));
+        // An edit inside the assembler's own build window is compiled into its
+        // baseline, so nothing is edited before the pipeline is up.
+        await dt.waitForStderr(
+          c.ready,
+          timeout: const Duration(minutes: 10),
+        );
+        await _expectRendered(dt, appId, 'kit v1');
 
-      // The package gains a class with const constructors, and the app uses
-      // one, as in the edit that found this.
-      File(p.join(kit, 'lib', 'src', 'label.dart')).writeAsStringSync('''
+        // The package gains a class with const constructors, and the app uses
+        // one, as in the edit that found this.
+        File(p.join(kit, 'lib', 'src', 'label.dart')).writeAsStringSync('''
 import 'version.dart';
 
 const label = 'kit \$version';
@@ -96,32 +148,37 @@ class LineLimit {
   final int? max;
 }
 ''');
-      appMain.writeAsStringSync(
-        appMain.readAsStringSync().replaceFirst(
-          'kit.label',
-          "'lines \${const kit.LineLimit.range(2, 5).max}'",
-        ),
-      );
+        appMain.writeAsStringSync(
+          appMain.readAsStringSync().replaceFirst(
+            'kit.label',
+            "'lines \${const kit.LineLimit.range(2, 5).max}'",
+          ),
+        );
 
-      final reload = await dt.sendCommand(
-        1,
-        'app.hotReload',
-        params: {'appId': appId},
-        timeout: const Duration(seconds: 120),
-      );
-      expect(reload['error'], isNull, reason: 'app.hotReload: $reload');
-      final result = (reload['result'] as Map).cast<String, dynamic>();
-      expect(result['succeeded'], isTrue, reason: 'app.hotReload: $result');
-      expect(
-        result['filesRecompiled'],
-        contains('package:ui_kit/src/label.dart'),
-        reason: 'the edited package library must reach the compiler',
-      );
-      await _expectRendered(dt, appId, 'lines 5');
-    },
-    timeout: const Timeout(Duration(minutes: 25)),
-    skip: !Platform.isMacOS ? 'macOS only (needs Xcode Simulator)' : null,
-  );
+        final reload = await dt.sendCommand(
+          1,
+          'app.hotReload',
+          params: {'appId': appId},
+          timeout: const Duration(seconds: 120),
+        );
+        expect(reload['error'], isNull, reason: 'app.hotReload: $reload');
+        final result = (reload['result'] as Map).cast<String, dynamic>();
+        expect(result['succeeded'], isTrue, reason: 'app.hotReload: $result');
+        // A web reload does not list them.
+        if (c.device != 'chrome') {
+          expect(
+            result['filesRecompiled'],
+            contains('package:ui_kit/src/label.dart'),
+            reason: 'the edited package library must reach the compiler',
+          );
+        }
+        await _expectRendered(dt, appId, 'lines 5');
+      },
+      timeout: const Timeout(Duration(minutes: 25)),
+      tags: c.tags,
+      skip: c.skip,
+    );
+  }
 }
 
 /// A module holding one Flutter package, `ui_kit`, at [dir], whose public
