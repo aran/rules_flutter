@@ -4,7 +4,7 @@ It holds flutter-web-sdk.zip, which contains the platform dill files web builds
 compile against (dart2wasm_platform.dill, dart2js_platform.dill), and beside it
 the Dart SDK of the machine Bazel runs on, so that the web SDK's libraries.json
 can resolve its `include` of `../dart-sdk/lib/libraries.json` (dart:core,
-dart:async, ...).
+dart:async, ...). Nothing runs that SDK, so its `bin` is left out.
 
 The Dart SDK archives differ by host (their `lib/_internal` dills are built on
 each), so there is one `flutter_archive_repo` for each host, the host an
@@ -129,6 +129,9 @@ def flutter_web_sdk_repo(name, engine_revision, sha256 = "", dart_sdk_sha256s = 
                     output = "dart-sdk",
                 ),
             ],
+            deletions = {
+                "dart-sdk/bin": "{} has no dart-sdk/bin to leave out: update the deletions of the web SDK repository.".format(dart_sdk_zip),
+            },
             files = {
                 "BUILD.bazel": _BUILD_TEMPLATE,
                 _HOST_LOAD_FILE: "{} = True\n".format(_HOST_LOAD_SYMBOL),
