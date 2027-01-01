@@ -596,7 +596,7 @@
     },
     "@@rules_swift_package_manager+//:extensions.bzl%swift_deps": {
       "general": {
-        "bzlTransitiveDigest": "huPflLSRYPVgR28MX4fGHlmRjBA+4D7SYjdX1fFSzrk=",
+        "bzlTransitiveDigest": "VOFUqiyYWyseZNcg6b2lADEw4lFPAsRnslR0uegfGhk=",
         "usagesDigest": "qM9Q8Ef/HwJ7VYiOesRQcuznTUMs2oPFitryQz05LjA=",
         "recordedInputs": [
           "REPO_MAPPING:rules_swift_package_manager+,bazel_skylib bazel_skylib+",
