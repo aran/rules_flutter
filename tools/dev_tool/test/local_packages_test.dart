@@ -41,13 +41,18 @@ void main() {
         },
         {'name': 'app', 'rootUri': 'org-dartlang-app:///'},
         {'name': 'core', 'rootUri': 'org-dartlang-app:///packages/core'},
-        {'name': 'gen', 'rootUri': 'org-dartlang-app:///../kit+/packages/gen'},
+        {
+          'name': 'gen',
+          'rootUri': 'org-dartlang-app:///external/kit+/packages/gen',
+        },
+        {'name': 'gen_root', 'rootUri': 'org-dartlang-app:///external/kit+'},
         {'name': 'local', 'rootUri': '../../../packages/local'},
       ]);
       expect(externalPackages(config), [
         (name: 'ui_kit', repo: 'ui_kit+', subpath: ''),
         (name: 'payments', repo: 'stack+', subpath: 'packages/payments'),
         (name: 'gen', repo: 'kit+', subpath: 'packages/gen'),
+        (name: 'gen_root', repo: 'kit+', subpath: ''),
       ]);
     });
 
@@ -57,6 +62,7 @@ void main() {
       final config = writeConfig([
         {'name': 'pkg', 'rootUri': '../../../third_party/external/pkg'},
         {'name': 'deep', 'rootUri': '../../../a/external/b/external/c'},
+        {'name': 'gen', 'rootUri': 'org-dartlang-app:///a/external/b'},
       ]);
       expect(externalPackages(config), isEmpty);
     });

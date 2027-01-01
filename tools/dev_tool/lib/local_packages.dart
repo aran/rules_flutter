@@ -45,35 +45,26 @@ List<ExternalPackage> externalPackages(String packageConfigPath) {
 /// The repository and the path inside it of a package [rootUri], or null for a
 /// root in the main repository.
 ///
-/// Two spellings reach a repository: a relative root through the execroot's
-/// `external/<repo>`, and a source-assembled package's root in the app's
-/// filesystem scheme, which names the package by its short path,
-/// `../<repo>/…`. Split as written rather than through [Uri.parse], which
-/// would fold that `..` away.
+/// A root reaches a repository through the execroot's `external/<repo>`: by a
+/// relative path that climbs to the execroot, or, for a package with generated
+/// sources, in the app's filesystem scheme, which is rooted there.
 ({String repo, String subpath})? _inExternalRepo(String rootUri) {
   final scheme = RegExp(r'^([a-zA-Z][a-zA-Z0-9+.-]*):///?').firstMatch(rootUri);
-  final inScheme = scheme != null && scheme.group(1) != 'file';
   final path = scheme == null ? rootUri : rootUri.substring(scheme.end);
   final segments = [
     for (final s in path.split('/'))
       if (s.isNotEmpty && s != '.') s,
   ];
-  final int repoAt;
-  if (inScheme) {
-    if (segments.length < 2 || segments.first != '..') return null;
-    repoAt = 1;
-  } else {
-    // `external` only where the path reaches the execroot: the first segment
-    // after the `..`s that climb to it. Further in, it is a directory of the
-    // main repository's own (`third_party/external/pkg`).
-    final external = segments.indexWhere((s) => s != '..');
-    if (external < 0 ||
-        segments[external] != 'external' ||
-        external + 1 >= segments.length) {
-      return null;
-    }
-    repoAt = external + 1;
+  // `external` only where the path reaches the execroot: the first segment
+  // after any `..`s that climb to it. Further in, it is a directory of the main
+  // repository's own (`third_party/external/pkg`).
+  final external = segments.indexWhere((s) => s != '..');
+  if (external < 0 ||
+      segments[external] != 'external' ||
+      external + 1 >= segments.length) {
+    return null;
   }
+  final repoAt = external + 1;
   return (
     repo: segments[repoAt],
     subpath: p.posix.joinAll(segments.sublist(repoAt + 1)),
