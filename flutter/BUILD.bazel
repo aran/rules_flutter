@@ -267,6 +267,7 @@ bzl_library(
         "//flutter/private:flutter_gen_l10n",
         "//flutter/private:flutter_kernel",
         "//flutter/private:flutter_library",
+        "//flutter/private:flutter_module",
         "//flutter/private:flutter_native_library",
         "//flutter/private:flutter_plugin",
         "//flutter/private:flutter_plugin_platform",

@@ -14,7 +14,7 @@ release a supported Flutter version bundles: `OUTLINE_SDKS`.
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
 load("@bazel_skylib//rules:copy_file.bzl", "copy_file")
 load("@rules_dart//dart:providers.bzl", "DartModuleInfo")
-load("//flutter/private:flutter_module.bzl", "flutter_module_aspect")
+load("//flutter:defs.bzl", "flutter_module_aspect")
 load("//flutter/private:versions.bzl", "FLUTTER_VERSIONS")
 
 # The Flutter SDK the modules are built under for each Dart release, by Dart
