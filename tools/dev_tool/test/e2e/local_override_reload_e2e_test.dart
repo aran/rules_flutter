@@ -25,6 +25,9 @@ const _app = E2eApp('apps', 'ios_example');
 /// app starts using it in the same reload, so the app's library cannot compile
 /// unless the package's library is recompiled too. The package sits outside
 /// the workspace, beside it, as a sibling checkout would.
+///
+/// One of the package's libraries is generated, so the compiler finds the
+/// package in two places, the directory the user edits and the build's output.
 void main() {
   test(
     'a reload recompiles an edited package of a local_path_override module',
@@ -80,7 +83,9 @@ void main() {
       // The package gains a class with const constructors, and the app uses
       // one, as in the edit that found this.
       File(p.join(kit, 'lib', 'src', 'label.dart')).writeAsStringSync('''
-const label = 'kit v1';
+import 'version.dart';
+
+const label = 'kit \$version';
 
 class LineLimit {
   const LineLimit() : min = 1, max = 1;
@@ -134,15 +139,22 @@ dart_package_metadata(
     package_name = "ui_kit",
 )
 
+genrule(
+    name = "version",
+    outs = ["lib/src/version.dart"],
+    cmd = "echo \\"const version = 'v1';\\" > \$@",
+)
+
 flutter_library(
     name = "ui_kit",
-    srcs = glob(["lib/**/*.dart"]),
+    srcs = glob(["lib/**/*.dart"]) + [":version"],
     package = ":pubspec-metadata",
     visibility = ["//visibility:public"],
 )
 ''',
     'lib/ui_kit.dart': "export 'src/label.dart';\n",
-    'lib/src/label.dart': "const label = 'kit v1';\n",
+    'lib/src/label.dart':
+        "import 'version.dart';\n\nconst label = 'kit \$version';\n",
   };
   for (final MapEntry(:key, :value) in files.entries) {
     File(p.join(dir, key))

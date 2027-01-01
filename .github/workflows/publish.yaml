@@ -10,7 +10,7 @@ on:
         type: string
 jobs:
   publish:
-    uses: aran/rules_dart/.github/workflows/overhead-publish.yaml@2bb361f7a507a868946210915201372664daa667
+    uses: aran/rules_dart/.github/workflows/overhead-publish.yaml@3e36ad0a7c730e2a7df596d4499de5e1e769b795
     with:
       tag_name: ${{ inputs.tag_name }}
     secrets:
