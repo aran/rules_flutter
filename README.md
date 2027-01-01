@@ -4279,6 +4279,8 @@ On Windows, the repository extracts all of `packages/flutter_tools` and uses twe
 | `flutter_asset_bundle` | Builds the `flutter_assets/` tree: `AssetManifest.bin`, `FontManifest.json`, `NOTICES.Z` (`NOTICES` for the web), and the asset files. |
 | `flutter_native_library` | Pairs a native library with the files its bindings were built against. See [Hot reload across a native rebuild](#hot-reload-across-a-native-rebuild). |
 
+A test rule of your own can compile its libraries as `flutter_test` does, and share the work with it, by attaching `flutter_module_aspect` from `@rules_flutter//flutter:kernel_modules.bzl` to its `deps`. The modules it makes are for debug mode only. That file says how to use it, and what may change between releases.
+
 ### Providers
 
 Load providers from `@rules_flutter//flutter:providers.bzl`. Each field's full description is there.

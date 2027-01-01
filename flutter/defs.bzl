@@ -53,9 +53,6 @@ internally. They are exported for advanced use cases like custom pipelines.
     native code (ELF .so or Mach-O dylib).
 - `flutter_asset_bundle`: Bundles Flutter assets (images, fonts, shaders)
     into a flutter_assets/ tree artifact.
-- `flutter_module_aspect`: Compiles Dart libraries into kernel modules. A rule or
-    aspect that reads the `DartModuleInfo` of Flutter libraries applies it, or names
-    it in an aspect's `requires`, and shares the compile actions with `flutter_test`.
 
 ## Platform packaging
 
@@ -77,7 +74,6 @@ load("//flutter/private:flutter_font.bzl", _flutter_font = "flutter_font", _flut
 load("//flutter/private:flutter_gen_l10n.bzl", _flutter_gen_l10n = "flutter_gen_l10n")
 load("//flutter/private:flutter_kernel.bzl", _flutter_kernel = "flutter_kernel")
 load("//flutter/private:flutter_library.bzl", _flutter_library = "flutter_library")
-load("//flutter/private:flutter_module.bzl", _flutter_module_aspect = "flutter_module_aspect")
 load("//flutter/private:flutter_native_library.bzl", _flutter_native_library = "flutter_native_library")
 load("//flutter/private:flutter_plugin.bzl", _flutter_plugin = "flutter_plugin")
 load("//flutter/private:flutter_plugin_platform.bzl", _flutter_plugin_platform = "flutter_plugin_platform")
@@ -115,7 +111,6 @@ flutter_font_family = _flutter_font_family
 flutter_gen_l10n = _flutter_gen_l10n
 flutter_kernel = _flutter_kernel
 flutter_library = _flutter_library
-flutter_module_aspect = _flutter_module_aspect
 flutter_native_library = _flutter_native_library
 flutter_plugin = _flutter_plugin
 flutter_plugin_platform = _flutter_plugin_platform

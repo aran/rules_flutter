@@ -267,7 +267,6 @@ bzl_library(
         "//flutter/private:flutter_gen_l10n",
         "//flutter/private:flutter_kernel",
         "//flutter/private:flutter_library",
-        "//flutter/private:flutter_module",
         "//flutter/private:flutter_native_library",
         "//flutter/private:flutter_plugin",
         "//flutter/private:flutter_plugin_platform",
@@ -277,6 +276,13 @@ bzl_library(
         "//flutter/private:test_config",
         "@rules_dart//dart:defs",
     ],
+)
+
+bzl_library(
+    name = "kernel_modules",
+    srcs = ["kernel_modules.bzl"],
+    visibility = ["//visibility:public"],
+    deps = ["//flutter/private:flutter_module"],
 )
 
 bzl_library(
