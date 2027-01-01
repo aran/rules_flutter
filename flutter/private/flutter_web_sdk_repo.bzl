@@ -57,7 +57,8 @@ def host_platform(os):
     else:
         return None
     if os.arch in ["aarch64", "arm64"]:
-        return prefix + "-arm64"
+        # The arm64 archives are not among the pinned ones; the x64 tools run there.
+        return "windows-x64" if prefix == "windows" else prefix + "-arm64"
     if os.arch in ["x86_64", "amd64"]:
         return prefix + "-x64"
     return None
