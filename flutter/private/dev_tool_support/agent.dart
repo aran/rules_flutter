@@ -1098,8 +1098,8 @@ String _semanticsMissing() => SchedulerBinding.instance.framesEnabled
 /// `rect` is `[left, top, right, bottom]` in the view's logical pixels — the
 /// space `app.tap`'s `x` and `y` are in — which a node's own rect is not: each
 /// is in its parent's coordinates, and the root's is in physical pixels, so
-/// [toRoot] accumulates the transforms down from the root and the result is
-/// divided by the view's device pixel ratio.
+/// [parentToRoot], the transforms from [SemanticsNode.parent] up to the root,
+/// is applied and the result is divided by the view's device pixel ratio.
 ///
 /// Label, value, flags and actions come from `getSemanticsData`, which is what
 /// the platform's accessibility services are sent: a node that merges its
@@ -1107,13 +1107,10 @@ String _semanticsMissing() => SchedulerBinding.instance.framesEnabled
 /// parent is marked `merged` rather than dropped.
 Map<String, Object?> _semanticsNodeJson(
   SemanticsNode node,
-  Matrix4 toRoot,
+  Matrix4 parentToRoot,
   double dpr,
 ) {
-  final transform = node.transform;
-  final nodeToRoot = transform == null
-      ? toRoot
-      : (toRoot.clone()..multiply(transform));
+  final nodeToRoot = _semanticsToRoot(node, parentToRoot);
   final r = MatrixUtils.transformRect(nodeToRoot, node.rect);
   final data = node.getSemanticsData();
   final actions = [
@@ -1152,9 +1149,33 @@ Map<String, Object?> _semanticsNodeJson(
     if (children.isNotEmpty)
       'children': [
         for (final child in children)
-          _semanticsNodeJson(child, nodeToRoot, dpr),
+          _semanticsNodeJson(
+            child,
+            // Traversal order lists an `OverlayPortal`'s overlay under the
+            // widget that opened it, which is not the overlay's parent.
+            identical(child.parent, node)
+                ? nodeToRoot
+                : _ancestorsToRoot(child),
+            dpr,
+          ),
       ],
   };
+}
+
+/// The transform from [node]'s coordinates to the root's, given its parent's.
+Matrix4 _semanticsToRoot(SemanticsNode node, Matrix4 parentToRoot) {
+  final transform = node.transform;
+  return transform == null
+      ? parentToRoot
+      : (parentToRoot.clone()..multiply(transform));
+}
+
+/// The transform from the coordinates of [node]'s parent to the root's.
+Matrix4 _ancestorsToRoot(SemanticsNode node) {
+  final parent = node.parent;
+  return parent == null
+      ? Matrix4.identity()
+      : _semanticsToRoot(parent, _ancestorsToRoot(parent));
 }
 
 double _round1(double v) => (v * 10).roundToDouble() / 10;

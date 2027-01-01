@@ -1294,6 +1294,54 @@ void main() {
         },
         timeout: const Timeout(Duration(minutes: 3)),
       );
+
+      // An overlay's semantics are listed under the widget that opened it, but
+      // it is laid out by the overlay, so its place on screen has nothing to
+      // do with that widget's.
+      test(
+        'dumps what is in an OverlayPortal, where it is',
+        () async {
+          final dt = await startDevTool(
+            workspace: _helloWorld.moduleRoot,
+            target: ':hello_world_macos',
+            device: 'macos',
+            extraArgs: ['--dart-define', 'E2E_OVERLAY_PORTAL=true'],
+          );
+
+          await dt.waitForEvent('app.started');
+          await dt.waitForHttpControl();
+          final appId = dt.appId!;
+          Future<String> dump() async {
+            final reply = await dt.httpCommand('app.dumpSemanticsTree', {
+              'appId': appId,
+            });
+            expect(reply['error'], isNull, reason: 'dump: ${reply['error']}');
+            return reply['result']['text'] as String;
+          }
+
+          final text = await dump();
+          for (final (i, label) in ['over text', 'over group'].indexed) {
+            final button = RegExp(
+              '#\\d+ button "$label" \\[tap\\] @(\\d+),(\\d+) ',
+            ).firstMatch(text);
+            expect(button, isNotNull, reason: '"$label", in:\n$text');
+            final tap = await dt.httpCommand('app.tap', {
+              'appId': appId,
+              'x': button!.group(1),
+              'y': button.group(2),
+            });
+            expect(tap['error'], isNull, reason: 'tap: ${tap['error']}');
+            expect(
+              await dump(),
+              contains('"count: ${i + 1}"'),
+              reason: 'the tap at "$label"\'s point presses it, in:\n$text',
+            );
+          }
+
+          await dt.sendCommand(1, 'daemon.shutdown');
+        },
+        timeout: const Timeout(Duration(minutes: 3)),
+      );
     },
     skip: !Platform.isMacOS ? 'macOS only' : null,
     tags: 'macos',

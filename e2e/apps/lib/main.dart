@@ -200,6 +200,10 @@ class _MyHomePageState extends State<MyHomePage> {
                   ),
                 ),
               ),
+            // Behind a define because what it overlays would cover other tests'
+            // widgets.
+            if (const bool.fromEnvironment('E2E_OVERLAY_PORTAL'))
+              _OverlayProbe(onPressed: _incrementCounter),
             // A Wrap, not a Row: the two probes are 420 wide together, more
             // than a phone's width, and wrap onto two lines there.
             Wrap(
@@ -258,6 +262,54 @@ class _MyHomePageState extends State<MyHomePage> {
         tooltip: 'Increment',
         child: const Icon(Icons.add),
       ),
+    );
+  }
+}
+
+/// Two [OverlayPortal]s with their overlays showing, a button in each, away
+/// from the widgets they belong to. One belongs to a group of semantics nodes,
+/// the other to a lone text, whose node has no children of its own.
+/// `agent_e2e_test.dart` taps both buttons where `app.dumpSemanticsTree` says
+/// they are.
+class _OverlayProbe extends StatefulWidget {
+  const _OverlayProbe({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  State<_OverlayProbe> createState() => _OverlayProbeState();
+}
+
+class _OverlayProbeState extends State<_OverlayProbe> {
+  final _group = OverlayPortalController()..show();
+  final _text = OverlayPortalController()..show();
+
+  Widget _overlay(String label, double top) => Positioned(
+    left: 20,
+    top: top,
+    child: ElevatedButton(onPressed: widget.onPressed, child: Text(label)),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        OverlayPortal(
+          controller: _group,
+          overlayChildBuilder: (_) => _overlay('over group', 80),
+          child: Semantics(
+            container: true,
+            explicitChildNodes: true,
+            child: const Row(children: [Text('group a'), Text('group b')]),
+          ),
+        ),
+        OverlayPortal(
+          controller: _text,
+          overlayChildBuilder: (_) => _overlay('over text', 140),
+          child: const Text('anchor'),
+        ),
+      ],
     );
   }
 }
