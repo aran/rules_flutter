@@ -218,9 +218,7 @@ void main() {
       final launch = start();
       await announce(launch);
       await browser.discovering;
-      await browser.dropBrowserConnections();
-
-      await expectLater(
+      final failed = expectLater(
         launch.result,
         throwsA(
           isA<StateError>().having(
@@ -230,6 +228,9 @@ void main() {
           ),
         ),
       );
+
+      await browser.dropBrowserConnections();
+      await failed;
       expect(
         await launch.proc.exitCode,
         isNotNull,
